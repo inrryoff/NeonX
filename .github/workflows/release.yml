@@ -1,0 +1,130 @@
+name: NeonX Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: 'Publicar GitHub Release automaticamente'
+        type: boolean
+        default: true
+      tag:
+        description: 'Tag da release (vazio = v<version.txt>)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build Release Multiplataforma & WASM
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 📥 Checkout do Repositório
+        uses: actions/checkout@v4
+
+      - name: ⚡ Instalar Zig (Cross-Compile)
+        uses: goto-bus-stop/setup-zig@v2
+
+      - name: 🌐 Instalar Emscripten (WASM)
+        uses: mymindstorm/setup-emsdk@v14
+
+      - name: ⚙️ Instalar Ferramentas de Empacotamento
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zip unzip
+          chmod +x build.sh tests/*.sh
+
+      - name: 🧪 Executar Suíte Completa de Testes & Sanitizers
+        run: |
+          ./build.sh --test
+          make sanitize
+
+      - name: 🏗️ Compilar Todas as Plataformas (Zig + WASM)
+        run: |
+          ./build.sh --zig-all --wasm
+
+      - name: 🔍 Verificar Pacotes e Versão do Binário
+        run: |
+          EXPECTED_VER="$(tr -d '[:space:]' < version.txt)"
+          echo "Versão esperada: $EXPECTED_VER"
+
+          # Validar execução do binário Linux x64 (musl) gerado para release
+          ./build/neonx_linux-x64 -v --no-ansi | grep -Fq "$EXPECTED_VER"
+          seq 1 200 | ./build/neonx_linux-x64 -S | grep -q "200"
+
+          expected_zips=(
+            "bzip/neonx_linux-x64.zip"
+            "bzip/neonx_linux-x86.zip"
+            "bzip/neonx_linux-arm64.zip"
+            "bzip/neonx_linux-arm32.zip"
+            "bzip/neonx_windows-x64.zip"
+            "bzip/neonx_windows-x86.zip"
+            "bzip/neonx_macos-arm64.zip"
+            "bzip/neonx_macos-x64.zip"
+            "bzip/neonx_wasm.zip"
+          )
+          for z in "${expected_zips[@]}"; do
+            if [ ! -s "$z" ]; then
+              echo "Erro: pacote ausente ou vazio: $z"
+              exit 1
+            fi
+          done
+
+          (cd bzip && sha256sum *.zip > SHA256SUMS.txt)
+          ls -lh bzip/
+          cat bzip/SHA256SUMS.txt
+
+      - name: 📝 Preparar Notas da Release
+        id: meta
+        run: |
+          VERSION="$(tr -d '[:space:]' < version.txt)"
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [ -n "${{ inputs.tag }}" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="v${VERSION}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+          # Extrair seção da versão atual no CHANGELOG.md (fallback para o topo)
+          awk -v ver="$VERSION" '
+            BEGIN { capture = 0 }
+            /^# \[/ {
+              if (capture) exit
+              if (index($0, "[" ver "]") > 0) capture = 1
+            }
+            capture { print }
+          ' CHANGELOG.md > release_notes.md
+
+          if [ ! -s release_notes.md ]; then
+            echo "NeonX ${TAG}" > release_notes.md
+          fi
+
+      - name: 📦 Salvar Artefatos no Workflow
+        uses: actions/upload-artifact@v4
+        with:
+          name: neonx-release-${{ steps.meta.outputs.version }}
+          path: |
+            bzip/*.zip
+            bzip/SHA256SUMS.txt
+
+      - name: 🚀 Publicar GitHub Release
+        if: github.event_name == 'push' || inputs.create_release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: NeonX ${{ steps.meta.outputs.tag }}
+          body_path: release_notes.md
+          draft: false
+          prerelease: false
+          files: |
+            bzip/*.zip
+            bzip/SHA256SUMS.txt
+

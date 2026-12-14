@@ -19,64 +19,66 @@ jobs:
       - name: 📥 Checkout do Repositório
         uses: actions/checkout@v4
 
-      - name: ⚡ Instalar ambiente Zig
-        uses: goto-bus-stop/setup-zig@v2
-
       - name: ⚙️ Instalar Dependências (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y unzip expect jq
-          chmod +x *.sh tests/*.sh
+          sudo apt-get install -y zip unzip
+          chmod +x build.sh tests/*.sh
 
       - name: ⚙️ Instalar Dependências (macOS)
         if: runner.os == 'macOS'
         run: |
-          chmod +x *.sh tests/*.sh
+          chmod +x build.sh tests/*.sh
 
       - name: ⚙️ Instalar Dependências (Windows)
         if: runner.os == 'Windows'
         run: |
-          choco install zip
-          chmod +x *.sh tests/*.sh || true
+          choco install -y zip
+          chmod +x build.sh tests/*.sh || true
 
-      - name: 🛠️ Build e Teste Completo (Nativo + Integração)
+      - name: 🛠️ Build e Teste Completo (build.sh --test)
+        shell: bash
         run: |
           ./build.sh --test
-        shell: bash
 
-      - name: 🧪 Teste Avançado de Estabilidade (Fuzzing leve de flags)
+      - name: 🧱 Validar Makefile (Nativo + Testes)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          make clean test
+
+      - name: 🛡️ Sanitizers (ASan + UBSan no Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make sanitize
+
+      - name: 🧪 Validação de Versão, Fuzzing Leve e i18n
+        shell: bash
         run: |
           BIN="./build/neonx"
           if [ "${{ runner.os }}" = "Windows" ]; then BIN="./build/neonx.exe"; fi
 
-          echo "Testando combinações complexas..."
+          EXPECTED_VER="$(tr -d '[:space:]' < version.txt)"
+          $BIN -v --no-ansi | grep -Fq "$EXPECTED_VER"
+
+          export LC_ALL=en_US.UTF-8 || export LC_ALL=C.UTF-8 || true
+          export LANG=en_US.UTF-8 || export LANG=C.UTF-8 || true
+
           # Stream + Preset + Quantização
           echo "Stream Test" | $BIN -L --preset matrix --quantized -d 0.1
 
-          # Opacidade extrema + Ângulo + Modo Radial
-          echo "Visual Test" | $BIN -m 5 -o 1.0 -A 359 -S
+          # Opacidade extrema + Ângulo + Modo Radial + Escala 0.001..10.0
+          echo "Visual Test" | $BIN -m 5 -o 1.0 -A 359 -s 0.25 -f 1.5 -S
+
+          # Multithreading e renderização multiline modo 2
+          seq 1 200 | $BIN -m 2 -S | grep -q "200"
 
           # Spin redirection
           $BIN --spin | grep -q "38;2;"
 
-          echo "✅ Estabilidade confirmada."
-        shell: bash
-
-      - name: 🧪 Internacionalização (pt / en)
-        run: |
-          export LC_ALL=en_US.UTF-8 || export LC_ALL=C.UTF-8 || true
-          export LANG=en_US.UTF-8 || export LANG=C.UTF-8 || true
-
-          BIN="./build/neonx"
-          if [ "${{ matrix.os }}" = "windows-latest" ]; then BIN="./build/neonx.exe"; fi
-
-          echo "Testando idioma Português..."
+          # Internacionalização (pt / en)
           $BIN --lang pt --help | grep -qi "uso:"
-
-          echo "Testando idioma Inglês..."
           $BIN --lang en --help | grep -qi "usage:"
-
-          echo "✅ Internacionalização (pt/en) operante em todas as plataformas."
-        shell: bash
 

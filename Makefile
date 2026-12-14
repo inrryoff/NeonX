@@ -38,7 +38,8 @@ else
   PERF_FLAGS := -O3 -ffast-math -DNDEBUG -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wno-unused-result
 endif
 
-HARDENING_CFLAGS := -Wall -Wextra -Wconversion -Wsign-conversion -Wformat=2 -Wno-format-nonliteral
+BASE_WARN_CFLAGS := -Wall -Wextra -Wconversion -Wsign-conversion -Wformat=2 -Wno-format-nonliteral
+HARDENING_CFLAGS := $(BASE_WARN_CFLAGS)
 ifeq ($(notdir $(CC)),clang)
   HARDENING_CFLAGS += -Wno-unused-command-line-argument
 endif
@@ -156,14 +157,14 @@ zig-$(1): | $(BUILD_DIR)
 	@echo "✓ Cross-build $(1) concluída!"
 endef
 
-$(eval $(call ZIG_BUILD_TEMPLATE,linux-x64,x86_64-linux-musl,,$(HARDENING_CFLAGS),-pthread,-lm))
-$(eval $(call ZIG_BUILD_TEMPLATE,linux-x86,x86-linux-musl,,$(HARDENING_CFLAGS),-pthread,-lm))
-$(eval $(call ZIG_BUILD_TEMPLATE,linux-arm64,aarch64-linux-musl,,$(HARDENING_CFLAGS),-pthread,-lm))
-$(eval $(call ZIG_BUILD_TEMPLATE,linux-arm32,arm-linux-musleabihf,,$(HARDENING_CFLAGS),-pthread,-lm))
-$(eval $(call ZIG_BUILD_TEMPLATE,windows-x64,x86_64-windows-gnu,.exe,$(HARDENING_CFLAGS) -D_CRT_SECURE_NO_WARNINGS,,-lbcrypt))
-$(eval $(call ZIG_BUILD_TEMPLATE,windows-x86,x86-windows-gnu,.exe,$(HARDENING_CFLAGS) -D_CRT_SECURE_NO_WARNINGS,,-lbcrypt))
-$(eval $(call ZIG_BUILD_TEMPLATE,macos-arm64,aarch64-macos,,$(HARDENING_CFLAGS),-pthread,-lm))
-$(eval $(call ZIG_BUILD_TEMPLATE,macos-x64,x86_64-macos,,$(HARDENING_CFLAGS),-pthread,-lm))
+$(eval $(call ZIG_BUILD_TEMPLATE,linux-x64,x86_64-linux-musl,,$(BASE_WARN_CFLAGS) -fstack-clash-protection -fcf-protection=full,-pthread,-lm))
+$(eval $(call ZIG_BUILD_TEMPLATE,linux-x86,x86-linux-musl,,$(BASE_WARN_CFLAGS) -fstack-clash-protection -fcf-protection=full,-pthread,-lm))
+$(eval $(call ZIG_BUILD_TEMPLATE,linux-arm64,aarch64-linux-musl,,$(BASE_WARN_CFLAGS) -fstack-clash-protection,-pthread,-lm))
+$(eval $(call ZIG_BUILD_TEMPLATE,linux-arm32,arm-linux-musleabihf,,$(BASE_WARN_CFLAGS) -fstack-clash-protection,-pthread,-lm))
+$(eval $(call ZIG_BUILD_TEMPLATE,windows-x64,x86_64-windows-gnu,.exe,$(BASE_WARN_CFLAGS) -D_CRT_SECURE_NO_WARNINGS,,-lbcrypt))
+$(eval $(call ZIG_BUILD_TEMPLATE,windows-x86,x86-windows-gnu,.exe,$(BASE_WARN_CFLAGS) -D_CRT_SECURE_NO_WARNINGS,,-lbcrypt))
+$(eval $(call ZIG_BUILD_TEMPLATE,macos-arm64,aarch64-macos,,$(BASE_WARN_CFLAGS),-pthread,-lm))
+$(eval $(call ZIG_BUILD_TEMPLATE,macos-x64,x86_64-macos,,$(BASE_WARN_CFLAGS),-pthread,-lm))
 
 zig-all: zig-linux-x64 zig-linux-x86 zig-linux-arm64 zig-linux-arm32 \
          zig-windows-x64 zig-windows-x86 zig-macos-arm64 zig-macos-x64

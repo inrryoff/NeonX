@@ -31,6 +31,10 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <io.h>
+#include <sys/stat.h>
+#ifndef STDIN_FILENO
+#define STDIN_FILENO 0
+#endif
 #ifndef STDOUT_FILENO
 #define STDOUT_FILENO 1
 #endif
@@ -40,6 +44,7 @@
 #include <unistd.h>
 #include <pthread.h>
 #include <sys/uio.h>
+#include <sys/stat.h>
 #define WRITE_SIZE size_t
 #endif
 
@@ -129,6 +134,69 @@ static void sanitize_ansi_escapes_w(wchar_t *buf) {
     }
 }
 
+static bool ensure_input_pool(Content *content_ptr, size_t *pool_cap, size_t pool_used, size_t extra) {
+    if (extra > SIZE_MAX - pool_used) return false;
+    size_t needed = pool_used + extra;
+    if (needed <= *pool_cap) return true;
+
+    size_t new_cap = (*pool_cap > 0) ? *pool_cap : 131072;
+    while (new_cap < needed) {
+        if (new_cap > SIZE_MAX / 2) {
+            new_cap = needed;
+            break;
+        }
+        new_cap *= 2;
+    }
+
+    wchar_t *new_pool = realloc(content_ptr->pool, new_cap * sizeof(wchar_t));
+    if (!new_pool) return false;
+
+    content_ptr->pool = new_pool;
+    *pool_cap = new_cap;
+    return true;
+}
+
+static bool detect_utf8_locale(void) {
+    mbstate_t st;
+    memset(&st, 0, sizeof(st));
+    wchar_t wc = 0;
+    size_t rc = mbrtowc(&wc, "\xC3\xA9", 2, &st);
+    return (rc == 2 && wc == (wchar_t)0x00E9);
+}
+
+static size_t decode_utf8_seq(const uint8_t *p, size_t avail, uint32_t *out_cp) {
+    uint8_t b0 = p[0];
+    if ((b0 & 0xE0) == 0xC0) {
+        if (avail < 2) return 0;
+        uint8_t b1 = p[1];
+        if ((b1 & 0xC0) != 0x80) return (size_t)-1;
+        uint32_t cp = ((uint32_t)(b0 & 0x1F) << 6) | (uint32_t)(b1 & 0x3F);
+        if (cp < 0x80) return (size_t)-1;
+        *out_cp = cp;
+        return 2;
+    }
+    if ((b0 & 0xF0) == 0xE0) {
+        if (avail < 3) return 0;
+        uint8_t b1 = p[1], b2 = p[2];
+        if ((b1 & 0xC0) != 0x80 || (b2 & 0xC0) != 0x80) return (size_t)-1;
+        uint32_t cp = ((uint32_t)(b0 & 0x0F) << 12) | ((uint32_t)(b1 & 0x3F) << 6) | (uint32_t)(b2 & 0x3F);
+        if (cp < 0x800 || (cp >= 0xD800 && cp <= 0xDFFF)) return (size_t)-1;
+        *out_cp = cp;
+        return 3;
+    }
+    if ((b0 & 0xF8) == 0xF0 && b0 <= 0xF4) {
+        if (avail < 4) return 0;
+        uint8_t b1 = p[1], b2 = p[2], b3 = p[3];
+        if ((b1 & 0xC0) != 0x80 || (b2 & 0xC0) != 0x80 || (b3 & 0xC0) != 0x80) return (size_t)-1;
+        uint32_t cp = ((uint32_t)(b0 & 0x07) << 18) | ((uint32_t)(b1 & 0x3F) << 12) |
+                      ((uint32_t)(b2 & 0x3F) << 6) | (uint32_t)(b3 & 0x3F);
+        if (cp < 0x10000 || cp > 0x10FFFF) return (size_t)-1;
+        *out_cp = cp;
+        return 4;
+    }
+    return (size_t)-1;
+}
+
 void load_input_data(struct neonx_options *opts, Content *content_ptr) {
     g_tty_escapes_active = (opts->color_mode != COLOR_NONE);
 
@@ -149,61 +217,300 @@ void load_input_data(struct neonx_options *opts, Content *content_ptr) {
     }
     if (opts->stream_mode) return;
 
-    wchar_t buf[MAX_LINE_LEN];
     content_ptr->count = 0;
     content_ptr->max_line_len = 0;
 
-    size_t pool_cap = 131072;
-    content_ptr->pool = malloc(pool_cap * sizeof(wchar_t));
-    if (!content_ptr->pool) {
+    const size_t raw_chunk = 131072;
+    const size_t raw_pad = 16;
+    uint8_t *raw = malloc(raw_chunk + raw_pad);
+    if (!raw) {
         fprintf(stderr, "%s", MSG(MSG_ERR_MEMORY_ALLOC));
         cleanup_and_exit(content_ptr, 6);
     }
+
+    size_t pool_cap = 131072;
+#ifdef _WIN32
+    struct _stat64 st;
+    if (_fstat64(_fileno(stdin), &st) == 0 && st.st_size > 0) {
+#else
+    struct stat st;
+    if (fstat(STDIN_FILENO, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0) {
+#endif
+        uint64_t est = (uint64_t)st.st_size + 2ULL;
+        uint64_t cap_limit = (uint64_t)(unsigned int)g_max_lines_limit * 512ULL;
+        uint64_t chosen = (est < cap_limit) ? est : cap_limit;
+        if (chosen > pool_cap && chosen <= (uint64_t)(SIZE_MAX / sizeof(wchar_t))) {
+            pool_cap = (size_t)chosen;
+        }
+    }
+
+    content_ptr->pool = malloc(pool_cap * sizeof(wchar_t));
+    if (!content_ptr->pool) {
+        free(raw);
+        fprintf(stderr, "%s", MSG(MSG_ERR_MEMORY_ALLOC));
+        cleanup_and_exit(content_ptr, 6);
+    }
+
+    bool utf8_fast = detect_utf8_locale();
+    mbstate_t mbs;
+    memset(&mbs, 0, sizeof(mbs));
+
     size_t pool_used = 0;
+    size_t line_start = 0;
+    size_t cur_len = 0;
+    size_t carry = 0;
+    bool eof = false;
+    bool hit_limit = false;
 
-    while (fgetws(buf, MAX_LINE_LEN, stdin)) {
-        if (content_ptr->count >= (g_max_lines_limit - 1)) {
-            fprintf(stderr, "%s", MSG(MSG_ERR_FILE_TOO_LARGE));
-            sleep_us(1000000);
-            opts->stream_mode = true;
-            break;
-        }
-
-        size_t len = wcsnlen(buf, MAX_LINE_LEN);
-        if (len > 0 && buf[len - 1] == L'\n') {
-            buf[len - 1] = L'\0';
-            len--;
-        }
-
-        if ((int)len > content_ptr->max_line_len) {
-            content_ptr->max_line_len = (int)len;
-        }
-
-        sanitize_ansi_escapes_w(buf);
-
-        if (pool_used + len + 1 > pool_cap) {
-            size_t new_cap = pool_cap * 2;
-            if (new_cap < pool_used + len + 1) new_cap = pool_used + len + 1;
-            wchar_t *new_pool = realloc(content_ptr->pool, new_cap * sizeof(wchar_t));
-            if (!new_pool) {
-                fprintf(stderr, "%s", MSG(MSG_ERR_MEMORY_ALLOC));
-                cleanup_and_exit(content_ptr, 6);
+    while (!eof && !hit_limit) {
+        size_t bytes_read = 0;
+        while (bytes_read < raw_chunk) {
+#ifdef _WIN32
+            int n = _read(_fileno(stdin), raw + carry + bytes_read, (unsigned int)(raw_chunk - bytes_read));
+#else
+            ssize_t n = read(STDIN_FILENO, raw + carry + bytes_read, raw_chunk - bytes_read);
+#endif
+            if (n < 0) {
+                if (errno == EINTR) continue;
+                eof = true;
+                break;
             }
-            if (new_pool != content_ptr->pool) {
-                for (int i = 0; i < content_ptr->count; i++) {
-                    content_ptr->lines[i] = new_pool + (content_ptr->lines[i] - content_ptr->pool);
+            if (n == 0) {
+                eof = true;
+                break;
+            }
+            bytes_read += (size_t)n;
+            /* Stop refilling buffer eagerly on interactive/slow pipes once data arrived */
+            if (bytes_read > 0 && carry + bytes_read >= 4096) break;
+        }
+
+        size_t total = carry + bytes_read;
+        carry = 0;
+        size_t pos = 0;
+
+        while (pos < total) {
+            uint8_t b0 = raw[pos];
+
+            if (b0 < 0x80) {
+                if (b0 == '\n') {
+                    if (!ensure_input_pool(content_ptr, &pool_cap, pool_used, 1)) {
+                        free(raw);
+                        content_ptr->count = 0;
+                        fprintf(stderr, "%s", MSG(MSG_ERR_MEMORY_ALLOC));
+                        cleanup_and_exit(content_ptr, 6);
+                    }
+                    content_ptr->pool[pool_used++] = L'\0';
+                    content_ptr->line_lens[content_ptr->count] = cur_len;
+                    content_ptr->lines[content_ptr->count++] = (wchar_t *)(uintptr_t)line_start;
+                    if ((int)cur_len > content_ptr->max_line_len) content_ptr->max_line_len = (int)cur_len;
+                    pos++;
+                    line_start = pool_used;
+                    cur_len = 0;
+                    if (content_ptr->count >= (g_max_lines_limit - 1)) {
+                        fprintf(stderr, "%s", MSG(MSG_ERR_FILE_TOO_LARGE));
+                        sleep_us(1000000);
+                        opts->stream_mode = true;
+                        hit_limit = true;
+                        break;
+                    }
+                    continue;
                 }
-                content_ptr->pool = new_pool;
+
+                if (cur_len >= (size_t)(MAX_LINE_LEN - 1)) {
+                    if (!ensure_input_pool(content_ptr, &pool_cap, pool_used, 1)) {
+                        free(raw);
+                        content_ptr->count = 0;
+                        fprintf(stderr, "%s", MSG(MSG_ERR_MEMORY_ALLOC));
+                        cleanup_and_exit(content_ptr, 6);
+                    }
+                    content_ptr->pool[pool_used++] = L'\0';
+                    content_ptr->line_lens[content_ptr->count] = cur_len;
+                    content_ptr->lines[content_ptr->count++] = (wchar_t *)(uintptr_t)line_start;
+                    if ((int)cur_len > content_ptr->max_line_len) content_ptr->max_line_len = (int)cur_len;
+                    line_start = pool_used;
+                    cur_len = 0;
+                    if (content_ptr->count >= (g_max_lines_limit - 1)) {
+                        fprintf(stderr, "%s", MSG(MSG_ERR_FILE_TOO_LARGE));
+                        sleep_us(1000000);
+                        opts->stream_mode = true;
+                        hit_limit = true;
+                        break;
+                    }
+                }
+
+                size_t avail_pool = pool_cap - pool_used;
+                if (avail_pool == 0) {
+                    size_t want = total - pos;
+                    if (want > (size_t)(MAX_LINE_LEN - 1) - cur_len) want = (size_t)(MAX_LINE_LEN - 1) - cur_len;
+                    if (want == 0) want = 1;
+                    if (!ensure_input_pool(content_ptr, &pool_cap, pool_used, want)) {
+                        free(raw);
+                        content_ptr->count = 0;
+                        fprintf(stderr, "%s", MSG(MSG_ERR_MEMORY_ALLOC));
+                        cleanup_and_exit(content_ptr, 6);
+                    }
+                    avail_pool = pool_cap - pool_used;
+                }
+
+                size_t run_max = avail_pool;
+                size_t avail_line = (size_t)(MAX_LINE_LEN - 1) - cur_len;
+                size_t avail_raw = total - pos;
+                if (avail_line < run_max) run_max = avail_line;
+                if (avail_raw < run_max) run_max = avail_raw;
+
+                const uint8_t *src = raw + pos;
+                wchar_t *dst = content_ptr->pool + pool_used;
+                size_t k = 0;
+                for (; k < run_max; k++) {
+                    uint8_t c = src[k];
+                    if (c >= 0x80 || c == '\n') break;
+                    if (c == 0x1B) dst[k] = L'?';
+                    else if (c == 0) dst[k] = L' ';
+                    else dst[k] = (wchar_t)c;
+                }
+                pos += k;
+                pool_used += k;
+                cur_len += k;
+                continue;
             }
-            pool_cap = new_cap;
+
+            /* Non-ASCII / multibyte sequence */
+            if (!eof && (total - pos) < 8) {
+                carry = total - pos;
+                memmove(raw, raw + pos, carry);
+                break;
+            }
+
+            if (cur_len >= (size_t)(MAX_LINE_LEN - 1)) {
+                if (!ensure_input_pool(content_ptr, &pool_cap, pool_used, 1)) {
+                    free(raw);
+                    content_ptr->count = 0;
+                    fprintf(stderr, "%s", MSG(MSG_ERR_MEMORY_ALLOC));
+                    cleanup_and_exit(content_ptr, 6);
+                }
+                content_ptr->pool[pool_used++] = L'\0';
+                content_ptr->line_lens[content_ptr->count] = cur_len;
+                content_ptr->lines[content_ptr->count++] = (wchar_t *)(uintptr_t)line_start;
+                if ((int)cur_len > content_ptr->max_line_len) content_ptr->max_line_len = (int)cur_len;
+                line_start = pool_used;
+                cur_len = 0;
+                if (content_ptr->count >= (g_max_lines_limit - 1)) {
+                    fprintf(stderr, "%s", MSG(MSG_ERR_FILE_TOO_LARGE));
+                    sleep_us(1000000);
+                    opts->stream_mode = true;
+                    hit_limit = true;
+                    break;
+                }
+            }
+
+            if (utf8_fast) {
+                uint32_t cp = 0;
+                size_t seq = decode_utf8_seq(raw + pos, total - pos, &cp);
+                if (seq == 0) {
+                    /* Truncated at EOF */
+                    pos = total;
+                    break;
+                } else if (seq == (size_t)-1) {
+                    if (!ensure_input_pool(content_ptr, &pool_cap, pool_used, 1)) {
+                        free(raw);
+                        content_ptr->count = 0;
+                        fprintf(stderr, "%s", MSG(MSG_ERR_MEMORY_ALLOC));
+                        cleanup_and_exit(content_ptr, 6);
+                    }
+                    content_ptr->pool[pool_used++] = L'?';
+                    cur_len++;
+                    pos++;
+                } else if (sizeof(wchar_t) >= 4 || cp <= 0xFFFF) {
+                    if (!ensure_input_pool(content_ptr, &pool_cap, pool_used, 1)) {
+                        free(raw);
+                        content_ptr->count = 0;
+                        fprintf(stderr, "%s", MSG(MSG_ERR_MEMORY_ALLOC));
+                        cleanup_and_exit(content_ptr, 6);
+                    }
+                    content_ptr->pool[pool_used++] = (wchar_t)cp;
+                    cur_len++;
+                    pos += seq;
+                } else {
+                    /* Windows UTF-16 surrogate pair */
+                    if (cur_len + 2 > (size_t)(MAX_LINE_LEN - 1)) {
+                        if (!ensure_input_pool(content_ptr, &pool_cap, pool_used, 1)) {
+                            free(raw);
+                            content_ptr->count = 0;
+                            fprintf(stderr, "%s", MSG(MSG_ERR_MEMORY_ALLOC));
+                            cleanup_and_exit(content_ptr, 6);
+                        }
+                        content_ptr->pool[pool_used++] = L'\0';
+                        content_ptr->line_lens[content_ptr->count] = cur_len;
+                        content_ptr->lines[content_ptr->count++] = (wchar_t *)(uintptr_t)line_start;
+                        if ((int)cur_len > content_ptr->max_line_len) content_ptr->max_line_len = (int)cur_len;
+                        line_start = pool_used;
+                        cur_len = 0;
+                        if (content_ptr->count >= (g_max_lines_limit - 1)) {
+                            fprintf(stderr, "%s", MSG(MSG_ERR_FILE_TOO_LARGE));
+                            sleep_us(1000000);
+                            opts->stream_mode = true;
+                            hit_limit = true;
+                            break;
+                        }
+                    }
+                    if (!ensure_input_pool(content_ptr, &pool_cap, pool_used, 2)) {
+                        free(raw);
+                        content_ptr->count = 0;
+                        fprintf(stderr, "%s", MSG(MSG_ERR_MEMORY_ALLOC));
+                        cleanup_and_exit(content_ptr, 6);
+                    }
+                    uint32_t u = cp - 0x10000U;
+                    content_ptr->pool[pool_used++] = (wchar_t)(0xD800U + (u >> 10));
+                    content_ptr->pool[pool_used++] = (wchar_t)(0xDC00U + (u & 0x3FFU));
+                    cur_len += 2;
+                    pos += seq;
+                }
+            } else {
+                wchar_t wc = 0;
+                size_t rc = mbrtowc(&wc, (const char *)(raw + pos), total - pos, &mbs);
+                if (rc == (size_t)-2) {
+                    pos = total;
+                    break;
+                } else if (rc == (size_t)-1) {
+                    memset(&mbs, 0, sizeof(mbs));
+                    wc = L'?';
+                    rc = 1;
+                } else if (rc == 0) {
+                    wc = L' ';
+                    rc = 1;
+                } else if (wc == (wchar_t)0x1B) {
+                    wc = L'?';
+                }
+                if (!ensure_input_pool(content_ptr, &pool_cap, pool_used, 1)) {
+                    free(raw);
+                    content_ptr->count = 0;
+                    fprintf(stderr, "%s", MSG(MSG_ERR_MEMORY_ALLOC));
+                    cleanup_and_exit(content_ptr, 6);
+                }
+                content_ptr->pool[pool_used++] = wc;
+                cur_len++;
+                pos += rc;
+            }
         }
+    }
 
-        wchar_t *target = content_ptr->pool + pool_used;
-        memcpy(target, buf, (len + 1) * sizeof(wchar_t));
+    if (!hit_limit && cur_len > 0) {
+        if (!ensure_input_pool(content_ptr, &pool_cap, pool_used, 1)) {
+            free(raw);
+            content_ptr->count = 0;
+            fprintf(stderr, "%s", MSG(MSG_ERR_MEMORY_ALLOC));
+            cleanup_and_exit(content_ptr, 6);
+        }
+        content_ptr->pool[pool_used++] = L'\0';
+        content_ptr->line_lens[content_ptr->count] = cur_len;
+        content_ptr->lines[content_ptr->count++] = (wchar_t *)(uintptr_t)line_start;
+        if ((int)cur_len > content_ptr->max_line_len) content_ptr->max_line_len = (int)cur_len;
+    }
 
-        content_ptr->line_lens[content_ptr->count] = len;
-        content_ptr->lines[content_ptr->count++] = target;
-        pool_used += (len + 1);
+    free(raw);
+
+    for (int i = 0; i < content_ptr->count; i++) {
+        content_ptr->lines[i] = content_ptr->pool + (uintptr_t)content_ptr->lines[i];
     }
 
     if (content_ptr->count == 0 && !opts->stream_mode) {

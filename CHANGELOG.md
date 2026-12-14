@@ -2,6 +2,30 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [2.3.0-STABLE] – 2026
+
+### Adicionado
+- **Renderização multithread com pool persistente (`RenderPool`):** `render.c` agora divide quadros grandes (`>= 16` linhas, mínimo de `8` linhas por thread, até `8` threads) entre trabalhadores persistentes via `pthreads` (Linux/Android/macOS) e `CreateThread` + `CONDITION_VARIABLE` (Windows), com emissão atômica por fatia via `writev` e controle opcional via variável `NEONX_THREADS`.
+- **`Makefile` completo na raiz:** Suporte a compilação local automática (`clang` preferencial com fallback para `gcc` e detecção automática de Termux/Android), alvos `make`, `make test`, `make sanitize` (`ASan + UBSan`), `make calc`, `make install` / `make uninstall`, `make clean`, além de alvos opcionais `make wasm` e `make zig-all` / `make zig-<plataforma>` com rastreamento de dependências em `version.txt` e `src/headers/*.h`.
+- **Workflow de Release automático (`.github/workflows/release.yml`):** Em tags `v*` ou execução manual (`workflow_dispatch`), valida toda a suíte de testes e sanitizers, cross-compila as 8 plataformas via Zig + WebAssembly via Emscripten, verifica a versão do binário, gera `SHA256SUMS.txt` e publica os pacotes `.zip` automaticamente no GitHub Releases com notas extraídas do `CHANGELOG.md`.
+- **Flags CLI não-interativas no `build.sh`:** Adicionados `--zig-all` e `--all` com código de saída adequado em caso de falha, além de suporte ao menu interativo corrigido para rodar de qualquer diretório (`SCRIPT_DIR`).
+
+### Otimizado
+- **Leitura ultrarrápida de entrada (`load_input_data`):** Substituída a leitura caractere a caractere via `fgetws` + `wcsnlen` + `wcslen` por leitura em blocos de **128 KiB** (`read` / `_read`), pré-alocação do pool via `fstat` para arquivos regulares e decodificação direta em passada única (caminho rápido vetorizável para ASCII + decodificador UTF-8 inline sem lock de `stdio`, já sanitizando `0x1B` na mesma passada).
+- **Emissão de escapes ANSI sem `snprintf` por pixel:** Substituição por conversor inteiro rápido (`fast_u8_to_ascii`), buffers dinâmicos `SliceBuf` por fatia e escrita `wcrtomb` thread-safe para UTF-8.
+- **`render_core.c`:** Eliminação de quantização duplicada e multiplicação unitária redundante; clamping estrito de opacidade e intensidade mate para `[0, FIXED_ONE]`.
+
+### Corrigido
+- **Bug de linhas brancas no modo `-m 2`:** `cli_reset_color` (e `wasm_reset_color`) agora zeram `last_r = last_g = last_b = -1` no fim de cada linha, impedindo que o cache de cor pule a emissão ANSI das linhas seguintes em `banner.txt` e demais textos multilinha; também removido `\033[0m` duplicado ao fim das fatias.
+- **Escala e limites das flags `-s` e `-f`:** Aceitam agora valores de `0.001` até `10.0` (com conversão interna `/ 10`, mapeando `1.0` do usuário para `0.1` interno e `10.0` para `1.0`, mantendo precisão fracionária como `0.001`, `0.25`, `1.5`), atualizando mensagens de ajuda e validações.
+- **Precisão da LUT de seno (`cordic_sin_init`):** Adicionado termo de 7ª ordem (`- x^7 / 5040`) na série de Taylor inteira e corrigida simetria ímpar + aritmética 64-bit em `neonx_fast_sin_fixed` e `neonx_fast_dist_fixed` (todos os 361/361 ângulos aprovados em `test_math.c`, que agora retorna código de erro real).
+- **WASM (`main_wasm.c`) e parser (`main.c` / `math_fixed.c`):** Corrigido underflow de buffer em `main_wasm.c`, respeitado `--no-ansi` (`COLOR_NONE`) em `neonx_render_line`, e unificado `neonx_str_to_int` / `neonx_parse_scaled_rate` / `neonx_parse_hex_color` com validação estrita de limites (`-max-lines` até `1000000`, `--fo` dentro de `[0.0, 1.0]`).
+- **Portabilidade de cross-compilação e scripts:** Removidas flags ELF do host (`-Wl,-z,relro`, `-fcf-protection=full`, `-fstack-clash-protection`) dos alvos Windows/macOS/ARM no `build.sh` e `Makefile`; `build.sh` e `tests/integration_test.sh` agora resolvem automaticamente o diretório do projeto independente de onde forem executados, com 28 testes de integração.
+
+### Removido / Simplificado
+- **Remoção completa do módulo de integridade e criptografia:** Excluídos `integrity.c/.h`, `monocypher.c/.h`, `math_fixed_internal.h`, `tools/keygen.c`, `tools/sign_binary.c`, `tools/gen_config.c`, `verify.sh` e diretório `keys/`, além de strings obsoletas de verificação/doação, mantendo o código 100% livre sob **GPLv3**.
+- **Internacionalização enxuta:** Idiomas reduzidos para **Português (`pt`)** e **Inglês (`en`)** em `msgs.c`.
+
 # [2.2.7-STABLE] – 2026
 
 ### Adicionado
@@ -181,3 +205,4 @@ Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) e
 - **Interface com o terminal** via `Content`, `sleep_us`, `free_content`, `handle_sigint`.
 - **Sistema de mensagens i18n** com detecção automática via `LANG`.
 - **Monocypher** integrado para funções criptográficas.
+

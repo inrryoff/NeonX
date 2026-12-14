@@ -239,18 +239,45 @@ compile_tool() {
     [[ "$label" == "native" || "$label" == "Cortex-A75" ]] && final_bin="$OUTPUT_DIR/${bin_out}"
 
     local is_windows="false"
+    local is_macos="false"
     local active_perf_flags="$PERF_FLAGS"
     local target_math_lib="$MATH_LIB"
-    local active_hardening_cflags="$HARDENING_CFLAGS"
+    local active_hardening_cflags="$BASE_WARN_CFLAGS"
+    local active_hardening_ldflags=""
     local thread_flags="-pthread"
 
-    if [[ "$label" == *"windows"* || ("$is_native" == "true" && "$WINDOWS_HOST" == "true") ]]; then
-        is_windows="true"
+    if [[ "$is_native" == "true" ]]; then
+        active_hardening_cflags="$HARDENING_CFLAGS"
+        active_hardening_ldflags="$HARDENING_LDFLAGS"
+        if [[ "$WINDOWS_HOST" == "true" ]]; then
+            is_windows="true"
+        fi
+    else
+        if [[ "$label" == *"windows"* ]]; then
+            is_windows="true"
+        elif [[ "$label" == *"macos"* ]]; then
+            is_macos="true"
+        elif [[ "$label" == *"linux"* ]]; then
+            active_hardening_cflags="$BASE_WARN_CFLAGS -fstack-clash-protection"
+            active_hardening_ldflags="-Wl,-z,relro,-z,now -Wl,--as-needed"
+            if [[ "$label" == "linux-x64" || "$label" == "linux-x86" ]]; then
+                active_hardening_cflags="$active_hardening_cflags -fcf-protection=full"
+            fi
+        fi
+    fi
+
+    if [[ "$is_windows" == "true" ]]; then
         active_perf_flags="${active_perf_flags//-flto/} -D_CRT_SECURE_NO_WARNINGS"
         active_hardening_cflags="$active_hardening_cflags -D_CRT_SECURE_NO_WARNINGS"
+        active_hardening_ldflags=""
         target_math_lib="-lbcrypt"
         thread_flags=""
         final_bin="${final_bin}.exe"
+    elif [[ "$is_macos" == "true" ]]; then
+        active_perf_flags="${active_perf_flags//-D_FORTIFY_SOURCE=2/}"
+        active_hardening_ldflags=""
+        target_math_lib="-lm"
+        thread_flags="-pthread"
     fi
 
     local obj_math="$OUTPUT_DIR/math_fixed_${label}.o"
@@ -269,7 +296,7 @@ compile_tool() {
             "$core_a" \
             $TUNE_FLAGS $active_perf_flags $SAN_FLAGS $thread_flags \
             -DVERSION="\"$VERSION\"" \
-            $target_math_lib $active_hardening_cflags $HARDENING_LDFLAGS
+            $target_math_lib $active_hardening_cflags $active_hardening_ldflags
     else
         zig cc -c "$CORE_DIR/math_fixed.c" -o "$obj_math" -target "$target" $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
         zig cc -c "$CORE_DIR/shader_effects.c" -o "$obj_seff" -target "$target" $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
@@ -280,7 +307,7 @@ compile_tool() {
             "$core_a" \
             $active_perf_flags $thread_flags \
             -DVERSION="\"$VERSION\"" \
-            $target_math_lib $active_hardening_cflags $HARDENING_LDFLAGS
+            $target_math_lib $active_hardening_cflags $active_hardening_ldflags
     fi
 
     if [[ $? -ne 0 ]]; then
@@ -337,7 +364,8 @@ else
     PERF_FLAGS="-O3 -ffast-math -DNDEBUG -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wno-unused-result"
 fi
 
-HARDENING_CFLAGS="-Wall -Wextra -Wconversion -Wsign-conversion -Wformat=2 -Wno-format-nonliteral"
+BASE_WARN_CFLAGS="-Wall -Wextra -Wconversion -Wsign-conversion -Wformat=2 -Wno-format-nonliteral"
+HARDENING_CFLAGS="$BASE_WARN_CFLAGS"
 if [[ "$CC_BIN" == "clang" ]]; then
     HARDENING_CFLAGS="$HARDENING_CFLAGS -Wno-unused-command-line-argument"
 fi
@@ -369,7 +397,18 @@ fi
 targets=("x86_64-linux-musl" "x86-linux-musl" "aarch64-linux-musl" "arm-linux-musleabihf" "x86_64-windows-gnu" "x86-windows-gnu" "aarch64-macos" "x86_64-macos")
 labels=("linux-x64" "linux-x86" "linux-arm64" "linux-arm32" "windows-x64" "windows-x86" "macos-arm64" "macos-x64")
 
+compile_zig_all() {
+    local rc=0
+    for i in "${!targets[@]}"; do
+        if ! compile_tool "${targets[$i]}" "$PROJECT_NAME" "${labels[$i]}" "false"; then
+            rc=1
+        fi
+    done
+    return $rc
+}
+
 if [[ $# -gt 0 ]]; then
+    CLI_FAIL=0
     while [[ $# -gt 0 ]]; do
         case $1 in
             --test)
@@ -413,11 +452,29 @@ if [[ $# -gt 0 ]]; then
                 finish_report
                 exit 0
                 ;;
-            --native) compile_tool "native" "$PROJECT_NAME" "native" "true"; finish_report; exit 0 ;;
-            --wasm) compile_wasm; finish_report; exit 0 ;;
+            --native)
+                compile_tool "native" "$PROJECT_NAME" "native" "true" || CLI_FAIL=1
+                ;;
+            --wasm)
+                compile_wasm || CLI_FAIL=1
+                ;;
+            --zig-all)
+                compile_zig_all || CLI_FAIL=1
+                ;;
+            --all)
+                compile_tool "native" "$PROJECT_NAME" "native" "true" || CLI_FAIL=1
+                compile_wasm || CLI_FAIL=1
+                compile_zig_all || CLI_FAIL=1
+                ;;
+            *)
+                print_error "Opção desconhecida: $1"
+                exit 1
+                ;;
         esac
         shift
     done
+    finish_report
+    exit $CLI_FAIL
 fi
 
 show_menu() {
