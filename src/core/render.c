@@ -16,6 +16,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+#if defined(__APPLE__) && !defined(_DARWIN_C_SOURCE)
+#define _DARWIN_C_SOURCE
+#endif
 #define _XOPEN_SOURCE 700
 #define _DEFAULT_SOURCE
 
@@ -45,6 +48,10 @@
 #include <pthread.h>
 #include <sys/uio.h>
 #include <sys/stat.h>
+#ifdef __APPLE__
+#include <sys/types.h>
+#include <sys/sysctl.h>
+#endif
 #define WRITE_SIZE size_t
 #endif
 
@@ -878,7 +885,13 @@ static int detect_worker_threads(int line_count) {
         SYSTEM_INFO si;
         GetSystemInfo(&si);
         cpus = (int)si.dwNumberOfProcessors;
-#else
+#elif defined(__APPLE__)
+        int ncpu = 1;
+        size_t len = sizeof(ncpu);
+        if (sysctlbyname("hw.ncpu", &ncpu, &len, NULL, 0) == 0 && ncpu > 0) {
+            cpus = ncpu;
+        }
+#elif defined(_SC_NPROCESSORS_ONLN)
         long n = sysconf(_SC_NPROCESSORS_ONLN);
         if (n > 0) cpus = (int)n;
 #endif

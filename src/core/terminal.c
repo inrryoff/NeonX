@@ -25,6 +25,8 @@
 #include <wchar.h>
 #include <signal.h>
 #include <string.h>
+#include <time.h>
+#include <errno.h>
 
 #ifdef _WIN32
     #include <windows.h>
@@ -90,7 +92,10 @@ void sleep_us(uint32_t microseconds) {
     DWORD ms = (microseconds < 1000) ? 1 : (microseconds / 1000);
     Sleep(ms);
 #else
-    usleep(microseconds);
+    struct timespec req;
+    req.tv_sec = (time_t)(microseconds / 1000000U);
+    req.tv_nsec = (long)(microseconds % 1000000U) * 1000L;
+    while (nanosleep(&req, &req) == -1 && errno == EINTR) {}
 #endif
 }
 

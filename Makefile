@@ -31,10 +31,18 @@ AR ?= ar
 INCLUDES := -I./$(INC_DIR)
 
 ifeq ($(PORTABLE),1)
-  TUNE_FLAGS := -march=x86-64
+  ifeq ($(UNAME_S)-$(UNAME_M),Darwin-arm64)
+    TUNE_FLAGS :=
+  else
+    TUNE_FLAGS := -march=x86-64
+  endif
   PERF_FLAGS := -O3 -fno-math-errno -DNDEBUG -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wno-unused-result
 else
-  TUNE_FLAGS := -march=native
+  ifeq ($(UNAME_S)-$(UNAME_M),Darwin-arm64)
+    TUNE_FLAGS :=
+  else
+    TUNE_FLAGS := -march=native
+  endif
   PERF_FLAGS := -O3 -ffast-math -DNDEBUG -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wno-unused-result
 endif
 

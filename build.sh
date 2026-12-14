@@ -251,6 +251,8 @@ compile_tool() {
         active_hardening_ldflags="$HARDENING_LDFLAGS"
         if [[ "$WINDOWS_HOST" == "true" ]]; then
             is_windows="true"
+        elif [[ "$OSTYPE" == "darwin"* ]]; then
+            is_macos="true"
         fi
     else
         if [[ "$label" == *"windows"* ]]; then
@@ -356,7 +358,15 @@ building_tools
 
 INCLUDE="-I./src/headers"
 
-if [[ "$PORTABLE" == "1" ]]; then
+ARCH=$(uname -m)
+if [[ "$OSTYPE" == "darwin"* && "$ARCH" == "arm64" ]]; then
+    TUNE_FLAGS=""
+    if [[ "$PORTABLE" == "1" ]]; then
+        PERF_FLAGS="-O3 -fno-math-errno -DNDEBUG -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wno-unused-result"
+    else
+        PERF_FLAGS="-O3 -ffast-math -DNDEBUG -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wno-unused-result"
+    fi
+elif [[ "$PORTABLE" == "1" ]]; then
     TUNE_FLAGS="-march=x86-64"
     PERF_FLAGS="-O3 -fno-math-errno -DNDEBUG -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wno-unused-result"
 else
@@ -374,7 +384,6 @@ if [[ "$OSTYPE" == "linux-gnu"* || "$OSTYPE" == "linux-android"* ]]; then
 fi
 
 HARDENING_LDFLAGS=""
-ARCH=$(uname -m)
 if [[ "$OSTYPE" == "linux-gnu"* ]]; then
     HARDENING_LDFLAGS="-Wl,-z,relro,-z,now -Wl,--as-needed"
     if [[ "$ARCH" == "x86_64" || "$ARCH" == "i686" ]]; then
