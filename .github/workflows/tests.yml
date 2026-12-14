@@ -23,7 +23,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y zip unzip
+          sudo apt-get install -y zip unzip clang
           chmod +x build.sh tests/*.sh
 
       - name: ⚙️ Instalar Dependências (macOS)
@@ -54,6 +54,12 @@ jobs:
         run: |
           make sanitize
 
+      - name: 🧨 Fuzzing Contínuo (libFuzzer no Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make fuzz
+
       - name: 🧪 Validação de Versão, Fuzzing Leve e i18n
         shell: bash
         run: |
@@ -81,4 +87,3 @@ jobs:
           # Internacionalização (pt / en)
           $BIN --lang pt --help | grep -qi "uso:"
           $BIN --lang en --help | grep -qi "usage:"
-

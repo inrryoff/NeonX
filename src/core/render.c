@@ -1147,4 +1147,3 @@ int run_buffered_mode(struct neonx_options *opts, Content *content_ptr) {
     destroy_render_pool(&pool);
     return exit_code;
 }
-

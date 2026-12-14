@@ -21,6 +21,7 @@ This document describes the internal structure and design principles of the **Ne
 ```text
 .
 ├── core/                 # Core engine implementations (.c files)
+│   ├── cli.c             # CLI argument parsing, validation & defaults
 │   ├── math_fixed.c      # 16.16 Fixed-point math, LUTs & unified input parsers
 │   ├── msgs.c            # I18n / Localized messages (pt & en)
 │   ├── render.c          # Chunked 128 KiB reader, RenderPool multithreading & output loops
@@ -29,6 +30,7 @@ This document describes the internal structure and design principles of the **Ne
 │   ├── shaders.c         # Shader preset management (31 presets)
 │   └── terminal.c        # Terminal color detection, FPS timing & signal handling
 ├── headers/              # Interface definitions and API headers (.h files)
+│   ├── cli.h             # CLI option initialization & argument parser API
 │   ├── math_fixed.h
 │   ├── msgs.h
 │   ├── neonx.h           # Unified Public API Header
@@ -39,7 +41,7 @@ This document describes the internal structure and design principles of the **Ne
 │   ├── shaders.h
 │   ├── style.h           # UI styling and ANSI logo macros
 │   └── terminal.h
-├── main.c                # CLI Entry point & Argument parsing
+├── main.c                # CLI Entry point & lifecycle orchestration
 └── main_wasm.c           # Emscripten-compatible bridge interface for WASM
 ```
 
@@ -53,4 +55,3 @@ This document describes the internal structure and design principles of the **Ne
 ## Portability
 * **WASM**: `main_wasm.c` provides an Emscripten-compatible interface, exposing the core functions to JavaScript.
 * **Windows/Linux**: Platform-specific terminal handling (signals, VT sequences) is abstracted or handled via `#ifdef`.
-

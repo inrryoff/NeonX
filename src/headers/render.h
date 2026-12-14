@@ -57,4 +57,3 @@ int run_buffered_mode(struct neonx_options *opts, Content *content_ptr);
 void cleanup_and_exit(Content *content_ptr, int exit_code);
 
 #endif
-

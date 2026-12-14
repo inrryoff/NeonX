@@ -13,7 +13,7 @@ ZIP_DIR      := bzip
 INC_DIR      := $(SRC_DIR)/headers
 
 CORE_LIB_SRCS := $(CORE_DIR)/math_fixed.c $(CORE_DIR)/shader_effects.c $(CORE_DIR)/render_core.c
-CLI_SRCS      := $(SRC_DIR)/main.c $(CORE_DIR)/msgs.c $(CORE_DIR)/render.c $(CORE_DIR)/shaders.c $(CORE_DIR)/terminal.c
+CLI_SRCS      := $(SRC_DIR)/main.c $(CORE_DIR)/cli.c $(CORE_DIR)/msgs.c $(CORE_DIR)/render.c $(CORE_DIR)/shaders.c $(CORE_DIR)/terminal.c
 WASM_SRCS     := $(CORE_LIB_SRCS) $(CORE_DIR)/shaders.c $(SRC_DIR)/main_wasm.c
 
 PREFIX       ?= /usr/local
@@ -86,7 +86,7 @@ CALC_BIN     := $(TOOLS_DIR)/calc$(BIN_EXT)
 HDRS         := $(wildcard $(INC_DIR)/*.h)
 VERSION_DEPS := $(wildcard version.txt)
 
-.PHONY: all native calc wasm test sanitize install uninstall clean help \
+.PHONY: all native calc wasm test sanitize fuzz install uninstall clean help \
         zig-linux-x64 zig-linux-x86 zig-linux-arm64 zig-linux-arm32 \
         zig-windows-x64 zig-windows-x86 zig-macos-arm64 zig-macos-x64 \
         zig-all all-platforms
@@ -129,7 +129,7 @@ wasm: | $(BUILD_DIR)
 test: native calc
 	@mkdir -p $(BUILD_DIR)/tests
 	$(CC) $(INCLUDES) $(SAN_FLAGS) tests/unit/test_comprehensive.c \
-		$(CORE_DIR)/shaders.c $(CORE_LIB_SRCS) $(CORE_DIR)/msgs.c \
+		$(CORE_DIR)/cli.c $(CORE_DIR)/shaders.c $(CORE_LIB_SRCS) $(CORE_DIR)/msgs.c \
 		-o $(BUILD_DIR)/tests/test_unit$(BIN_EXT) \
 		-I$(SRC_DIR) $(MATH_LIB) $(PERF_FLAGS)
 	@$(BUILD_DIR)/tests/test_unit$(BIN_EXT)
@@ -138,11 +138,24 @@ test: native calc
 		-o $(BUILD_DIR)/tests/test_math$(BIN_EXT) \
 		-I$(SRC_DIR) $(MATH_LIB) $(PERF_FLAGS)
 	@$(BUILD_DIR)/tests/test_math$(BIN_EXT)
+	$(CC) $(INCLUDES) $(SAN_FLAGS) -DFUZZ_STANDALONE tests/fuzz/fuzz_parser.c \
+		$(CORE_DIR)/cli.c $(CORE_DIR)/shaders.c $(CORE_LIB_SRCS) $(CORE_DIR)/msgs.c \
+		-o $(BUILD_DIR)/tests/fuzz_smoke$(BIN_EXT) \
+		-I$(SRC_DIR) $(MATH_LIB) $(PERF_FLAGS)
+	@$(BUILD_DIR)/tests/fuzz_smoke$(BIN_EXT)
 	@chmod +x tests/integration_test.sh
 	@./tests/integration_test.sh
 
 sanitize:
 	$(MAKE) SANITIZE=1 clean test
+
+fuzz: | $(BUILD_DIR)
+	@mkdir -p $(BUILD_DIR)/tests
+	clang -fsanitize=fuzzer,address,undefined -g -O1 -fno-omit-frame-pointer \
+		$(INCLUDES) -I$(SRC_DIR) $(BASE_WARN_CFLAGS) \
+		tests/fuzz/fuzz_parser.c $(CORE_DIR)/cli.c $(CORE_DIR)/shaders.c $(CORE_LIB_SRCS) $(CORE_DIR)/msgs.c \
+		-o $(BUILD_DIR)/tests/fuzz_parser$(BIN_EXT) $(MATH_LIB)
+	@$(BUILD_DIR)/tests/fuzz_parser$(BIN_EXT) -max_total_time=10 -runs=100000 -print_final_stats=1
 
 # Optional Zig cross-compilation targets (matches build.sh)
 define ZIG_BUILD_TEMPLATE
@@ -188,11 +201,11 @@ help:
 	@echo "NeonX Makefile ($(VERSION)):"
 	@echo "  make                 Compila binário nativo + tools/calc"
 	@echo "  make native          Compila apenas build/neonx"
-	@echo "  make test            Executa testes unitários (LUT + core) e integração"
+	@echo "  make test            Executa testes unitários (LUT + core + CLI), fuzz smoke e integração"
 	@echo "  make sanitize        Executa suíte de testes com ASan + UBSan"
+	@echo "  make fuzz            Executa fuzzing contínuo com libFuzzer (requer clang)"
 	@echo "  make wasm            Compila WebAssembly via emcc"
 	@echo "  make zig-all         Cross-compila todas as plataformas via zig cc"
 	@echo "  make install         Instala em PREFIX=$(PREFIX)"
 	@echo "  make uninstall       Remove binário instalado"
 	@echo "  make clean           Limpa artefatos de build"
-

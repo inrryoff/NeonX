@@ -109,4 +109,3 @@ else
     echo -e "${RED}✗ $FAILURES testes falharam.${NC}"
     exit 1
 fi
-

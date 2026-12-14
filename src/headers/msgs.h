@@ -57,4 +57,3 @@ void msgs_init(void);
 void msgs_set_language(const char *lang_code);
 
 #endif
-

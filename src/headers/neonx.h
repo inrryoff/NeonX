@@ -36,10 +36,10 @@ extern "C" {
 #include "terminal.h"
 #include "render.h"
 #include "shaders.h"
+#include "cli.h"
 
 #ifdef __cplusplus
 }
 #endif
 
 #endif
-

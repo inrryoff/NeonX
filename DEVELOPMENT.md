@@ -12,6 +12,7 @@ A organização de pastas separa de forma modular as implementações, as interf
 NeonX/
 ├── src/
 │   ├── core/                # Núcleo da lógica de processamento (.c)
+│   │   ├── cli.c            # Parser de flags CLI e inicialização de opções
 │   │   ├── math_fixed.c     # Matemática procedural Q16.16, LUTs e parsers unificados
 │   │   ├── msgs.c           # Internacionalização enxuta (pt e en)
 │   │   ├── render.c         # Gerenciamento de buffers de renderização TTY
@@ -22,10 +23,10 @@ NeonX/
 │   ├── headers/             # Cabeçalhos, APIs e definições de dados (.h)
 │   │   ├── neonx.h          # API Pública Unificada da Engine
 │   │   └── ...              # Cabeçalhos internos de suporte do core
-│   ├── main.c               # Ponto de entrada CLI, parser de flags e loop nativo
+│   ├── main.c               # Ponto de entrada CLI e orquestração nativa
 │   └── main_wasm.c          # Ponte e bindings Emscripten para WebAssembly
 ├── tools/                   # Ferramentas auxiliares (calc.c para presets Q16.16)
-├── tests/                   # Testes unitários e de integração
+├── tests/                   # Testes unitários (`unit/`), fuzzing (`fuzz/`) e integração
 ├── build/                   # Artefatos e binários finais compilados
 ├── ARCHITECTURE.md          # Explicação detalhada dos fluxos de dados do motor
 ├── Makefile                 # Compilação local direta (e alvos opcionais WASM/Zig)
@@ -72,4 +73,3 @@ O motor de cores do NeonX roda no navegador via WASM. A arquitetura é baseada n
 
 ## 🏗️ Performance e Otimizações
 Se você estiver contribuindo para o núcleo (`core`), atente-se ao sistema de **Length Caching** na estrutura `Content`. Todas as strings de entrada têm seu comprimento pré-calculado em `load_input_data` para evitar o custo de `wcslen` durante o loop de animação.
-

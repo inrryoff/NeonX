@@ -159,4 +159,3 @@ void terminal_setup_signals(Content *c) {
     signal(SIGTERM, handle_sigint);
 #endif
 }
-

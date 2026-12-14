@@ -23,6 +23,7 @@
 #include "math_fixed.h"
 #include "render_core.h"
 #include "shader_effects.h"
+#include "cli.h"
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -201,6 +202,52 @@ void test_shaders() {
     assert_fixed_near("Pulse Intensity Center", intensity, FLOAT_TO_FIXED(0.6), 500, "Pulse at center");
 }
 
+// 4. Testes de CLI (src/core/cli.c)
+void test_cli_parser() {
+    printf(CLR_B "=== Testando Parser CLI (cli.c) ===\n" CLR_N);
+
+    struct neonx_options opts;
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_mode[] = {"neonx", "-m", "12", "--no-ansi", "-max-lines", "500"};
+    int rc = neonx_cli_parse_arguments((int)(sizeof(argv_mode) / sizeof(argv_mode[0])), argv_mode, &opts);
+    assert_int_equal("CLI Valid Parse RC", rc, 0, "Valid arguments return 0");
+    assert_int_equal("CLI Mode Set", opts.anim_mode, 12, "-m 12 sets anim_mode=12");
+    assert_int_equal("CLI Disable ANSI", opts.disable_ansi ? 1 : 0, 1, "--no-ansi sets disable_ansi");
+    assert_int_equal("CLI Color Mode None", (int)opts.color_mode, (int)COLOR_NONE, "--no-ansi sets COLOR_NONE");
+    assert_int_equal("CLI Max Lines", g_max_lines_limit, 500, "-max-lines 500 updates g_max_lines_limit");
+
+    /* Preset matrix overrides mode to 10 while preserving explicit -s/-f */
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_ok[] = {"neonx", "-s", "1.0", "-f", "2.5", "--preset", "matrix"};
+    rc = neonx_cli_parse_arguments((int)(sizeof(argv_ok) / sizeof(argv_ok[0])), argv_ok, &opts);
+    assert_int_equal("CLI Preset Parse RC", rc, 0, "Preset + rate flags return 0");
+    assert_int_equal("CLI Matrix Mode", opts.anim_mode, 10, "--preset matrix sets anim_mode=10");
+    assert_fixed_near("CLI Speed Scaled 1.0", opts.speed_fixed, 6553, 5, "-s 1.0 -> 0.1 fixed");
+    assert_fixed_near("CLI Freq Scaled 2.5", opts.freq_fixed, 16384, 5, "-f 2.5 -> 0.25 fixed");
+
+    /* Reject flag-eating on --lang */
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_eat[] = {"neonx", "--lang", "-S"};
+    rc = neonx_cli_parse_arguments(3, argv_eat, &opts);
+    assert_int_equal("CLI Reject Flag Eat", rc, 3, "--lang -S returns error 3");
+
+    /* Reject out-of-range -s 10.5 */
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_bad_s[] = {"neonx", "-s", "10.5"};
+    rc = neonx_cli_parse_arguments(3, argv_bad_s, &opts);
+    assert_int_equal("CLI Reject -s 10.5", rc, 3, "-s 10.5 returns error 3");
+
+    /* Unknown flag sets show_help_flag and returns 3 */
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_unk[] = {"neonx", "--does-not-exist"};
+    rc = neonx_cli_parse_arguments(2, argv_unk, &opts);
+    assert_int_equal("CLI Unknown Flag RC", rc, 3, "Unknown flag returns 3");
+    assert_int_equal("CLI Unknown Flag Help", opts.show_help_flag ? 1 : 0, 1, "Unknown flag sets show_help_flag");
+
+    /* Restore default max lines */
+    g_max_lines_limit = 10000;
+}
+
 int main(int argc, char** argv) {
     (void)argc;
     (void)argv;
@@ -209,6 +256,7 @@ int main(int argc, char** argv) {
     test_math_comprehensive();
     test_render_logic();
     test_shaders();
+    test_cli_parser();
 
     if (total_errors > 0) {
         printf(CLR_R "\nRelatório: %d erros detectados.\n" CLR_N, total_errors);
@@ -218,4 +266,3 @@ int main(int argc, char** argv) {
         return 0;
     }
 }
-

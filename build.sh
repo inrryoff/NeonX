@@ -291,7 +291,7 @@ compile_tool() {
         "$CC_BIN" -c "$CORE_DIR/shader_effects.c" -o "$obj_seff" $TUNE_FLAGS $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
         "$CC_BIN" -c "$CORE_DIR/render_core.c" -o "$obj_rend" $TUNE_FLAGS $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
         ar rcs "$core_a" "$obj_math" "$obj_seff" "$obj_rend" 2> "$NULL_DEV" && \
-        "$CC_BIN" $INCLUDE "$SRC_DIR"/main.c "$CORE_DIR"/msgs.c "$CORE_DIR"/render.c "$CORE_DIR"/shaders.c "$CORE_DIR"/terminal.c \
+        "$CC_BIN" $INCLUDE "$SRC_DIR"/main.c "$CORE_DIR"/cli.c "$CORE_DIR"/msgs.c "$CORE_DIR"/render.c "$CORE_DIR"/shaders.c "$CORE_DIR"/terminal.c \
             -o "$final_bin" \
             "$core_a" \
             $TUNE_FLAGS $active_perf_flags $SAN_FLAGS $thread_flags \
@@ -302,7 +302,7 @@ compile_tool() {
         zig cc -c "$CORE_DIR/shader_effects.c" -o "$obj_seff" -target "$target" $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
         zig cc -c "$CORE_DIR/render_core.c" -o "$obj_rend" -target "$target" $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
         zig ar rcs "$core_a" "$obj_math" "$obj_seff" "$obj_rend" 2> "$NULL_DEV" && \
-        zig cc $INCLUDE "$SRC_DIR"/main.c "$CORE_DIR"/msgs.c "$CORE_DIR"/render.c "$CORE_DIR"/shaders.c "$CORE_DIR"/terminal.c \
+        zig cc $INCLUDE "$SRC_DIR"/main.c "$CORE_DIR"/cli.c "$CORE_DIR"/msgs.c "$CORE_DIR"/render.c "$CORE_DIR"/shaders.c "$CORE_DIR"/terminal.c \
             -o "$final_bin" -target "$target" \
             "$core_a" \
             $active_perf_flags $thread_flags \
@@ -416,6 +416,7 @@ if [[ $# -gt 0 ]]; then
 
                 TEST_BIN="$OUTPUT_DIR/tests/test_unit"
                 TEST_MATH_BIN="$OUTPUT_DIR/tests/test_math"
+                FUZZ_SMOKE_BIN="$OUTPUT_DIR/tests/fuzz_smoke"
                 TEST_LIBS="$MATH_LIB"
                 test_cflags=""
                 [[ "$WINDOWS_HOST" == "true" ]] && test_cflags="-D_CRT_SECURE_NO_WARNINGS"
@@ -423,10 +424,12 @@ if [[ $# -gt 0 ]]; then
                 if [[ "$WINDOWS_HOST" == "true" ]]; then
                     TEST_BIN="${TEST_BIN}.exe"
                     TEST_MATH_BIN="${TEST_MATH_BIN}.exe"
+                    FUZZ_SMOKE_BIN="${FUZZ_SMOKE_BIN}.exe"
                     TEST_LIBS="-lbcrypt"
                 fi
 
                 "$CC_BIN" $INCLUDE $test_cflags $SAN_FLAGS tests/unit/test_comprehensive.c \
+                "$CORE_DIR"/cli.c \
                 "$CORE_DIR"/shaders.c \
                 "$CORE_DIR"/math_fixed.c \
                 "$CORE_DIR"/shader_effects.c \
@@ -443,6 +446,18 @@ if [[ $# -gt 0 ]]; then
                 -Isrc $TEST_LIBS $PERF_FLAGS || { print_error "Falha ao compilar test_math"; exit 1; }
 
                 "$TEST_MATH_BIN" || { print_error "Testes matemáticos (LUT) falharam"; exit 1; }
+
+                "$CC_BIN" $INCLUDE $test_cflags $SAN_FLAGS -DFUZZ_STANDALONE tests/fuzz/fuzz_parser.c \
+                "$CORE_DIR"/cli.c \
+                "$CORE_DIR"/shaders.c \
+                "$CORE_DIR"/math_fixed.c \
+                "$CORE_DIR"/shader_effects.c \
+                "$CORE_DIR"/render_core.c \
+                "$CORE_DIR"/msgs.c \
+                -o "$FUZZ_SMOKE_BIN" \
+                -Isrc $TEST_LIBS $PERF_FLAGS || { print_error "Falha ao compilar fuzz smoke"; exit 1; }
+
+                "$FUZZ_SMOKE_BIN" || { print_error "Fuzz smoke falhou"; exit 1; }
 
                 compile_tool "native" "$PROJECT_NAME" "native" "true" || { finish_report; exit 1; }
                 if [[ -f tests/integration_test.sh ]]; then
@@ -537,4 +552,3 @@ while true; do
         *) print_error "Opção inválida!"; sleep 1 ;;
     esac
 done
-

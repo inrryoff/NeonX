@@ -263,4 +263,3 @@ void neonx_render_line(wchar_t *line, size_t line_len, int32_t y_fixed, int32_t 
     }
     driver->reset_color(driver);
 }
-

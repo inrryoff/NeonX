@@ -46,4 +46,3 @@ static int test_sin_lut(void) {
 int main(void) {
     return test_sin_lut();
 }
-

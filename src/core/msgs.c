@@ -85,8 +85,8 @@ static const MsgEntry mensagens[MSG_TOTAL] = {
     [MSG_HELP_TEXT] = {
         "Uso: " BG_FOSCO " cat arquivo | neonx [opcoes] " RESET "\n\n"
         "  -m [0-15]          Define o estilo da animação\n"
-        "  -s [valor]         Velocidade da transição " MSG_CMD_DIM "(Padrão: 0.2)" RESET "\n"
-        "  -f [valor]         Frequência da onda " MSG_CMD_DIM "(Padrão: 0.3)" RESET "\n"
+        "  -s [valor]         Velocidade da transição (0.001-10.0) " MSG_CMD_DIM "(Padrão: 2.0)" RESET "\n"
+        "  -f [valor]         Frequência da onda (0.001-10.0) " MSG_CMD_DIM "(Padrão: 3.0)" RESET "\n"
         "  -d [valor]         Duração em segundos " MSG_CMD_DIM "(0 = Infinito)" RESET "\n"
         "  -max-lines, -mxl [val]   Limite máximo de linhas " MSG_CMD_DIM "(Padrão: 10.000)" RESET "\n"
         "  -A [graus]         Rotaciona o ângulo do gradiente " MSG_CMD_DIM "(0-360)" RESET "\n"
@@ -110,8 +110,8 @@ static const MsgEntry mensagens[MSG_TOTAL] = {
 
         "Usage: " BG_FOSCO " cat file | neonx [options] " RESET "\n\n"
         "  -m [0-15]          Defines the animation style\n"
-        "  -s [val]           Transition speed " MSG_CMD_DIM "(Default: 0.2)" RESET "\n"
-        "  -f [val]           Wave frequency " MSG_CMD_DIM "(Default: 0.3)" RESET "\n"
+        "  -s [val]           Transition speed (0.001-10.0) " MSG_CMD_DIM "(Default: 2.0)" RESET "\n"
+        "  -f [val]           Wave frequency (0.001-10.0) " MSG_CMD_DIM "(Default: 3.0)" RESET "\n"
         "  -d [val]           Duration in seconds " MSG_CMD_DIM "(0 = Infinite)" RESET "\n"
         "  -max-lines, -mxl [val]   Maximum lines limit " MSG_CMD_DIM "(Default: 10,000)" RESET "\n"
         "  -A [deg]           Rotates the gradient angle " MSG_CMD_DIM "(0-360)" RESET "\n"
@@ -239,4 +239,3 @@ void msgs_init(void) {
 
     msgs_set_language(lang);
 }
-

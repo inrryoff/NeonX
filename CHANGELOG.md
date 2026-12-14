@@ -7,8 +7,10 @@ Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) e
 ### Adicionado
 - **Renderização multithread com pool persistente (`RenderPool`):** `render.c` agora divide quadros grandes (`>= 16` linhas, mínimo de `8` linhas por thread, até `8` threads) entre trabalhadores persistentes via `pthreads` (Linux/Android/macOS) e `CreateThread` + `CONDITION_VARIABLE` (Windows), com emissão atômica por fatia via `writev` e controle opcional via variável `NEONX_THREADS`.
 - **`Makefile` completo na raiz:** Suporte a compilação local automática (`clang` preferencial com fallback para `gcc` e detecção automática de Termux/Android), alvos `make`, `make test`, `make sanitize` (`ASan + UBSan`), `make calc`, `make install` / `make uninstall`, `make clean`, além de alvos opcionais `make wasm` e `make zig-all` / `make zig-<plataforma>` com rastreamento de dependências em `version.txt` e `src/headers/*.h`.
-- **Workflow de Release automático (`.github/workflows/release.yml`):** Em tags `v*` ou execução manual (`workflow_dispatch`), valida toda a suíte de testes e sanitizers, cross-compila as 8 plataformas via Zig + WebAssembly via Emscripten, verifica a versão do binário, gera `SHA256SUMS.txt` e publica os pacotes `.zip` automaticamente no GitHub Releases com notas extraídas do `CHANGELOG.md`.
+- **Workflow de Release automático (`.github/workflows/release.yml`):** Em tags `v*` ou execução manual (`workflow_dispatch`), valida toda a suíte de testes e sanitizers, cross-compila as 8 plataformas via Zig (`0.13.0`) + WebAssembly via Emscripten (`3.1.64`) com versões fixadas, verifica a versão do binário, gera `SHA256SUMS.txt` e publica os pacotes `.zip` automaticamente no GitHub Releases com notas extraídas do `CHANGELOG.md`.
 - **Flags CLI não-interativas no `build.sh`:** Adicionados `--zig-all` e `--all` com código de saída adequado em caso de falha, além de suporte ao menu interativo corrigido para rodar de qualquer diretório (`SCRIPT_DIR`).
+- **Modularização do CLI (`src/core/cli.c` + `src/headers/cli.h`):** Extraído o parser de argumentos de `main.c` para módulo isolado com testes unitários dedicados em `tests/unit/test_comprehensive.c`.
+- **Fuzzing contínuo (`tests/fuzz/fuzz_parser.c` + `make fuzz`):** Adicionado harness dual (`libFuzzer` no CI Linux com `clang -fsanitize=fuzzer,address,undefined` e `FUZZ_STANDALONE` no `make test` / `make sanitize`) cobrindo parsers numéricos, cores HEX, presets e shaders Q16.16, além de guia de segurança contra overflow Q16.16 no `CONTRIBUTING.md`.
 
 ### Otimizado
 - **Leitura ultrarrápida de entrada (`load_input_data`):** Substituída a leitura caractere a caractere via `fgetws` + `wcsnlen` + `wcslen` por leitura em blocos de **128 KiB** (`read` / `_read`), pré-alocação do pool via `fstat` para arquivos regulares e decodificação direta em passada única (caminho rápido vetorizável para ASCII + decodificador UTF-8 inline sem lock de `stdio`, já sanitizando `0x1B` na mesma passada).
@@ -205,4 +207,3 @@ Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) e
 - **Interface com o terminal** via `Content`, `sleep_us`, `free_content`, `handle_sigint`.
 - **Sistema de mensagens i18n** com detecção automática via `LANG`.
 - **Monocypher** integrado para funções criptográficas.
-

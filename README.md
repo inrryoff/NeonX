@@ -464,4 +464,3 @@ Este projeto está licenciado sob a **GNU General Public License v3.0 (GPLv3)** 
   <br>
   <sub>© 2026-presente, inrryoff</sub>
 </div>
-

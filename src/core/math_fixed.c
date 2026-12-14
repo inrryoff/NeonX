@@ -248,4 +248,3 @@ bool neonx_parse_hex_color(const char *hex, int *r, int *g, int *b) {
     *b = (int)(val & 0xFF);
     return true;
 }
-
