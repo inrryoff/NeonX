@@ -38,62 +38,8 @@
 #include <windows.h>
 #endif
 
-int auth_status;
 int g_max_lines_limit = 10000;
 extern uint32_t secure_random_u32(void);
-
-static int32_t secure_str_to_fixed(const char *s, bool *ok) {
-    if (!s || !*s) { if (ok) *ok = false; return 0; }
-    
-    bool neg = false;
-    if (*s == '-') { neg = true; s++; }
-    else if (*s == '+') { s++; }
-    
-    int32_t int_part = 0;
-    while (*s >= '0' && *s <= '9') {
-        int_part = int_part * 10 + (*s - '0');
-        if (int_part > 32767) { if (ok) *ok = false; return 0; }
-        s++;
-    }
-    
-    int32_t frac_part = 0;
-    int32_t frac_div  = 1;
-    if (*s == '.') {
-        s++;
-        while (*s >= '0' && *s <= '9' && frac_div < 100000) {
-            frac_part = frac_part * 10 + (*s - '0');
-            frac_div  *= 10;
-            s++;
-        }
-        while (*s >= '0' && *s <= '9') s++;
-    }
-    
-    if (*s != '\0' && !isspace((unsigned char)*s)) { if (ok) *ok = false; return 0; }
-    
-    int32_t result = (int_part << FIXED_SHIFT) + (int32_t)(((int64_t)frac_part * FIXED_ONE) / frac_div);
-    if (neg) result = -result;
-    if (ok) *ok = true;
-    return result;
-}
-
-static bool parse_hex_color(const char *hex, int *r, int *g, int *b) {
-    if (!hex) return false;
-    if (hex[0] == '#') hex++;
-    size_t len = strlen(hex);
-    if (len != 6) return false;
-    
-    for (size_t i = 0; i < 6; i++) {
-        if (!isxdigit((unsigned char)hex[i])) return false;
-    }
-
-    unsigned int val;
-    if (sscanf(hex, "%x", &val) != 1) return false;
-    
-    *r = (val >> 16) & 0xFF;
-    *g = (val >> 8) & 0xFF;
-    *b = val & 0xFF;
-    return true;
-}
 
 static void print_error_msg(const char *msg, const char *arg1, const char *arg2) {
 #if defined(__GNUC__) || defined(__clang__)
@@ -113,7 +59,7 @@ static int handle_numeric_argument(const char *arg, const char *val, struct neon
     if (!arg || !val || !opts) return 3;
 
     bool ok = false;
-    int32_t num_fixed = secure_str_to_fixed(val, &ok);
+    int32_t num_fixed = neonx_str_to_fixed(val, &ok);
     if (!ok) {
         print_error_msg(MSG(MSG_ERR_INVALID_NUMBER), arg, val);
         return 3;
@@ -142,7 +88,11 @@ static int handle_numeric_argument(const char *arg, const char *val, struct neon
     }
 
     if (!strcmp(arg, "-F")) {
-        int32_t fps = num_fixed / FIXED_ONE;
+        int64_t fps = 0;
+        if (!neonx_str_to_int(val, INT64_MIN, INT64_MAX, &fps)) {
+            print_error_msg(MSG(MSG_ERR_MUST_BE_INTEGER), "-F", NULL);
+            return 3;
+        }
         if (fps <= 0) {
             print_error_msg(MSG(MSG_ERR_MUST_BE_POSITIVE), "-F", NULL);
             return 3;
@@ -156,8 +106,12 @@ static int handle_numeric_argument(const char *arg, const char *val, struct neon
     }
 
     if (!strcmp(arg, "-m")) {
-        int32_t mode = num_fixed / FIXED_ONE;
-        if (mode < 0 || mode > 15) {
+        int64_t mode = 0;
+        if (!neonx_str_to_int(val, INT64_MIN, INT64_MAX, &mode)) {
+            fprintf(stderr, "%s", MSG(MSG_ERR_INVALID_INTEGER));
+            return 3;
+        }
+        if (mode < 0 || mode > MAX_ANIM_MODE) {
             fprintf(stderr, "%s", MSG(MSG_ERR_MODE_LIMIT));
             return 4;
         }
@@ -166,12 +120,16 @@ static int handle_numeric_argument(const char *arg, const char *val, struct neon
     }
 
     if (!strcmp(arg, "-c")) {
-        int32_t width = num_fixed / FIXED_ONE;
-        if (width <= 0) {
+        int64_t width = 0;
+        if (!neonx_str_to_int(val, INT64_MIN, INT64_MAX, &width)) {
+            print_error_msg(MSG(MSG_ERR_MUST_BE_INTEGER), "-c", NULL);
+            return 3;
+        }
+        if (width <= 0 || width > 65535) {
             print_error_msg(MSG(MSG_ERR_MUST_BE_POSITIVE), "-c", NULL);
             return 3;
         }
-        opts->fixed_width = width;
+        opts->fixed_width = (int)width;
         return 0;
     }
 
@@ -186,10 +144,22 @@ static int handle_numeric_argument(const char *arg, const char *val, struct neon
     }
 
     if (!strcmp(arg, "-s")) {
-        opts->speed_fixed = num_fixed;
+        bool rate_ok = false;
+        int32_t scaled = neonx_parse_scaled_rate(val, &rate_ok);
+        if (!rate_ok) {
+            print_error_msg(MSG(MSG_ERR_INVALID_NUMBER), "-s", val);
+            return 3;
+        }
+        opts->speed_fixed = scaled;
         opts->speed_set = true;
     } else if (!strcmp(arg, "-f")) {
-        opts->freq_fixed = num_fixed;
+        bool rate_ok = false;
+        int32_t scaled = neonx_parse_scaled_rate(val, &rate_ok);
+        if (!rate_ok) {
+            print_error_msg(MSG(MSG_ERR_INVALID_NUMBER), "-f", val);
+            return 3;
+        }
+        opts->freq_fixed = scaled;
         opts->freq_set = true;
     } else if (!strcmp(arg, "-A")) {
         opts->angle_fixed = num_fixed;
@@ -203,53 +173,82 @@ static int parse_arguments(int argc, char *argv[], struct neonx_options *opts) {
     for (int i = 1; i < argc; i++) {
         char *arg = argv[i];
         
-        if ((!strcmp(arg, "-max-lines") || !strcmp(arg, "-mxl")) && i + 1 < argc) {
-            bool ok = false;
-            int32_t val_fixed = secure_str_to_fixed(argv[++i], &ok);
-            if (!ok) {
+        if (!strcmp(arg, "-max-lines") || !strcmp(arg, "-mxl")) {
+            if (i + 1 >= argc) {
+                print_error_msg(MSG(MSG_ERR_MISSING_VALUE), arg, NULL);
+                return 3;
+            }
+            int64_t val_int = 0;
+            if (!neonx_str_to_int(argv[++i], 1, 1000000, &val_int)) {
                 print_error_msg(MSG(MSG_ERR_INVALID_NUMBER), "-max-lines", argv[i]);
                 return 3;
             }
-            g_max_lines_limit = val_fixed / FIXED_ONE;
+            g_max_lines_limit = (int)val_int;
             if (g_max_lines_limit < 100) g_max_lines_limit = 100;
             continue;
         }
-        if ((!strcmp(arg, "-P") || !strcmp(arg, "-p")) && i + 1 < argc) {
+        if (!strcmp(arg, "-P") || !strcmp(arg, "-p")) {
+            if (i + 1 >= argc) {
+                print_error_msg(MSG(MSG_ERR_MISSING_VALUE), arg, NULL);
+                return 3;
+            }
             bool ok = false;
-            opts->phase_fixed = secure_str_to_fixed(argv[++i], &ok);
-            opts->phase_fixed_set = ok;
+            opts->phase_fixed = neonx_str_to_fixed(argv[++i], &ok);
+            if (!ok) {
+                print_error_msg(MSG(MSG_ERR_INVALID_NUMBER), arg, argv[i]);
+                return 3;
+            }
+            opts->phase_fixed_set = true;
             continue;
         }
         if (!strcmp(arg, "-h") || !strcmp(arg, "--help")) { opts->show_help_flag = true; continue; }
         if (!strcmp(arg, "-v") || !strcmp(arg, "--version")) { opts->show_version_flag = true; continue; }
-        if (!strcmp(arg, "--license")) { opts->show_license_flag = true; continue; }
-        if (!strcmp(arg, "--verify-sig") || !strcmp(arg, "-sig")) { opts->verify_sig_flag = true; continue; }
         if (!strcmp(arg, "--spin")) { opts->spin_flag = true; continue; }
         if (!strcmp(arg, "-S") || !strcmp(arg, "--static")) { opts->static_mode = true; continue; }
         if (!strcmp(arg, "-L")) { opts->stream_mode = true; continue; }
         if (!strcmp(arg, "--quantized") || !strcmp(arg, "-q")) { neonx_set_quantization(true); continue; }
-        if (!strcmp(arg, "--no-ansi") || !strcmp(arg, "-no")) { opts->disable_ansi = true; continue; }
+        if (!strcmp(arg, "--no-ansi") || !strcmp(arg, "-no")) {
+            opts->disable_ansi = true;
+            opts->color_mode = COLOR_NONE;
+            continue;
+        }
         if (!strcmp(arg, "--fo")) {
             opts->matte_mode = true;
             neonx_set_matte_mode(true);
-            if (i + 1 < argc && (isdigit((unsigned char)argv[i+1][0]) || (argv[i+1][0] == '.' && isdigit((unsigned char)argv[i+1][1])))) {
-                bool ok;
-                int32_t intensity = secure_str_to_fixed(argv[++i], &ok);
-                if (ok && intensity >= 0 && intensity <= FIXED_ONE) {
+            if (i + 1 < argc) {
+                const char *nxt = argv[i + 1];
+                bool looks_numeric = isdigit((unsigned char)nxt[0]) ||
+                    (nxt[0] == '.' && isdigit((unsigned char)nxt[1])) ||
+                    (nxt[0] == '-' && (isdigit((unsigned char)nxt[1]) || nxt[1] == '.'));
+                if (looks_numeric) {
+                    bool ok = false;
+                    int32_t intensity = neonx_str_to_fixed(argv[++i], &ok);
+                    if (!ok || intensity < 0 || intensity > FIXED_ONE) {
+                        print_error_msg(MSG(MSG_ERR_INVALID_NUMBER), "--fo", argv[i]);
+                        return 3;
+                    }
                     neonx_set_matte_intensity(intensity);
                 }
             }
             continue;
         }
-        
-        if (!strcmp(arg, "--lang") && i + 1 < argc) {
+
+        if (!strcmp(arg, "--lang")) {
+            if (i + 1 >= argc) {
+                print_error_msg(MSG(MSG_ERR_MISSING_VALUE), arg, NULL);
+                return 3;
+            }
             msgs_set_language(argv[++i]);
             continue;
         }
 
-        if ((!strcmp(arg, "--color1") || !strcmp(arg, "-c1")) && i + 1 < argc) {
+        if (!strcmp(arg, "--color1") || !strcmp(arg, "-c1")) {
+            if (i + 1 >= argc) {
+                print_error_msg(MSG(MSG_ERR_MISSING_VALUE), arg, NULL);
+                return 3;
+            }
             int r, g, b;
-            if (parse_hex_color(argv[++i], &r, &g, &b)) {
+            if (neonx_parse_hex_color(argv[++i], &r, &g, &b)) {
                 opts->c1_r = r; opts->c1_g = g; opts->c1_b = b;
                 opts->c1_set = true;
             } else {
@@ -258,9 +257,13 @@ static int parse_arguments(int argc, char *argv[], struct neonx_options *opts) {
             }
             continue;
         }
-        if ((!strcmp(arg, "--color2") || !strcmp(arg, "-c2")) && i + 1 < argc) {
+        if (!strcmp(arg, "--color2") || !strcmp(arg, "-c2")) {
+            if (i + 1 >= argc) {
+                print_error_msg(MSG(MSG_ERR_MISSING_VALUE), arg, NULL);
+                return 3;
+            }
             int r, g, b;
-            if (parse_hex_color(argv[++i], &r, &g, &b)) {
+            if (neonx_parse_hex_color(argv[++i], &r, &g, &b)) {
                 opts->c2_r = r; opts->c2_g = g; opts->c2_b = b;
                 opts->c2_set = true;
             } else {
@@ -270,7 +273,11 @@ static int parse_arguments(int argc, char *argv[], struct neonx_options *opts) {
             continue;
         }
 
-        if ((!strcmp(arg, "--preset") || !strcmp(arg, "-pre")) && i + 1 < argc) {
+        if (!strcmp(arg, "--preset") || !strcmp(arg, "-pre")) {
+            if (i + 1 >= argc) {
+                print_error_msg(MSG(MSG_ERR_MISSING_VALUE), arg, NULL);
+                return 3;
+            }
             const char *preset_val = argv[++i];
             if (preset_val[0] == '-') {
                 print_error_msg(MSG(MSG_ERR_MISSING_VALUE), arg, NULL);
@@ -330,20 +337,6 @@ static int handle_info_commands(const struct neonx_options *opts)
 {
     if (opts->show_help_flag)    { show_help(opts->disable_ansi); return 0; }
     if (opts->show_version_flag) { print_version(opts->disable_ansi); return 0; }
-    if (opts->show_license_flag) { print_license(opts->disable_ansi); return 0; }
-    
-    if (opts->verify_sig_flag) {
-        if (auth_status == 0) {
-            printf("%s", MSG(MSG_VERIFY_OK));
-            return 0;
-        }
-        if (auth_status == 2) {
-            fprintf(stderr, "%s", MSG(MSG_ERR_INTEGRITY_FAIL));
-            return 2;
-        }
-        fprintf(stderr, "%s", MSG(MSG_VERIFY_FAIL));
-        return 1;
-    }
     return -1;
 }
 
@@ -362,8 +355,6 @@ static void run_spin_tool(void)
 
 int main(int argc, char *argv[]) {
     init_system_context();
-    auth_status = check_integrity();
-    set_integrity_status(auth_status);
 
     struct neonx_options opts = {0};
     opts.color_mode = detect_color_mode();
@@ -419,3 +410,4 @@ int main(int argc, char *argv[]) {
     cleanup_and_exit(&content, res);
     return res;
 }
+

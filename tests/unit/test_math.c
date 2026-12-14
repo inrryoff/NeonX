@@ -25,7 +25,7 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-void test_sin_lut(void) {
+static int test_sin_lut(void) {
     neonx_init_lut();
     int errors = 0;
     for (int deg = 0; deg <= 360; deg++) {
@@ -40,9 +40,10 @@ void test_sin_lut(void) {
         }
     }
     printf(errors ? "LUT seno: %d erros\n" : "LUT seno: OK\n", errors);
+    return errors ? 1 : 0;
 }
 
-int main() { 
-    test_sin_lut(); 
-    return 0; 
+int main(void) {
+    return test_sin_lut();
 }
+

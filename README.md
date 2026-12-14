@@ -69,8 +69,7 @@ O NeonX calcula e emite o frame **inteiro de uma vez**, tratando o terminal como
 | WebAssembly | ✗ | ✗ | ✗ | ✗ | **✓ (beta)** |
 | Windows nativo | ✗ | recompilação | ✓ | ✗ | **✓ x64 + x86** |
 | Android / Termux | ✗ | ✗ | ✓ | ✗ | **✓ ARM64 + ARM32** |
-| Internacionalização | ✗ | ✗ | parcial | ✗ | **19 idiomas** |
-| Verificação de integridade | ✗ | ✗ | ✗ | ✗ | **Ed25519 + BLAKE2b** |
+| Internacionalização | ✗ | ✗ | parcial | ✗ | **2 idiomas (pt / en)** |
 | API como biblioteca C | ✗ | sem API pública | ✗ | ✗ | **`neonx.h`** |
 | Aritmética de ponto fixo | ✗ | ✗ | ✗ | ✗ | **Q16.16** |
 | Fallback 256 cores | ✗ | ✗ | ✓ | ✗ | **✓ automático** |
@@ -89,14 +88,11 @@ O NeonX calcula e emite o frame **inteiro de uma vez**, tratando o terminal como
 **Aritmética de ponto fixo Q16.16**
 Todos os shaders do NeonX usam inteiros de 32 bits — sem `float`, sem `double`. Isso garante comportamento idêntico em qualquer arquitetura, incluindo ambientes WASM sem FPU dedicada. O lolcat e suas reimplementações usam ponto flutuante.
 
-**12 modos de shader vs 1**
-O lolcat implementa um único algoritmo senoidal. O NeonX oferece 12 modos distintos: gradiente horizontal, sunset vertical, ondas, plasma, matrix com scanlines, radial e outros — cada um com matemática procedural própria.
+**16 modos de shader vs 1**
+O lolcat implementa um único algoritmo senoidal. O NeonX oferece 16 modos distintos: gradiente horizontal, sunset vertical, ondas, plasma, matrix com scanlines, radial, tunnel, diamante, turbulência, scan line e outros — cada um com matemática procedural própria.
 
-**21 presets temáticos**
+**31 presets temáticos**
 Associam automaticamente modo de shader + paleta RGB + ângulo. Exemplos: `cyberpunk`, `matrix`, `dracula`, `rose`, `toxic`, `hacker`. Nenhuma outra ferramenta da categoria oferece presets nomeados.
-
-**Verificação de integridade**
-O binário carrega e valida sua própria assinatura Ed25519 via Monocypher (BLAKE2b). Inédito na categoria de colorizadores de terminal.
 
 ---
 
@@ -290,8 +286,8 @@ echo "NeonX Engine" | neonx --preset synthwave -S
 | Flag | Descrição | Padrão |
 |---|---|---|
 | `-m [0-15]` | Modo de animação (0–15) | `0` |
-| `-s [valor]` | Velocidade da transição | `0.2` |
-| `-f [valor]` | Frequência da onda | `0.3` |
+| `-s [0.001-10]` | Velocidade (`1` = `0.1` interno, `10` = `1.0`) | `2.0` |
+| `-f [0.001-10]` | Frequência (`1` = `0.1` interno, `10` = `1.0`) | `3.0` |
 | `-d [seg]` | Duração total (`0` = infinito) | `0` |
 | `-max-lines, -mxl [val]` | Limite máximo de linhas | `10000` |
 | `-A [graus]` | Ângulo do gradiente (0–360), funciona em todos os modos | desligado |
@@ -310,13 +306,10 @@ echo "NeonX Engine" | neonx --preset synthwave -S
 | `--quantized, -q` | Quantização de cores (maior performance) | desligado |
 | `--no-ansi` | Desativa cores ANSI na saída | desligado |
 | `--spin` | Gera apenas códigos ANSI puros (para scripts) | desligado |
-| `--lang [código]` | Força o idioma (`pt`, `en`, `ja`, etc.) | automático |
-| `--license` | Exibe os termos de licenciamento | — |
-| `-v, --version` | Mostra versão e status do binário | — |
+| `--lang [código]` | Força o idioma (`pt`, `en`) | automático |
+| `-v, --version` | Mostra a versão do NeonX | — |
 | `-h, --help` | Exibe este painel de ajuda interativo | — |
 </details>
-
-> **Observação:** Existe uma flag oculta (não documentada) que força o binário a reler a si mesmo e verificar sua integridade. O comando retornará o status no idioma atual: `OK` se íntegro, `FAIL` se modificado, ou uma mensagem de erro caso não seja possível ler o próprio executável.
 
 <div align="center">
   <img src="./assets/gifs/5.gif" alt="Demonstração das opções de linha de comando" width="720">
@@ -376,26 +369,14 @@ Presets marcados com ★ usam gradiente fixo entre duas cores exatas (sem paleta
 ## 🌐 Idiomas suportados
 
 Use o **código de dois caracteres** com `--lang`.  
-**Exemplo:** `neonx --lang pt` (português), `neonx --lang ja` (japonês).
+**Exemplo:** `neonx --lang pt` (português), `neonx --lang en` (inglês).
 
-<details>
-<summary>Ver Tabela</summary>
+| Código | Idioma |
+|:---|:---|
+| `pt` | Português |
+| `en` | Inglês |
 
-| Código | Idioma | Código | Idioma |
-|:---|:---|:---|:---|
-| `pt` | Português | `en` | Inglês |
-| `es` | Espanhol | `fr` | Francês |
-| `de` | Alemão | `it` | Italiano |
-| `ru` | Russo | `zh` | Chinês |
-| `ja` | Japonês | `ko` | Coreano |
-| `tr` | Turco | `pl` | Polonês |
-| `id` | Indonésio | `ar` | Árabe |
-| `bg` | Búlgaro | `el` | Grego |
-| `hi` | Hindi | `th` | Tailandês |
-| `km` | Khmer | | |
-</details>
-
-> O idioma é detectado automaticamente; `--lang` força um específico.
+> O idioma é detectado automaticamente; `--lang` força um específico (`pt` ou `en`).
 
 ---
 
@@ -418,17 +399,11 @@ Documentação completa em [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 ---
 
-## 💖 Apoie o projeto
+## 🔗 Links
 
-- ⭐ **Dê uma estrela** no [GitHub](https://github.com/inrryoff/NeonX)
+- ⭐ **Repositório** no [GitHub](https://github.com/inrryoff/NeonX)
 - 👨🏻‍💻 **GitHub**: [@inrryoff](https://github.com/inrryoff)
 - 👨🏻‍💻 **Telegram**: [@inrryoff](https://t.me/inrryoff)
-
----
-
-## 📄 Licença
-
-Licença GPLv3. Veja [LICENSE](./LICENSE).
 
 ---
 
@@ -456,8 +431,15 @@ Sem dependências externas, zero overhead de runtime, portável para qualquer pl
 
 A escolha de **aritmética de ponto fixo Q16.16** (sem `float` ou `double` em nenhum shader) garante comportamento consistente em qualquer plataforma — incluindo ambientes sem FPU dedicada, como alguns contextos WASM.
 
+---
+
+## 📄 Licença
+
+Este projeto está licenciado sob a **GNU General Public License v3.0 (GPLv3)** — veja o arquivo [LICENSE](./LICENSE) para mais detalhes.
+
 <div align="center">
   <sub>Feito com ☕ e C, no ritmo do terminal.</sub>
   <br>
   <sub>© 2026-presente, inrryoff</sub>
 </div>
+

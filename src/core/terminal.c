@@ -40,10 +40,6 @@
 #endif
 
 ColorMode detect_color_mode(void) {
-    if (!isatty(fileno(stdout))) {
-        return COLOR_NONE;
-    }
-
     if (getenv("NO_COLOR") != NULL) {
         return COLOR_NONE;
     }
@@ -64,26 +60,18 @@ ColorMode detect_color_mode(void) {
     return COLOR_TRUE;
 #endif
 
+    if (!isatty(fileno(stdout))) {
+        return COLOR_TRUE;
+    }
+
     if (term) {
         if (strstr(term, "256color") != NULL) {
             return COLOR_256;
         }
-        return COLOR_BASIC; 
+        return COLOR_BASIC;
     }
-    return COLOR_NONE;
+    return COLOR_TRUE;
 }
-
-#if defined(__linux__)
-extern char *program_invocation_short_name;
-#define PROG_NAME program_invocation_short_name
-#elif defined(__APPLE__) || defined(__FreeBSD__)
-#define PROG_NAME getprogname()
-#else
-    #define PROG_NAME "neonx"
-#endif
-
-static int g_integrity_status = -1;
-static Content *g_current_content = NULL;
 
 static bool is_stdout_terminal(void) {
 #ifdef _WIN32
@@ -93,21 +81,9 @@ static bool is_stdout_terminal(void) {
 #endif
 }
 
-#define NX_BUILD_CTX_ID id()
-
-#ifndef BUILD_MAINTAINER
-#define BUILD_MAINTAINER "Unspecified"
-#endif
 #ifndef VERSION
 #define VERSION "Unspecified"
 #endif
-#ifndef BUILD_STATUS
-#define BUILD_STATUS "Unspecified"
-#endif
-
-void set_integrity_status(int status) {
-    g_integrity_status = status;
-}
 
 void sleep_us(uint32_t microseconds) {
 #ifdef _WIN32
@@ -117,7 +93,6 @@ void sleep_us(uint32_t microseconds) {
     usleep(microseconds);
 #endif
 }
-
 
 void free_content(Content *c) {
     if (!c) return;
@@ -145,66 +120,18 @@ void free_content(Content *c) {
 
 void print_version(bool disable_ansi) {
     if (!disable_ansi && !is_stdout_terminal()) disable_ansi = true;
-    uint32_t bid = nx_fixed_math(NX_BUILD_CTX_ID) ? NX_CLOCK_REF : 0;
-    char build_tag[32];
-    
-    if (bid == 0) {
-        snprintf(build_tag, sizeof(build_tag), "B0.FX.U0");
-    } else {
-        uint32_t obscure = (bid ^ 0xA5A5A5A5) + 0xDEADBEEF;
-        snprintf(build_tag, sizeof(build_tag), "%X.%X.%X", 
-                (obscure >> 16) & 0xFF, (obscure >> 8) & 0xFF, obscure & 0xFF);
-    }
-
     if (disable_ansi) {
-        printf("NeonX v%s [Build ID: %s]\n", VERSION, build_tag);
+        printf("NeonX v%s\n", VERSION);
     } else {
-        printf("%s v%s [Build ID: %s%s%s]\n", 
-               LOGO_NEONX, VERSION, MSG_NUMBER, build_tag, RESET);
+        printf("%s v%s\n", LOGO_NEONX, VERSION);
     }
-    printf("%s%s\n", MSG_F(MSG_VERSION_NX_BUILD_CTX_ID, disable_ansi), NX_BUILD_CTX_ID);
-    printf("%s%s\n", MSG_F(MSG_VERSION_COMPILED_BY, disable_ansi), BUILD_MAINTAINER);
-    
-#if defined(__GNUC__) || defined(__clang__)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wformat-nonliteral"
-#endif
-
-    if (g_integrity_status == 0) {
-        if (is_using_official_key()) {
-            printf(MSG_F(MSG_VERSION_STATUS_OFFICIAL, disable_ansi), "OFFICIAL_BY_INRRYOFF");
-        } else {
-            printf(MSG_F(MSG_VERSION_STATUS_VERIFIED_BY, disable_ansi), BUILD_STATUS);
-        }
-    } else if (g_integrity_status == 2) {
-        printf("%s", MSG_F(MSG_VERSION_STATUS_ERROR, disable_ansi));
-    } else {
-        printf("%s", MSG_F(MSG_VERSION_STATUS_MODIFIED, disable_ansi));
-    }
-
-#if defined(__GNUC__) || defined(__clang__)
-#pragma GCC diagnostic pop
-#endif
 }
 
-void print_license(bool disable_ansi) {
+void show_help(bool disable_ansi) {
     if (!disable_ansi && !is_stdout_terminal()) disable_ansi = true;
-    printf("%s", MSG_F(MSG_LICENSE_TEXT, disable_ansi));
-}
-
-void show_help(bool disable_ansi)
-{
-    if (!disable_ansi && !is_stdout_terminal()) disable_ansi = true;
-    printf("%s" "v%s | %s%s | %s%s\n\n", 
-           MSG_F(MSG_HELP_HEADER, disable_ansi), VERSION, 
-           MSG_F(MSG_VERSION_NX_BUILD_CTX_ID, disable_ansi), NX_BUILD_CTX_ID,
-           MSG_F(MSG_VERSION_COMPILED_BY, disable_ansi), BUILD_MAINTAINER);
-    
+    printf("%sv%s\n\n", MSG_F(MSG_HELP_HEADER, disable_ansi), VERSION);
     printf("%s", MSG_F(MSG_HELP_TEXT, disable_ansi));
 }
-
-static bool content_initialized = false;
-void set_content_initialized(void) { content_initialized = true; }
 
 void handle_sigint(int sig) {
     (void)sig;
@@ -218,7 +145,7 @@ void handle_sigint(int sig) {
 }
 
 void terminal_setup_signals(Content *c) {
-    g_current_content = c;
+    (void)c;
 #ifndef _WIN32
     struct sigaction sa;
     sa.sa_handler = handle_sigint;
@@ -232,3 +159,4 @@ void terminal_setup_signals(Content *c) {
     signal(SIGTERM, handle_sigint);
 #endif
 }
+

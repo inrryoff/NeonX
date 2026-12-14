@@ -19,6 +19,9 @@
 #include "neonx.h"
 #include <time.h>
 #include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+#include <stdio.h>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -40,10 +43,13 @@ static int32_t cordic_sin_init(int32_t i) {
     if (x > 102944) x = 205887 - x;
     int64_t x2 = ((int64_t)x * x) >> FIXED_SHIFT;
     int64_t x3 = (x2 * x) >> FIXED_SHIFT;
-    int64_t x5 = ((x3 * x2) >> FIXED_SHIFT);
-    int32_t result = (int32_t)(x - x3/6 + x5/120);
+    int64_t x5 = (x3 * x2) >> FIXED_SHIFT;
+    int64_t x7 = (x5 * x2) >> FIXED_SHIFT;
+    int32_t result = (int32_t)(x - x3 / 6 + x5 / 120 - x7 / 5040);
     if (result > FIXED_ONE) {
         result = FIXED_ONE;
+    } else if (result < 0) {
+        result = 0;
     }
     return sign * result;
 }
@@ -96,52 +102,128 @@ uint32_t neonx_isqrt64(uint64_t n) {
 }
 
 int32_t neonx_fast_dist_fixed(int32_t dx, int32_t dy) {
-    int64_t dx64 = (int64_t)dx;
-    int64_t dy64 = (int64_t)dy;
-    uint64_t sq = (uint64_t)((dx64 * dx64) + (dy64 * dy64));
-    return (int32_t)neonx_isqrt64(sq);
+    uint64_t adx = (uint64_t)(dx < 0 ? -(int64_t)dx : (int64_t)dx);
+    uint64_t ady = (uint64_t)(dy < 0 ? -(int64_t)dy : (int64_t)dy);
+    uint64_t sq = (adx * adx) + (ady * ady);
+    uint32_t res = neonx_isqrt64(sq);
+    return (res > (uint32_t)INT32_MAX) ? INT32_MAX : (int32_t)res;
 }
 
 int32_t neonx_fast_sin_fixed(int32_t x_fixed) {
-    x_fixed &= 0x7FFFFFFF;
-    int32_t scaled = FIXED_MUL(x_fixed, RAD_TO_INDEX_FIXED);
-    int idx = ((uint32_t)scaled >> FIXED_SHIFT) & (LUT_SIZE - 1);
+    bool neg = (x_fixed < 0);
+    uint32_t ux = neg ? (uint32_t)(-(int64_t)x_fixed) : (uint32_t)x_fixed;
+    int64_t scaled = ((int64_t)ux * (int64_t)RAD_TO_INDEX_FIXED) >> FIXED_SHIFT;
+    int idx = (int)(((uint64_t)scaled >> FIXED_SHIFT) & (LUT_SIZE - 1));
     int next = (idx + 1) & (LUT_SIZE - 1);
-    int32_t frac = scaled & (FIXED_ONE - 1);
+    int32_t frac = (int32_t)(scaled & (FIXED_ONE - 1));
     int32_t val1 = sin_lut_fixed[idx];
     int32_t val2 = sin_lut_fixed[next];
-    return val1 + FIXED_MUL(frac, (val2 - val1));
+    int32_t res = val1 + FIXED_MUL(frac, (val2 - val1));
+    return neg ? -res : res;
 }
 
-static char g_ctx[16] = {0};
-static int g_tensor = 0;
+int32_t neonx_str_to_fixed(const char *s, bool *ok) {
+    if (!s || !*s) {
+        if (ok) *ok = false;
+        return 0;
+    }
 
-void stabling_buffer(void) {
-    static const uint8_t seed_vec[] = {26, 8, 6, 29, 4, 4, 235, 237, 244};
-    if (g_tensor == 0) {
-        for (int i = 0; i < 9; i++) {
-            g_ctx[i] = (char)(seed_vec[i] ^ (uint8_t)(0x5A + i * 7));
+    bool neg = false;
+    if (*s == '-') { neg = true; s++; }
+    else if (*s == '+') { s++; }
+
+    if (!isdigit((unsigned char)*s) && *s != '.') {
+        if (ok) *ok = false;
+        return 0;
+    }
+
+    int32_t int_part = 0;
+    while (*s >= '0' && *s <= '9') {
+        int_part = int_part * 10 + (*s - '0');
+        if (int_part > 32767) {
+            if (ok) *ok = false;
+            return 0;
         }
-        g_ctx[9] = '\0';
-        g_tensor = 1;
+        s++;
     }
-}
 
-uint32_t alignment(void) {
-    uint32_t b1 = NX_WAVE_FREQ ^ 0xAAAAAAAA;
-    uint32_t b2 = 0xAAAAAAAA;
-    return b1 ^ b2;
-}
-
-const char* id(void) {
-    if (g_tensor == 0) stabling_buffer();
-    return g_ctx;
-}
-
-
-void apply_normalization_vector(int32_t *v, size_t len) {
-    if (!v || len == 0) return;
-    for (size_t i = 0; i < len; i++) {
-        v[i] = (v[i] ^ 0x0F0F0F0F) + (int32_t)(i & 0x3FFFFFFF);
+    int32_t frac_part = 0;
+    int32_t frac_div  = 1;
+    if (*s == '.') {
+        s++;
+        while (*s >= '0' && *s <= '9' && frac_div < 100000) {
+            frac_part = frac_part * 10 + (*s - '0');
+            frac_div  *= 10;
+            s++;
+        }
+        while (*s >= '0' && *s <= '9') s++;
     }
+
+    if (*s != '\0' && !isspace((unsigned char)*s)) {
+        if (ok) *ok = false;
+        return 0;
+    }
+
+    int32_t result = (int_part << FIXED_SHIFT) + (int32_t)(((int64_t)frac_part * FIXED_ONE) / frac_div);
+    if (neg) result = -result;
+    if (ok) *ok = true;
+    return result;
 }
+
+int32_t neonx_parse_scaled_rate(const char *s, bool *ok) {
+    bool parse_ok = false;
+    int32_t user_fixed = neonx_str_to_fixed(s, &parse_ok);
+    /* Accepted user range: 0.001 (65) .. 10.0 (10 * FIXED_ONE), mapped to /10 internally (0.0001 .. 1.0) */
+    if (!parse_ok || user_fixed < 65 || user_fixed > (10 * FIXED_ONE)) {
+        if (ok) *ok = false;
+        return 0;
+    }
+    int32_t scaled = (int32_t)(((int64_t)user_fixed + 5) / 10);
+    if (scaled < 1) scaled = 1;
+    if (ok) *ok = true;
+    return scaled;
+}
+
+bool neonx_str_to_int(const char *s, int64_t min_val, int64_t max_val, int64_t *out) {
+    if (!s || !*s) return false;
+    bool neg = false;
+    if (*s == '-') { neg = true; s++; }
+    else if (*s == '+') { s++; }
+
+    if (!isdigit((unsigned char)*s)) return false;
+
+    uint64_t acc = 0;
+    uint64_t limit = neg ? (uint64_t)(-(min_val + 1)) + 1ULL : (uint64_t)max_val;
+    while (*s >= '0' && *s <= '9') {
+        uint64_t d = (uint64_t)(*s - '0');
+        if (acc > (limit - d) / 10ULL) return false;
+        acc = acc * 10ULL + d;
+        s++;
+    }
+
+    if (*s != '\0' && !isspace((unsigned char)*s)) return false;
+
+    int64_t val = neg ? -(int64_t)acc : (int64_t)acc;
+    if (val < min_val || val > max_val) return false;
+    if (out) *out = val;
+    return true;
+}
+
+bool neonx_parse_hex_color(const char *hex, int *r, int *g, int *b) {
+    if (!hex || !r || !g || !b) return false;
+    if (hex[0] == '#') hex++;
+    if (strlen(hex) != 6) return false;
+
+    for (size_t i = 0; i < 6; i++) {
+        if (!isxdigit((unsigned char)hex[i])) return false;
+    }
+
+    unsigned int val = 0;
+    if (sscanf(hex, "%x", &val) != 1) return false;
+
+    *r = (int)((val >> 16) & 0xFF);
+    *g = (int)((val >> 8) & 0xFF);
+    *b = (int)(val & 0xFF);
+    return true;
+}
+

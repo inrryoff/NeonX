@@ -30,32 +30,76 @@ typedef struct {
     int last_r, last_g, last_b;
 } WasmDriverCtx;
 
+static size_t wasm_append_u8(char *dst, int val) {
+    if (val < 0) val = 0;
+    if (val > 255) val = 255;
+    if (val >= 100) {
+        dst[0] = (char)('0' + (val / 100));
+        dst[1] = (char)('0' + ((val / 10) % 10));
+        dst[2] = (char)('0' + (val % 10));
+        return 3;
+    } else if (val >= 10) {
+        dst[0] = (char)('0' + (val / 10));
+        dst[1] = (char)('0' + (val % 10));
+        return 2;
+    }
+    dst[0] = (char)('0' + val);
+    return 1;
+}
+
+static void wasm_append_bytes(WasmDriverCtx *ctx, const char *src, size_t len) {
+    if (!ctx || ctx->rem <= 1 || len == 0) return;
+    size_t avail = ctx->rem - 1;
+    size_t copy_len = len < avail ? len : avail;
+    memcpy(ctx->ptr, src, copy_len);
+    ctx->ptr += copy_len;
+    ctx->rem -= copy_len;
+}
+
 static void wasm_set_color(RenderDriver *self, int r, int g, int b) {
     WasmDriverCtx *ctx = (WasmDriverCtx*)self->ctx;
     if (r == ctx->last_r && g == ctx->last_g && b == ctx->last_b) return;
-    int n = snprintf(ctx->ptr, ctx->rem, "\033[38;2;%d;%d;%dm", r, g, b);
-    if (n > 0) { ctx->ptr += n; ctx->rem -= (size_t)n; }
+    char seq[24];
+    memcpy(seq, "\033[38;2;", 7);
+    size_t pos = 7;
+    pos += wasm_append_u8(seq + pos, r);
+    seq[pos++] = ';';
+    pos += wasm_append_u8(seq + pos, g);
+    seq[pos++] = ';';
+    pos += wasm_append_u8(seq + pos, b);
+    seq[pos++] = 'm';
+    wasm_append_bytes(ctx, seq, pos);
     ctx->last_r = r; ctx->last_g = g; ctx->last_b = b;
 }
 
 static void wasm_reset_color(RenderDriver *self) {
     WasmDriverCtx *ctx = (WasmDriverCtx*)self->ctx;
-    int n = snprintf(ctx->ptr, ctx->rem, "\033[0m");
-    if (n > 0) { ctx->ptr += n; ctx->rem -= (size_t)n; }
+    if (ctx->last_r == -1 && ctx->last_g == -1 && ctx->last_b == -1) return;
+    wasm_append_bytes(ctx, "\033[0m", 4);
+    ctx->last_r = -1;
+    ctx->last_g = -1;
+    ctx->last_b = -1;
 }
 
 static void wasm_put_char(RenderDriver *self, wchar_t c) {
     WasmDriverCtx *ctx = (WasmDriverCtx*)self->ctx;
-    char mb[8];
-    int n = wctomb(mb, c);
-    if (n <= 0) { mb[0] = (char)c; n = 1; }
-    if ((size_t)n < ctx->rem) {
-        memcpy(ctx->ptr, mb, (size_t)n);
-        ctx->ptr += n;
-        ctx->rem -= (size_t)n;
+    if (c >= 0 && (uint32_t)c < 0x80U) {
+        char ch = (char)c;
+        wasm_append_bytes(ctx, &ch, 1);
+        return;
     }
+    char mb[8];
+    mbstate_t mbs;
+    memset(&mbs, 0, sizeof(mbs));
+    size_t n = wcrtomb(mb, c, &mbs);
+    if (n == (size_t)-1 || n == 0) {
+        mb[0] = (char)c;
+        n = 1;
+    }
+    wasm_append_bytes(ctx, mb, n);
 }
 
+/* Persistent reusable output buffer across WASM calls (avoids per-frame alloc/free). */
 static char *wasm_buffer = NULL;
 static size_t wasm_buffer_size = 0;
 
@@ -136,7 +180,7 @@ char* neonx_apply_colors(const char* input_text, int mode, int width, int height
     }
 
     WasmDriverCtx ctx = {wasm_buffer, wasm_buffer_size, -1, -1, -1};
-    RenderDriver driver = {wasm_set_color, wasm_reset_color, wasm_put_char, &ctx};
+    RenderDriver driver = {wasm_set_color, wasm_reset_color, wasm_put_char, &ctx, COLOR_TRUE};
     
     int32_t cx = (int32_t)width << (FIXED_SHIFT - 1);
     int32_t cy = (int32_t)height << (FIXED_SHIFT - 1);
@@ -171,6 +215,7 @@ char* neonx_apply_colors(const char* input_text, int mode, int width, int height
 
 EMSCRIPTEN_KEEPALIVE
 void neonx_wasm_render_canvas(uint8_t* buffer, int width, int height, int mode, int32_t phase) {
+    if (!buffer || width <= 0 || height <= 0) return;
     int32_t cx = (int32_t)width << (FIXED_SHIFT - 1);
     int32_t cy = (int32_t)height << (FIXED_SHIFT - 1);
     int32_t max_dist = neonx_fast_dist_fixed(cx, cy);

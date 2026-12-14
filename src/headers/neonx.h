@@ -27,13 +27,9 @@ extern "C" {
 #include <stdint.h>
 #include <wchar.h>
 
-#include "build_config.h"
 #include "msgs.h"
 #include "math_fixed.h"
-#include "math_fixed_internal.h"
 #include "style.h"
-#include "monocypher.h"
-#include "integrity.h"
 #include "render_driver.h"
 #include "render_core.h"
 #include "shader_effects.h"
@@ -46,3 +42,4 @@ extern "C" {
 #endif
 
 #endif
+

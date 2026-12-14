@@ -17,12 +17,12 @@
 # * along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 # =====================================================
-# NeonX Builder – Community Edition (Forks & Dev)
+# NeonX Builder
 # =====================================================
 
-# --------------------------------------------------
-# Portabilidade de Dispositivo Nulo
-# --------------------------------------------------
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+cd -- "$SCRIPT_DIR" || { echo "Erro: não foi possível acessar o diretório do NeonX ($SCRIPT_DIR)." >&2; exit 1; }
+
 if [[ "$OSTYPE" == "msys"* || "$OSTYPE" == "cygwin"* || "$OSTYPE" == "win32"* || "$(uname 2>/dev/null)" == *"MINGW"* ]]; then
     NULL_DEV="NUL"
     WINDOWS_HOST="true"
@@ -31,7 +31,6 @@ else
     WINDOWS_HOST="false"
 fi
 
-# Cores
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 CYAN='\033[0;36m'
@@ -43,9 +42,19 @@ print_success() { echo -e "${GREEN}✓ $1${NC}"; }
 print_warn()    { echo -e "${YELLOW}⚠ $1${NC}"; }
 print_error()   { echo -e "${RED}✗ $1${NC}"; }
 
-# --------------------------------------------------
-# Gestão de Versão Local (Sem chamadas de rede)
-# --------------------------------------------------
+# Detect C compiler for native builds (clang preferred, gcc fallback)
+CC_BIN="${CC:-}"
+if [[ -z "$CC_BIN" ]]; then
+    if command -v clang &> "$NULL_DEV"; then
+        CC_BIN="clang"
+    elif command -v gcc &> "$NULL_DEV"; then
+        CC_BIN="gcc"
+    else
+        print_error "Nenhum compilador C (clang ou gcc) encontrado."
+        exit 1
+    fi
+fi
+
 VERSION_FILE="version.txt"
 if [[ -f "$VERSION_FILE" ]]; then
     VERSION=$(cat "$VERSION_FILE" | tr -d '[:space:]')
@@ -56,32 +65,13 @@ else
     print_warn "Arquivo $VERSION_FILE não encontrado. Usando padrão: $VERSION"
 fi
 
-BUILD_STATUS="STABLE_RELEASE"
-BUILD_MAINTAINER="@community"
-MAINTAINER_CLEAN=$(echo "$BUILD_MAINTAINER" | tr -d '@' | tr 'a-z' 'A-Z')
-BUILD_STATUS="VALID_SIG_BY_${MAINTAINER_CLEAN}"
-
 SRC_DIR="src"
 CORE_DIR="$SRC_DIR/core"
 TOOLS_DIR="tools"
 OUTPUT_DIR="build"
 ZIP_DIR="bzip"
-KEYS_DIR="keys"
 PROJECT_NAME="neonx"
-HASH_FILE="$KEYS_DIR/SHA256SUMS.txt"
 
-mkdir -p "$KEYS_DIR"
-
-# Função dedicada para garantir a remoção por privacidade
-cleanup_privacy() {
-    rm -f "$SRC_DIR/headers/build_config.h" 2>/dev/null
-}
-# Executa o cleanup se o script for interrompido ou finalizado abruptamente
-trap cleanup_privacy EXIT
-
-# --------------------------------------------------
-# DEFINIÇÃO DE FUNÇÕES
-# --------------------------------------------------
 BUILD_REPORT_KEYS=()
 BUILD_REPORT_VALUES=()
 update_build_report() {
@@ -102,7 +92,6 @@ update_build_report() {
 }
 
 finish_report() {
-    local largura_interna=50
     echo -e "\n${CYAN}╔════════════════════════════════════════════════════╗${NC}"
     echo -e "${CYAN}║             ${YELLOW}RELATÓRIO DE BUILD NEONX${NC}               ${CYAN}║${NC}"
     echo -e "${CYAN}╠════════════════════════════════════════════════════╣${NC}"
@@ -118,13 +107,10 @@ finish_report() {
     echo -e "${CYAN}╠════════════════════════════════════════════════════╣${NC}"
     echo -e "${CYAN}║  🎉 Processo finalizado!                           ║${NC}"
     echo -e "${CYAN}╚════════════════════════════════════════════════════╝${NC}\n"
-    
-    # Remove o arquivo logo após printar o relatório final
-    cleanup_privacy
 }
 
 check_deps() {
-    local deps=("clang" "zig" "zip")
+    local deps=("$CC_BIN" "zig" "zip")
     for tool in "${deps[@]}"; do
         if ! command -v "$tool" &> "$NULL_DEV"; then
             print_warn "Ferramenta '$tool' não encontrada."
@@ -132,59 +118,10 @@ check_deps() {
     done
 }
 
-generate_build_config() {
-    print_info "Sincronizando ID de build dinâmico..."
-    local gen_bin="$TOOLS_DIR/gen_config"
-    [[ "$WINDOWS_HOST" == "true" ]] && gen_bin="${gen_bin}.exe"
-    if [[ -x "$gen_bin" ]]; then
-        "$gen_bin" "$SRC_DIR" "$SRC_DIR/headers/build_config.h"
-        return 0
-    else
-        print_error "Ferramenta gen_config não encontrada em $TOOLS_DIR!"
-        return 1
-    fi
-}
-
 clean_old_builds() {
     print_info "Realizando limpeza dos diretórios..."
-    rm -rf "$OUTPUT_DIR" "$ZIP_DIR" "$KEYS_DIR"/*.txt 2> "$NULL_DEV" || true
-    mkdir -p "$OUTPUT_DIR" "$ZIP_DIR" "$KEYS_DIR"
-}
-
-sign_binary() {
-    local binary="$1"
-    local priv_key="$2"
-    
-    local tool_bin="$TOOLS_DIR/sign_binary"
-    [[ "$WINDOWS_HOST" == "true" ]] && tool_bin="${tool_bin}.exe"
-
-    if [[ "$binary" != *".wasm" ]]; then
-        if [[ ! -x "$tool_bin" ]]; then
-            local sign_cflags="-O2"
-            [[ "$WINDOWS_HOST" == "true" ]] && sign_cflags="$sign_cflags -D_CRT_SECURE_NO_WARNINGS"
-            clang -I./src/headers "$TOOLS_DIR/sign_binary.c" -o "$tool_bin" $sign_cflags 2> "$NULL_DEV" || true
-        fi
-
-        if [[ -f "$priv_key" && -x "$tool_bin" ]]; then
-            print_info "Aplicando Assinatura Interna..."
-            local SIG_HEX=$("$tool_bin" "$binary" "$priv_key" 2>/dev/null)
-            if [[ -n "$SIG_HEX" ]]; then
-                echo -n "$SIG_HEX" >> "$binary"
-                print_success "Assinatura interna comunitária anexada!"
-            fi
-        else
-            print_warn "Ferramentas ou chave ausentes. Pulando assinatura interna."
-        fi
-    fi
-}
-
-update_hash() {
-    local binary_path="$1"
-    local bin_name=$(basename "$binary_path")
-    touch "$HASH_FILE"
-    grep -v "$bin_name" "$HASH_FILE" > "${HASH_FILE}.tmp" || true
-    mv "${HASH_FILE}.tmp" "$HASH_FILE"
-    (cd "$OUTPUT_DIR" && sha256sum "$bin_name") >> "$HASH_FILE" 2>/dev/null || true
+    rm -rf "$OUTPUT_DIR" "$ZIP_DIR" 2> "$NULL_DEV" || true
+    mkdir -p "$OUTPUT_DIR" "$ZIP_DIR"
 }
 
 create_temp_dir() {
@@ -233,7 +170,6 @@ validate_native_binary() {
 }
 
 compile_wasm() {
-    generate_build_config || { update_build_report "wasm" "FALHOU (CONFIG)"; return 1; }
     local label="wasm"
     echo -e "${YELLOW}--------------------------------------------------${NC}"
     print_info "Iniciando build: WebAssembly ($label)"
@@ -273,7 +209,10 @@ compile_wasm() {
       -s ALLOW_MEMORY_GROWTH=1 \
       -s NO_EXIT_RUNTIME=1 \
       $INCLUDE \
-      src/core/*.c \
+      "$CORE_DIR/math_fixed.c" \
+      "$CORE_DIR/shader_effects.c" \
+      "$CORE_DIR/render_core.c" \
+      "$CORE_DIR/shaders.c" \
       src/main_wasm.c \
       -o "$out_js"
 
@@ -282,8 +221,6 @@ compile_wasm() {
         return 1
     fi
 
-    update_hash "$out_wasm"
-    update_hash "$out_js"
     create_zip "$out_wasm" "$label" "false"
     update_build_report "$label" "SUCESSO"
     print_success "Build $label concluída!"
@@ -295,8 +232,6 @@ compile_tool() {
     local label="$3"
     local is_native="$4"
 
-    generate_build_config || { update_build_report "$label" "FALHOU (CONFIG)"; return 1; }
-
     echo -e "${YELLOW}--------------------------------------------------${NC}"
     print_info "Iniciando build: $label"
 
@@ -307,52 +242,46 @@ compile_tool() {
     local active_perf_flags="$PERF_FLAGS"
     local target_math_lib="$MATH_LIB"
     local active_hardening_cflags="$HARDENING_CFLAGS"
+    local thread_flags="-pthread"
 
     if [[ "$label" == *"windows"* || ("$is_native" == "true" && "$WINDOWS_HOST" == "true") ]]; then
         is_windows="true"
         active_perf_flags="${active_perf_flags//-flto/} -D_CRT_SECURE_NO_WARNINGS"
         active_hardening_cflags="$active_hardening_cflags -D_CRT_SECURE_NO_WARNINGS"
         target_math_lib="-lbcrypt"
+        thread_flags=""
         final_bin="${final_bin}.exe"
     fi
 
     local obj_math="$OUTPUT_DIR/math_fixed_${label}.o"
     local obj_seff="$OUTPUT_DIR/shader_effects_${label}.o"
     local obj_rend="$OUTPUT_DIR/render_core_${label}.o"
-    local obj_inte="$OUTPUT_DIR/integrity_${label}.o"
-    local obj_mono="$OUTPUT_DIR/monocypher_${label}.o"
     local core_lib_name="libneonx_core_${label}.a"
-    
     local core_a="$OUTPUT_DIR/$core_lib_name"
 
     if [[ "$is_native" == "true" ]]; then
-        clang -c "$CORE_DIR/math_fixed.c" -o "$obj_math" $TUNE_FLAGS $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
-        clang -c "$CORE_DIR/shader_effects.c" -o "$obj_seff" $TUNE_FLAGS $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
-        clang -c "$CORE_DIR/render_core.c" -o "$obj_rend" $TUNE_FLAGS $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
-        clang -c "$CORE_DIR/integrity.c" -o "$obj_inte" $TUNE_FLAGS $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
-        clang -c "$CORE_DIR/monocypher.c" -o "$obj_mono" $TUNE_FLAGS $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
-        ar rcs "$core_a" "$obj_math" "$obj_seff" "$obj_rend" "$obj_inte" "$obj_mono" 2> "$NULL_DEV" && \
-        clang $INCLUDE "$SRC_DIR"/main.c "$CORE_DIR"/msgs.c "$CORE_DIR"/render.c "$CORE_DIR"/shaders.c "$CORE_DIR"/terminal.c \
+        "$CC_BIN" -c "$CORE_DIR/math_fixed.c" -o "$obj_math" $TUNE_FLAGS $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
+        "$CC_BIN" -c "$CORE_DIR/shader_effects.c" -o "$obj_seff" $TUNE_FLAGS $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
+        "$CC_BIN" -c "$CORE_DIR/render_core.c" -o "$obj_rend" $TUNE_FLAGS $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
+        ar rcs "$core_a" "$obj_math" "$obj_seff" "$obj_rend" 2> "$NULL_DEV" && \
+        "$CC_BIN" $INCLUDE "$SRC_DIR"/main.c "$CORE_DIR"/msgs.c "$CORE_DIR"/render.c "$CORE_DIR"/shaders.c "$CORE_DIR"/terminal.c \
             -o "$final_bin" \
             "$core_a" \
-            $TUNE_FLAGS $active_perf_flags $SAN_FLAGS \
-            -DVERSION="\"$VERSION\"" -DBUILD_STATUS="\"$BUILD_STATUS\"" -DBUILD_MAINTAINER="\"$BUILD_MAINTAINER\"" \
+            $TUNE_FLAGS $active_perf_flags $SAN_FLAGS $thread_flags \
+            -DVERSION="\"$VERSION\"" \
             $target_math_lib $active_hardening_cflags $HARDENING_LDFLAGS
     else
         zig cc -c "$CORE_DIR/math_fixed.c" -o "$obj_math" -target "$target" $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
         zig cc -c "$CORE_DIR/shader_effects.c" -o "$obj_seff" -target "$target" $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
         zig cc -c "$CORE_DIR/render_core.c" -o "$obj_rend" -target "$target" $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
-        zig cc -c "$CORE_DIR/integrity.c" -o "$obj_inte" -target "$target" $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
-        zig cc -c "$CORE_DIR/monocypher.c" -o "$obj_mono" -target "$target" $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
-        zig ar rcs "$core_a" "$obj_math" "$obj_seff" "$obj_rend" "$obj_inte" "$obj_mono" 2> "$NULL_DEV" && \
+        zig ar rcs "$core_a" "$obj_math" "$obj_seff" "$obj_rend" 2> "$NULL_DEV" && \
         zig cc $INCLUDE "$SRC_DIR"/main.c "$CORE_DIR"/msgs.c "$CORE_DIR"/render.c "$CORE_DIR"/shaders.c "$CORE_DIR"/terminal.c \
             -o "$final_bin" -target "$target" \
             "$core_a" \
-            $active_perf_flags \
-            -DVERSION="\"$VERSION\"" -DBUILD_STATUS="\"$BUILD_STATUS\"" -DBUILD_MAINTAINER="\"$BUILD_MAINTAINER\"" \
+            $active_perf_flags $thread_flags \
+            -DVERSION="\"$VERSION\"" \
             $target_math_lib $active_hardening_cflags $HARDENING_LDFLAGS
     fi
-
 
     if [[ $? -ne 0 ]]; then
         update_build_report "$label" "FALHOU"
@@ -368,8 +297,6 @@ compile_tool() {
         fi
     fi
 
-    sign_binary "$final_bin" "$INTERNAL_KEY"
-    update_hash "$final_bin"
     create_zip "$final_bin" "$label" "$is_windows"
 
     update_build_report "$label" "SUCESSO"
@@ -381,57 +308,25 @@ building_tools() {
     local tool_cflags="-O2"
     [[ "$WINDOWS_HOST" == "true" ]] && tool_cflags="$tool_cflags -D_CRT_SECURE_NO_WARNINGS"
 
-    for tool_src in "$TOOLS_DIR"/*.c; do
-        [[ -e "$tool_src" ]] || continue
-        local tool_bin="${tool_src%.c}"
-        local extra_flags=""
-        [[ "$tool_src" == *"calc.c" && "$WINDOWS_HOST" == "false" ]] && extra_flags="-lm"
-        [[ "$WINDOWS_HOST" == "true" ]] && tool_bin="${tool_bin}.exe"
-        
-        if [[ ! -x "$tool_bin" || "$tool_src" -nt "$tool_bin" ]]; then
-            print_info "Compilando ferramenta: $(basename "$tool_src")..."
-            if ! clang -I./src/headers "$tool_src" -o "$tool_bin" $tool_cflags $extra_flags; then
-                print_error "O CLANG FALHOU ao compilar $tool_src"
+    if [[ -f "$TOOLS_DIR/calc.c" ]]; then
+        local calc_bin="$TOOLS_DIR/calc"
+        local calc_extra=""
+        [[ "$WINDOWS_HOST" == "false" ]] && calc_extra="-lm"
+        [[ "$WINDOWS_HOST" == "true" ]] && calc_bin="${calc_bin}.exe"
+        if [[ ! -x "$calc_bin" || "$TOOLS_DIR/calc.c" -nt "$calc_bin" || "$CORE_DIR/math_fixed.c" -nt "$calc_bin" ]]; then
+            print_info "Compilando ferramenta: calc.c..."
+            if ! "$CC_BIN" -I./src/headers "$TOOLS_DIR/calc.c" "$CORE_DIR/math_fixed.c" -o "$calc_bin" $tool_cflags $calc_extra; then
+                print_error "Falha ao compilar $TOOLS_DIR/calc.c"
                 return 1
             fi
         fi
-    done
+    fi
 }
 
-# --------------------------------------------------
-# EXECUÇÃO INICIAL
-# --------------------------------------------------
 check_deps
 clean_old_builds
 building_tools
 
-# --------------------------------------------------
-# GERAÇÃO DA CHAVE EFÊMERA (Com Auto-Compilação)
-# --------------------------------------------------
-if [[ ! -f "$KEYS_DIR/NeonX.key" ]]; then
-    print_info "Gerando chave efêmera para este build..."
-    local_keygen="$TOOLS_DIR/keygen"
-    [[ "$WINDOWS_HOST" == "true" ]] && local_keygen="${local_keygen}.exe"
-    
-    if [[ ! -x "$local_keygen" ]]; then
-        print_info "Tentando compilar keygen manualmente..."
-        local keygen_flags="-O2"
-        [[ "$WINDOWS_HOST" == "true" ]] && keygen_flags="$keygen_flags -D_CRT_SECURE_NO_WARNINGS"
-        clang -I./src/headers "$TOOLS_DIR/keygen.c" -o "$local_keygen" $keygen_flags
-    fi
-
-    if [[ -x "$local_keygen" ]]; then
-        "$local_keygen" "$KEYS_DIR/NeonX.key" "$KEYS_DIR/NeonX.pub"
-        print_success "Chave efêmera gerada em $KEYS_DIR/"
-    else
-        print_error "FATAL: Binário $local_keygen não foi criado. Verifique se o clang está instalado corretamente."
-        exit 1
-    fi
-fi
-
-# --------------------------------------------------
-# SETUP DE CFLAGS E INJEÇÃO DA MACRO
-# --------------------------------------------------
 INCLUDE="-I./src/headers"
 
 if [[ "$PORTABLE" == "1" ]]; then
@@ -442,18 +337,12 @@ else
     PERF_FLAGS="-O3 -ffast-math -DNDEBUG -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wno-unused-result"
 fi
 
-HARDENING_CFLAGS="-Wall -Wextra -Wconversion -Wsign-conversion -Wformat=2 -Wno-format-nonliteral -Wstrict-overflow=5 -Wno-unused-command-line-argument"
+HARDENING_CFLAGS="-Wall -Wextra -Wconversion -Wsign-conversion -Wformat=2 -Wno-format-nonliteral"
+if [[ "$CC_BIN" == "clang" ]]; then
+    HARDENING_CFLAGS="$HARDENING_CFLAGS -Wno-unused-command-line-argument"
+fi
 if [[ "$OSTYPE" == "linux-gnu"* || "$OSTYPE" == "linux-android"* ]]; then
     HARDENING_CFLAGS="$HARDENING_CFLAGS -fstack-clash-protection"
-fi
-
-INTERNAL_KEY=$(ls "$KEYS_DIR"/*.key 2>/dev/null | head -n 1)
-if [[ -n "$INTERNAL_KEY" ]]; then
-    INTERNAL_PUB="${INTERNAL_KEY%.key}.pub"
-    if [[ -f "$INTERNAL_PUB" ]]; then
-        PUB_KEY_HEX=$(od -An -tx1 "$INTERNAL_PUB" | tr -d ' \n')
-        HARDENING_CFLAGS="$HARDENING_CFLAGS -DGENERIC_NEONX_KEY=\"$PUB_KEY_HEX\""
-    fi
 fi
 
 HARDENING_LDFLAGS=""
@@ -477,9 +366,6 @@ if [[ "$SANITIZE" == "1" ]]; then
     PERF_FLAGS="${PERF_FLAGS//-flto/}"
 fi
 
-# --------------------------------------------------
-# TARGETS E MENUS
-# --------------------------------------------------
 targets=("x86_64-linux-musl" "x86-linux-musl" "aarch64-linux-musl" "arm-linux-musleabihf" "x86_64-windows-gnu" "x86-windows-gnu" "aarch64-macos" "x86_64-macos")
 labels=("linux-x64" "linux-x86" "linux-arm64" "linux-arm32" "windows-x64" "windows-x86" "macos-arm64" "macos-x64")
 
@@ -487,36 +373,43 @@ if [[ $# -gt 0 ]]; then
     while [[ $# -gt 0 ]]; do
         case $1 in
             --test)
-                # Garante que o header build_config.h seja criado ANTES de rodar o Clang nos testes
-                generate_build_config || { print_error "Falha ao gerar build_config.h"; finish_report; exit 1; }
-
                 mkdir -p "$OUTPUT_DIR/tests"
-            
+
                 TEST_BIN="$OUTPUT_DIR/tests/test_unit"
+                TEST_MATH_BIN="$OUTPUT_DIR/tests/test_math"
                 TEST_LIBS="$MATH_LIB"
                 test_cflags=""
                 [[ "$WINDOWS_HOST" == "true" ]] && test_cflags="-D_CRT_SECURE_NO_WARNINGS"
-            
+
                 if [[ "$WINDOWS_HOST" == "true" ]]; then
                     TEST_BIN="${TEST_BIN}.exe"
+                    TEST_MATH_BIN="${TEST_MATH_BIN}.exe"
                     TEST_LIBS="-lbcrypt"
                 fi
 
-                clang $INCLUDE $test_cflags tests/unit/test_comprehensive.c \
+                "$CC_BIN" $INCLUDE $test_cflags $SAN_FLAGS tests/unit/test_comprehensive.c \
                 "$CORE_DIR"/shaders.c \
                 "$CORE_DIR"/math_fixed.c \
                 "$CORE_DIR"/shader_effects.c \
                 "$CORE_DIR"/render_core.c \
-                "$CORE_DIR"/integrity.c \
-                "$CORE_DIR"/monocypher.c \
                 "$CORE_DIR"/msgs.c \
                 -o "$TEST_BIN" \
-                -Isrc $TEST_LIBS $PERF_FLAGS
-            
-                "$TEST_BIN"
+                -Isrc $TEST_LIBS $PERF_FLAGS || { print_error "Falha ao compilar testes unitários"; exit 1; }
 
-                compile_tool "native" "$PROJECT_NAME" "native" "true"
-                [[ -f tests/integration_test.sh ]] && chmod +x tests/integration_test.sh && ./tests/integration_test.sh
+                "$TEST_BIN" || { print_error "Testes unitários falharam"; exit 1; }
+
+                "$CC_BIN" $INCLUDE $test_cflags $SAN_FLAGS tests/unit/test_math.c \
+                "$CORE_DIR"/math_fixed.c \
+                -o "$TEST_MATH_BIN" \
+                -Isrc $TEST_LIBS $PERF_FLAGS || { print_error "Falha ao compilar test_math"; exit 1; }
+
+                "$TEST_MATH_BIN" || { print_error "Testes matemáticos (LUT) falharam"; exit 1; }
+
+                compile_tool "native" "$PROJECT_NAME" "native" "true" || { finish_report; exit 1; }
+                if [[ -f tests/integration_test.sh ]]; then
+                    chmod +x tests/integration_test.sh
+                    ./tests/integration_test.sh || { finish_report; exit 1; }
+                fi
                 finish_report
                 exit 0
                 ;;
@@ -529,8 +422,8 @@ fi
 
 show_menu() {
     local largura_interna=50
-    local cabecalho="${YELLOW}NeonX Builder v4.7 (Community Edition)${NC}"
-    local cabecalho_sem_cor="NeonX Builder v4.7 (Community Edition)"
+    local cabecalho="${YELLOW}NeonX Builder${NC}"
+    local cabecalho_sem_cor="NeonX Builder"
     local tamanho_cabecalho=${#cabecalho_sem_cor}
     local espacos_cabecalho=$((largura_interna - tamanho_cabecalho - 8))
     if (( espacos_cabecalho < 0 )); then espacos_cabecalho=0; fi
@@ -546,7 +439,7 @@ show_menu() {
     echo -e "${CYAN}╠════════════════════════════════════════════════════╣${NC}"
     echo -e "${CYAN}${linha_versao}${NC}"
     echo -e "${CYAN}╠════════════════════════════════════════════════════╣${NC}"
-    echo -e "${CYAN}║${NC} 1. Build Nativa (Local via Clang)                  ${CYAN}║${NC}"
+    echo -e "${CYAN}║${NC} 1. Build Nativa (Local)                            ${CYAN}║${NC}"
     echo -e "${CYAN}║${NC} 2. WebAssembly (NeonX wasm)                        ${CYAN}║${NC}"
     echo -e "${CYAN}║${NC} 3. Linux x64 (Musl) via Zig                        ${CYAN}║${NC}"
     echo -e "${CYAN}║${NC} 4. Linux x86 (Musl) via Zig                        ${CYAN}║${NC}"
@@ -587,3 +480,4 @@ while true; do
         *) print_error "Opção inválida!"; sleep 1 ;;
     esac
 done
+

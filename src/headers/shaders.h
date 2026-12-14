@@ -23,7 +23,7 @@
 
 #include <stdbool.h>
 
-#define MAX_ANIM_MODE 11
+#define MAX_ANIM_MODE 15
 
 bool shaders_set_preset(const char *preset, struct neonx_options *opts);
 

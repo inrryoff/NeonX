@@ -33,12 +33,9 @@ typedef struct {
     int max_line_len;
 } Content;
 
-void set_integrity_status(int status);
 void sleep_us(uint32_t microseconds);
-void set_content_initialized(void);
 void free_content(Content *c);
 void print_version(bool disable_ansi);
-void print_license(bool disable_ansi);
 void show_help(bool disable_ansi);
 void handle_sigint(int sig);
 void terminal_setup_signals(Content *c);

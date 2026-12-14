@@ -77,9 +77,16 @@ void test_math_comprehensive() {
         int32_t angle = FLOAT_TO_FIXED(rad);
         int32_t got = neonx_fast_sin_fixed(angle);
         int32_t expected = FLOAT_TO_FIXED(sin(rad));
-        char ctx[64]; snprintf(ctx, "sin(%d°)", deg);
+        char ctx[64]; snprintf(ctx, sizeof(ctx), "sin(%d°)", deg);
         assert_fixed_near("Math Sin", got, expected, 200, ctx);
     }
+
+    int32_t large_sin = neonx_fast_sin_fixed(10000 << FIXED_SHIFT);
+    int32_t large_sin_exp = FLOAT_TO_FIXED(sin(10000.0));
+    assert_fixed_near("Math Sin Large Phase", large_sin, large_sin_exp, 500, "sin(10000.0 rad)");
+
+    int32_t neg_sin = neonx_fast_sin_fixed(-FLOAT_TO_FIXED(M_PI / 2.0));
+    assert_fixed_near("Math Sin Negative", neg_sin, -FIXED_ONE, 50, "sin(-pi/2)");
 
     // SQRT & Dist (Overflow Check)
     // Coordenadas que geram d^2 > 2^32, mas o resultado cabe em int32
@@ -89,9 +96,52 @@ void test_math_comprehensive() {
     int32_t expected_dist = FLOAT_TO_FIXED(28284.2712);
     assert_fixed_near("Math Dist Overflow", dist, expected_dist, 100, "Large coordinates (20k, 20k)");
 
-    // SQRT Pequena
+    int32_t extreme_dist = neonx_fast_dist_fixed(INT32_MIN, INT32_MIN);
+    assert_int_equal("Math Dist Extreme Clamp", extreme_dist == INT32_MAX ? 1 : 0, 1, "INT32_MIN clamp");
+
+    // SQRT Pequena e Extremos
     dist = neonx_fast_dist_fixed(10, 10);
     assert_fixed_near("Math Dist Small", dist, 14, 1, "Small coordinates (10, 10 units)");
+    assert_int_equal("isqrt64(0)", (int)neonx_isqrt64(0), 0, "Zero input");
+    assert_int_equal("isqrt64(1)", (int)neonx_isqrt64(1), 1, "One input");
+    if (neonx_isqrt64(UINT64_MAX) != 4294967295U) {
+        printf(CLR_R "FAIL: isqrt64(UINT64_MAX)" CLR_N " | Got: %u\n", neonx_isqrt64(UINT64_MAX));
+        total_errors++;
+    }
+
+    // Unified Fixed-Point, Integer & Hex Parsing
+    bool ok = false;
+    int32_t parsed = neonx_str_to_fixed("12.5", &ok);
+    assert_int_equal("Parse 12.5 ok", ok ? 1 : 0, 1, "neonx_str_to_fixed valid");
+    assert_fixed_near("Parse 12.5 val", parsed, FLOAT_TO_FIXED(12.5), 2, "12.5");
+    neonx_str_to_fixed("99999", &ok);
+    assert_int_equal("Parse overflow reject", ok ? 1 : 0, 0, "neonx_str_to_fixed > 32767");
+
+    int64_t int_val = 0;
+    bool int_ok = neonx_str_to_int("50000", 100, 1000000, &int_val);
+    assert_int_equal("Parse int 50000 ok", int_ok ? 1 : 0, 1, "neonx_str_to_int");
+    assert_int_equal("Parse int 50000 val", (int)int_val, 50000, "50000");
+    assert_int_equal("Parse int reject float", neonx_str_to_int("1.5", 0, 100, &int_val) ? 1 : 0, 0, "reject 1.5");
+
+    bool rate_ok = false;
+    assert_int_equal("Scaled rate 0.001", neonx_parse_scaled_rate("0.001", &rate_ok), 7, "0.001 -> ~0.0001");
+    assert_int_equal("Scaled rate 0.001 ok", rate_ok ? 1 : 0, 1, "0.001 valid");
+    assert_fixed_near("Scaled rate 1.0", neonx_parse_scaled_rate("1", &rate_ok), FLOAT_TO_FIXED(0.1), 2, "1 -> 0.1");
+    assert_fixed_near("Scaled rate 1.5", neonx_parse_scaled_rate("1.5", &rate_ok), FLOAT_TO_FIXED(0.15), 2, "1.5 -> 0.15");
+    assert_fixed_near("Scaled rate 10.0", neonx_parse_scaled_rate("10", &rate_ok), FIXED_ONE, 1, "10 -> 1.0");
+    neonx_parse_scaled_rate("0.0005", &rate_ok);
+    assert_int_equal("Scaled rate < 0.001 reject", rate_ok ? 1 : 0, 0, "reject 0.0005");
+    neonx_parse_scaled_rate("10.1", &rate_ok);
+    assert_int_equal("Scaled rate > 10.0 reject", rate_ok ? 1 : 0, 0, "reject 10.1");
+    neonx_parse_scaled_rate("-1", &rate_ok);
+    assert_int_equal("Scaled rate < 0 reject", rate_ok ? 1 : 0, 0, "reject -1");
+
+    int hr = 0, hg = 0, hb = 0;
+    bool hex_ok = neonx_parse_hex_color("#FF8020", &hr, &hg, &hb);
+    assert_int_equal("Parse hex ok", hex_ok ? 1 : 0, 1, "#FF8020");
+    assert_int_equal("Parse hex R", hr, 255, "R");
+    assert_int_equal("Parse hex G", hg, 128, "G");
+    assert_int_equal("Parse hex B", hb, 32, "B");
 }
 
 // 2. Testes de Opacidade e Cores
@@ -116,19 +166,27 @@ void test_render_logic() {
 
     // Caso: Meio do caminho, opacidade 0.5
     r = 200; g = 200; b = 200;
-    // dist = 100, max_dist = 200 -> ratio = 0.5. decay = 0.5 * 0.5 = 0.25. factor = 0.75.
-    // 200 * 0.75 = 150.
     apply_border_opacity_fixed(cx + (100 << FIXED_SHIFT), cy, cx, cy, max_dist, FIXED_ONE / 2, &r, &g, &b);
     assert_int_equal("Color Mid (Half Op)", r, 150, "Red at mid dist half op");
+
+    // Caso: Clamping [0, 255] em todos os 16 modos (incluindo Tunnel no centro)
+    for (int mode = 0; mode <= 15; mode++) {
+        int mr = -1, mg = -1, mb = -1;
+        neonx_get_color(cx, cy, mode, cx, cy, 0, &mr, &mg, &mb);
+        if (mr < 0 || mr > 255 || mg < 0 || mg > 255 || mb < 0 || mb > 255) {
+            printf(CLR_R "FAIL: Mode %d RGB out of range (%d, %d, %d)\n" CLR_N, mode, mr, mg, mb);
+            total_errors++;
+        }
+    }
 }
 
 // 3. Testes de Efeitos (Shaders)
 void test_shaders() {
     printf(CLR_B "=== Testando Shaders (Efeitos Visuais) ===\n" CLR_N);
-    
+
     int32_t intensity = 0;
     int32_t phase = 0;
-    
+
     // Pulse shader logic
     shader_pulse_fixed(100 << FIXED_SHIFT, 100 << FIXED_SHIFT, 100 << FIXED_SHIFT, 100 << FIXED_SHIFT, phase, &intensity);
     // No centro, dist=0. sin(0)=0. intensity = (0+1)/2 = 0.5. scaled = 0.5 * 0.8 + 0.2 = 0.6.
@@ -136,12 +194,14 @@ void test_shaders() {
 }
 
 int main(int argc, char** argv) {
+    (void)argc;
+    (void)argv;
     printf("--- Iniciando Suíte de Testes NeonX ---\n");
-    
+
     test_math_comprehensive();
     test_render_logic();
     test_shaders();
-    
+
     if (total_errors > 0) {
         printf(CLR_R "\nRelatório: %d erros detectados.\n" CLR_N, total_errors);
         return 1;
@@ -150,3 +210,4 @@ int main(int argc, char** argv) {
         return 0;
     }
 }
+

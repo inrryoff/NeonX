@@ -42,8 +42,6 @@ struct neonx_options {
     uint32_t frame_time_us;
     bool show_help_flag;
     bool show_version_flag;
-    bool show_license_flag;
-    bool verify_sig_flag;
     bool spin_flag;
     bool disable_ansi;
     bool vertical_opacity;
@@ -59,3 +57,4 @@ int run_buffered_mode(struct neonx_options *opts, Content *content_ptr);
 void cleanup_and_exit(Content *content_ptr, int exit_code);
 
 #endif
+

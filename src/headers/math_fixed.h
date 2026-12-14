@@ -37,8 +37,10 @@ void neonx_init_lut(void);
 uint32_t neonx_isqrt64(uint64_t n);
 int32_t neonx_fast_dist_fixed(int32_t dx, int32_t dy);
 int32_t neonx_fast_sin_fixed(int32_t x_fixed);
-const char*  id(void);
-uint32_t     alignment(void);
+int32_t neonx_str_to_fixed(const char *s, bool *ok);
+int32_t neonx_parse_scaled_rate(const char *s, bool *ok);
+bool neonx_str_to_int(const char *s, int64_t min_val, int64_t max_val, int64_t *out);
+bool neonx_parse_hex_color(const char *hex, int *r, int *g, int *b);
 
 #endif
 

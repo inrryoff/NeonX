@@ -22,9 +22,7 @@
 #include <stdint.h>
 #include <ctype.h>
 #include <math.h>
-
-#define FIXED_SHIFT 16
-#define FIXED_ONE   (1 << FIXED_SHIFT)
+#include "math_fixed.h"
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
@@ -33,46 +31,13 @@ static void print_swatch(int r, int g, int b) {
     printf("\033[48;2;%d;%d;%dm  \033[0m", r, g, b);
 }
 
-static int32_t str_to_fixed(const char *s) {
-    int neg = 0;
-    if (*s == '-') { neg = 1; s++; }
-
-    int32_t int_part = 0;
-    while (*s >= '0' && *s <= '9') { int_part = int_part * 10 + (*s - '0'); s++; }
-
-    int32_t frac_part = 0, frac_div = 1;
-    if (*s == '.') {
-        s++;
-        while (*s >= '0' && *s <= '9' && frac_div < 100000) {
-            frac_part = frac_part * 10 + (*s - '0');
-            frac_div  *= 10;
-            s++;
-        }
-    }
-
-    int32_t result = (int_part << FIXED_SHIFT) +
-                     (int32_t)(((int64_t)frac_part * FIXED_ONE) / frac_div);
-    return neg ? -result : result;
-}
-
-static int parse_hex_color(const char *hex, int *r, int *g, int *b) {
-    if (!hex) return 0;
-    if (hex[0] == '#') hex++;
-    if (strlen(hex) != 6) return 0;
-    for (int i = 0; i < 6; i++)
-        if (!isxdigit((unsigned char)hex[i])) return 0;
-    unsigned int val;
-    if (sscanf(hex, "%x", &val) != 1) return 0;
-    *r = (val >> 16) & 0xFF;
-    *g = (val >> 8)  & 0xFF;
-    *b =  val        & 0xFF;
-    return 1;
-}
-
-// ── ponto fixo ─────────────────────────────────────────────────────────────
-
 static void print_fixed(const char *s) {
-    int32_t f = str_to_fixed(s);
+    bool ok = false;
+    int32_t f = neonx_str_to_fixed(s, &ok);
+    if (!ok) {
+        printf("\n  Valor numérico inválido: %s\n\n", s ? s : "(null)");
+        return;
+    }
     int32_t int_part  = f >> FIXED_SHIFT;
     int32_t frac_raw  = f & (FIXED_ONE - 1);
     int32_t frac_mils = (int32_t)(((int64_t)frac_raw * 1000) / FIXED_ONE);
@@ -86,7 +51,12 @@ static void print_fixed(const char *s) {
 // ── graus ──────────────────────────────────────────────────────────────────
 
 static void print_degrees(const char *s) {
-    int32_t deg_fixed = str_to_fixed(s);
+    bool ok = false;
+    int32_t deg_fixed = neonx_str_to_fixed(s, &ok);
+    if (!ok) {
+        printf("\n  Valor em graus inválido: %s\n\n", s ? s : "(null)");
+        return;
+    }
     int32_t deg_int   = deg_fixed >> FIXED_SHIFT;
     int32_t angle_val = deg_int * FIXED_ONE;
     int32_t rad_fixed = (int32_t)(((int64_t)angle_val * 1143) >> FIXED_SHIFT);
@@ -165,7 +135,7 @@ static void list_all_palettes(void) {
         for (size_t i = 0; i < NUM_PALETTE; i++) {
             if (strcmp(palette_table[i].family, families[f]) == 0) {
                 int pr, pg, pb;
-                parse_hex_color(palette_table[i].hex, &pr, &pg, &pb);
+                neonx_parse_hex_color(palette_table[i].hex, &pr, &pg, &pb);
                 printf("    ");
                 print_swatch(pr, pg, pb);
                 printf(" %-14s  %s   off_r=%-7d off_g=%-7d off_b=%d\n",
@@ -198,7 +168,7 @@ static void print_palette(const char *color) {
             for (size_t j = 0; j < NUM_PALETTE; j++) {
                 if (strcmp(palette_table[j].family, palette_table[i].family) == 0) {
                     int pr, pg, pb;
-                    parse_hex_color(palette_table[j].hex, &pr, &pg, &pb);
+                    neonx_parse_hex_color(palette_table[j].hex, &pr, &pg, &pb);
                     printf("    ");
                     print_swatch(pr, pg, pb);
                     printf(" %s   off_r=%-7d off_g=%-7d off_b=%d\n",
@@ -221,7 +191,7 @@ static void print_palette(const char *color) {
                 found = 1;
             }
             int pr, pg, pb;
-            parse_hex_color(palette_table[i].hex, &pr, &pg, &pb);
+            neonx_parse_hex_color(palette_table[i].hex, &pr, &pg, &pb);
             printf("    ");
             print_swatch(pr, pg, pb);
             printf(" %s   off_r=%-7d off_g=%-7d off_b=%d\n",
@@ -241,7 +211,7 @@ static void print_palette(const char *color) {
 
 static void print_hex(const char *hex) {
     int r, g, b;
-    if (!parse_hex_color(hex, &r, &g, &b)) {
+    if (!neonx_parse_hex_color(hex, &r, &g, &b)) {
         printf("\n  Formato inválido. Use: ./calc hex \"#RRGGBB\"\n\n");
         return;
     }
@@ -257,7 +227,7 @@ static void print_hex(const char *hex) {
     int best_dist = INT32_MAX;
     for (size_t i = 0; i < NUM_PALETTE; i++) {
         int pr, pg, pb;
-        parse_hex_color(palette_table[i].hex, &pr, &pg, &pb);
+        neonx_parse_hex_color(palette_table[i].hex, &pr, &pg, &pb);
         int dr = r - pr, dg = g - pg, db = b - pb;
         int dist = dr*dr + dg*dg + db*db;
         if (dist < best_dist) { best_dist = dist; best = i; }
@@ -354,6 +324,7 @@ static void generate_spectrum(const char *family, int count) {
     }
 
     if (count < 1) count = 1;
+    if (count > 1000) count = 1000;
 
     GenEntry *entries = (GenEntry *)malloc((size_t)count * sizeof(GenEntry));
     if (!entries) { printf("\n  Erro de memória.\n\n"); return; }
@@ -442,3 +413,4 @@ int main(int argc, char *argv[]) {
     print_fixed(argv[1]);
     return 0;
 }
+
