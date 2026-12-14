@@ -156,21 +156,28 @@ cd NeonX
 
 ## 📦 Instalação já compilada (oficial)
 
-Escolha sua plataforma e siga as instruções para instalar a versão **v2.3.0-STABLE**:
+Escolha sua plataforma e siga as instruções para instalar a **versão mais recente** automaticamente:
 
 ### 🐧 Linux
 <details>
 <summary>Visualizar instruções</summary>
 
 ```bash
-# 1. Baixe o pacote
-arch=x64
-curl -LO https://github.com/inrryoff/NeonX/releases/download/v2.3.0-STABLE/neonx_linux-$arch.zip
+# 1. Detecte a arquitetura da CPU e baixe a versão mais recente
+case "$(uname -m)" in
+  x86_64|amd64) arch=x64 ;;
+  i*86|x86)     arch=x86 ;;
+  aarch64|arm64) arch=arm64 ;;
+  arm*)         arch=arm32 ;;
+  *) echo "Arquitetura não suportada: $(uname -m)" >&2 && exit 1 ;;
+esac
+curl -LO "https://github.com/inrryoff/NeonX/releases/latest/download/neonx_linux-${arch}.zip"
 
 # 2. Extraia e instale
-unzip neonx_linux-$arch.zip
+unzip -o "neonx_linux-${arch}.zip"
 sudo mv neonx /usr/local/bin/
 sudo chmod +x /usr/local/bin/neonx
+rm -f "neonx_linux-${arch}.zip"
 ```
 </details>
 
@@ -179,14 +186,21 @@ sudo chmod +x /usr/local/bin/neonx
 <summary>Visualizar instruções</summary>
 
 ```bash
-# 1. Baixe o pacote
-arch=arm64
-curl -LO https://github.com/inrryoff/NeonX/releases/download/v2.3.0-STABLE/neonx_linux-$arch.zip
+# 1. Detecte a arquitetura da CPU e baixe a versão mais recente
+case "$(uname -m)" in
+  aarch64|arm64) arch=arm64 ;;
+  arm*)          arch=arm32 ;;
+  x86_64|amd64)  arch=x64 ;;
+  i*86|x86)      arch=x86 ;;
+  *) echo "Arquitetura não suportada: $(uname -m)" >&2 && exit 1 ;;
+esac
+curl -LO "https://github.com/inrryoff/NeonX/releases/latest/download/neonx_linux-${arch}.zip"
 
 # 2. Extraia e instale no PATH do Termux
-unzip neonx_linux-$arch.zip
-mv neonx $PREFIX/bin/
-chmod +x $PREFIX/bin/neonx
+unzip -o "neonx_linux-${arch}.zip"
+mv neonx "$PREFIX/bin/"
+chmod +x "$PREFIX/bin/neonx"
+rm -f "neonx_linux-${arch}.zip"
 ```
 </details>
 
@@ -195,14 +209,20 @@ chmod +x $PREFIX/bin/neonx
 <summary>Visualizar instruções</summary>
 
 ```bash
-# 1. Baixe o pacote (arm64 para Apple Silicon)
-curl -LO https://github.com/inrryoff/NeonX/releases/download/v2.3.0-STABLE/neonx_macos-arm64.zip
+# 1. Detecte a arquitetura da CPU (Apple Silicon ou Intel) e baixe a versão mais recente
+case "$(uname -m)" in
+  arm64|aarch64) arch=arm64 ;;
+  x86_64)        arch=x64 ;;
+  *) echo "Arquitetura não suportada: $(uname -m)" >&2 && exit 1 ;;
+esac
+curl -LO "https://github.com/inrryoff/NeonX/releases/latest/download/neonx_macos-${arch}.zip"
 
 # 2. Extraia e remova a quarentena
-unzip neonx_macos-arm64.zip
+unzip -o "neonx_macos-${arch}.zip"
 sudo mv neonx /usr/local/bin/
 sudo chmod +x /usr/local/bin/neonx
 sudo xattr -d com.apple.quarantine /usr/local/bin/neonx
+rm -f "neonx_macos-${arch}.zip"
 ```
 </details>
 
@@ -211,12 +231,15 @@ sudo xattr -d com.apple.quarantine /usr/local/bin/neonx
 <summary>Visualizar via CMD</summary>
 
 ```cmd
-:: 1. Baixe usando curl nativo do Windows
-curl.exe -LO https://github.com/inrryoff/NeonX/releases/download/v2.3.0-STABLE/neonx_windows-x64.zip
+:: 1. Detecte x64/x86 e baixe a versão mais recente usando curl nativo do Windows
+set arch=x64
+if /I "%PROCESSOR_ARCHITECTURE%"=="x86" if not defined PROCESSOR_ARCHITEW6432 set arch=x86
+curl.exe -LO "https://github.com/inrryoff/NeonX/releases/latest/download/neonx_windows-%arch%.zip"
 
 :: 2. Extraia e mova para o System32 (necessário Admin)
-tar -xf neonx_windows-x64.zip
-move neonx.exe C:\Windows\System32\
+tar -xf "neonx_windows-%arch%.zip"
+move /Y neonx.exe C:\Windows\System32\
+del "neonx_windows-%arch%.zip"
 ```
 </details>
 
@@ -224,12 +247,14 @@ move neonx.exe C:\Windows\System32\
 <summary>Visualizar via PowerShell</summary>
 
 ```powershell
-# 1. Baixe o pacote
-curl.exe -LO https://github.com/inrryoff/NeonX/releases/download/v2.3.0-STABLE/neonx_windows-x64.zip
+# 1. Detecte x64/x86 e baixe a versão mais recente
+$arch = if ([Environment]::Is64BitOperatingSystem) { "x64" } else { "x86" }
+curl.exe -LO "https://github.com/inrryoff/NeonX/releases/latest/download/neonx_windows-$arch.zip"
 
 # 2. Extraia e instale globalmente
-Expand-Archive neonx_windows-x64.zip -DestinationPath . -Force
+Expand-Archive "neonx_windows-$arch.zip" -DestinationPath . -Force
 Move-Item -Path ".\neonx.exe" -Destination "C:\Windows\System32\" -Force
+Remove-Item "neonx_windows-$arch.zip" -Force
 ```
 </details>
 
@@ -239,11 +264,11 @@ Move-Item -Path ".\neonx.exe" -Destination "C:\Windows\System32\" -Force
 
 O NeonX agora pode ser rodado diretamente no navegador como uma biblioteca.
 ```bash
-# 1. Baixe o pacote WASM
-curl -LO https://github.com/inrryoff/NeonX/releases/download/v2.3.0-STABLE/neonx_wasm.zip
+# 1. Baixe o pacote WASM mais recente
+curl -LO https://github.com/inrryoff/NeonX/releases/latest/download/neonx_wasm.zip
 
 # 2. Extraia e rode um servidor local para testar
-unzip neonx_wasm.zip
+unzip -o neonx_wasm.zip
 python3 -m http.server 8080
 # Acesse http://localhost:8080 no seu navegador
 ```
