@@ -58,23 +58,23 @@ O NeonX calcula e emite o frame **inteiro de uma vez**, tratando o terminal como
 <details>
 <summary>Ver Tabela</summary>
 
-| Recurso | lolcat (Ruby) | lolcat-c (C) | bat (Rust) | grc (Python) | **NeonX** |
-|---|:---:|:---:|:---:|:---:|:---:|
-| Modos de animação | 1 | 1 | — | — | **16** |
-| Presets temáticos | ✗ | ✗ | temas de sintaxe | ✗ | **31** |
-| Cores hex customizáveis | hue apenas | ✗ | ✗ | via regex | **`--color1` / `--color2`** |
-| Controle de FPS | `-s speed` | ✗ | ✗ | ✗ | **`-F [fps]`** |
-| Ângulo do gradiente | ✗ | ✗ | ✗ | ✗ | **`-A [0–360°]`** |
-| Modo stream (`tail -f`) | parcial | ✗ | ✗ | parcial | **`-L` dedicado** |
-| WebAssembly | ✗ | ✗ | ✗ | ✗ | **✓ (beta)** |
-| Windows nativo | ✗ | recompilação | ✓ | ✗ | **✓ x64 + x86** |
-| Android / Termux | ✗ | ✗ | ✓ | ✗ | **✓ ARM64 + ARM32** |
-| Internacionalização | ✗ | ✗ | parcial | ✗ | **2 idiomas (pt / en)** |
-| API como biblioteca C | ✗ | sem API pública | ✗ | ✗ | **`neonx.h`** |
-| Aritmética de ponto fixo | ✗ | ✗ | ✗ | ✗ | **Q16.16** |
-| Fallback 256 cores | ✗ | ✗ | ✓ | ✗ | **✓ automático** |
-| Dependências externas | Ruby + gems | zero | Cargo | Python | **zero** |
-| Status de manutenção | inativo (2020) | manutenção mínima | ativo | baixa atividade | **ativo** |
+| Recurso | lolcat (Ruby) | lolcat-c (C) | grc (Python) | **NeonX** |
+|---|:---:|:---:|:---:|:---:|
+| Modos de animação | 1 | 1 | — | **16** |
+| Presets temáticos | ✗ | ✗ | ✗ | **31** |
+| Cores hex customizáveis | hue apenas | ✗ | via regex | **`--color1` / `--color2`** |
+| Controle de FPS | `-s speed` | ✗ | ✗ | **`-F [fps]`** |
+| Ângulo do gradiente | ✗ | ✗ | ✗ | **`-A [0–360°]`** |
+| Modo stream (`tail -f`) | parcial | ✗ | parcial | **`-L` dedicado** |
+| WebAssembly | ✗ | ✗ | ✗ | **✓** |
+| Windows nativo | ✗ | recompilação | ✗ | **✓ x64 + x86** |
+| Android / Termux | ✗ | ✗ | ✗ | **✓ ARM64 + ARM32** |
+| Internacionalização | ✗ | ✗ | ✗ | **2 idiomas (pt / en)** |
+| API como biblioteca C | ✗ | sem API pública | ✗ | **`neonx.h`** |
+| Aritmética de ponto fixo | ✗ | ✗ | ✗ | **Q16.16** |
+| Fallback 256 cores | ✗ | ✗ | ✗ | **✓ automático** |
+| Dependências externas | Ruby + gems | zero | Python | **zero** |
+| Status de manutenção | inativo (2020) | manutenção mínima | baixa atividade | **ativo** |
 </details>
 
 <div align="center">
@@ -104,7 +104,6 @@ Associam automaticamente modo de shader + paleta RGB + ângulo. Exemplos: `cyber
 | Situação | Recomendação |
 |---|---|
 | Só quer arco-íris rápido, sem configuração | `lolcat-c` (jaseg) |
-| Syntax highlighting de código-fonte | `bat` |
 | Colorir saída de comandos específicos (ip, df, dig) | `grc` |
 | Banner ASCII animado no terminal | **NeonX** |
 | Logs em tempo real com estética (`tail -f`) | **NeonX** com `-L` |
