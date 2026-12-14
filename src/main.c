@@ -188,7 +188,7 @@ static int parse_arguments(int argc, char *argv[], struct neonx_options *opts) {
             continue;
         }
         if (!strcmp(arg, "-P") || !strcmp(arg, "-p")) {
-            if (i + 1 >= argc) {
+            if (i + 1 >= argc || (argv[i + 1][0] == '-' && !isdigit((unsigned char)argv[i + 1][1]) && argv[i + 1][1] != '.')) {
                 print_error_msg(MSG(MSG_ERR_MISSING_VALUE), arg, NULL);
                 return 3;
             }
@@ -234,7 +234,7 @@ static int parse_arguments(int argc, char *argv[], struct neonx_options *opts) {
         }
 
         if (!strcmp(arg, "--lang")) {
-            if (i + 1 >= argc) {
+            if (i + 1 >= argc || argv[i + 1][0] == '-') {
                 print_error_msg(MSG(MSG_ERR_MISSING_VALUE), arg, NULL);
                 return 3;
             }
@@ -243,7 +243,7 @@ static int parse_arguments(int argc, char *argv[], struct neonx_options *opts) {
         }
 
         if (!strcmp(arg, "--color1") || !strcmp(arg, "-c1")) {
-            if (i + 1 >= argc) {
+            if (i + 1 >= argc || argv[i + 1][0] == '-') {
                 print_error_msg(MSG(MSG_ERR_MISSING_VALUE), arg, NULL);
                 return 3;
             }
@@ -258,7 +258,7 @@ static int parse_arguments(int argc, char *argv[], struct neonx_options *opts) {
             continue;
         }
         if (!strcmp(arg, "--color2") || !strcmp(arg, "-c2")) {
-            if (i + 1 >= argc) {
+            if (i + 1 >= argc || argv[i + 1][0] == '-') {
                 print_error_msg(MSG(MSG_ERR_MISSING_VALUE), arg, NULL);
                 return 3;
             }

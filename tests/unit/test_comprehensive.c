@@ -116,12 +116,20 @@ void test_math_comprehensive() {
     assert_fixed_near("Parse 12.5 val", parsed, FLOAT_TO_FIXED(12.5), 2, "12.5");
     neonx_str_to_fixed("99999", &ok);
     assert_int_equal("Parse overflow reject", ok ? 1 : 0, 0, "neonx_str_to_fixed > 32767");
+    neonx_str_to_fixed(".", &ok);
+    assert_int_equal("Parse bare dot reject", ok ? 1 : 0, 0, "reject '.'");
+    neonx_str_to_fixed("-.", &ok);
+    assert_int_equal("Parse neg dot reject", ok ? 1 : 0, 0, "reject '-.'");
+    neonx_str_to_fixed("12.5 abc", &ok);
+    assert_int_equal("Parse trailing junk reject", ok ? 1 : 0, 0, "reject '12.5 abc'");
 
     int64_t int_val = 0;
     bool int_ok = neonx_str_to_int("50000", 100, 1000000, &int_val);
     assert_int_equal("Parse int 50000 ok", int_ok ? 1 : 0, 1, "neonx_str_to_int");
     assert_int_equal("Parse int 50000 val", (int)int_val, 50000, "50000");
     assert_int_equal("Parse int reject float", neonx_str_to_int("1.5", 0, 100, &int_val) ? 1 : 0, 0, "reject 1.5");
+    assert_int_equal("Parse int reject neg on pos min", neonx_str_to_int("-5", 1, 100, &int_val) ? 1 : 0, 0, "reject -5 when min=1");
+    assert_int_equal("Parse int reject trailing junk", neonx_str_to_int("10 abc", 0, 100, &int_val) ? 1 : 0, 0, "reject '10 abc'");
 
     bool rate_ok = false;
     assert_int_equal("Scaled rate 0.001", neonx_parse_scaled_rate("0.001", &rate_ok), 7, "0.001 -> ~0.0001");

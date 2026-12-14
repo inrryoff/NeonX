@@ -123,7 +123,13 @@ int32_t neonx_fast_sin_fixed(int32_t x_fixed) {
 }
 
 int32_t neonx_str_to_fixed(const char *s, bool *ok) {
-    if (!s || !*s) {
+    if (!s) {
+        if (ok) *ok = false;
+        return 0;
+    }
+
+    while (isspace((unsigned char)*s)) s++;
+    if (!*s) {
         if (ok) *ok = false;
         return 0;
     }
@@ -132,13 +138,10 @@ int32_t neonx_str_to_fixed(const char *s, bool *ok) {
     if (*s == '-') { neg = true; s++; }
     else if (*s == '+') { s++; }
 
-    if (!isdigit((unsigned char)*s) && *s != '.') {
-        if (ok) *ok = false;
-        return 0;
-    }
-
+    bool has_digits = false;
     int32_t int_part = 0;
     while (*s >= '0' && *s <= '9') {
+        has_digits = true;
         int_part = int_part * 10 + (*s - '0');
         if (int_part > 32767) {
             if (ok) *ok = false;
@@ -151,15 +154,23 @@ int32_t neonx_str_to_fixed(const char *s, bool *ok) {
     int32_t frac_div  = 1;
     if (*s == '.') {
         s++;
-        while (*s >= '0' && *s <= '9' && frac_div < 100000) {
-            frac_part = frac_part * 10 + (*s - '0');
-            frac_div  *= 10;
+        while (*s >= '0' && *s <= '9') {
+            has_digits = true;
+            if (frac_div < 100000) {
+                frac_part = frac_part * 10 + (*s - '0');
+                frac_div  *= 10;
+            }
             s++;
         }
-        while (*s >= '0' && *s <= '9') s++;
     }
 
-    if (*s != '\0' && !isspace((unsigned char)*s)) {
+    if (!has_digits) {
+        if (ok) *ok = false;
+        return 0;
+    }
+
+    while (isspace((unsigned char)*s)) s++;
+    if (*s != '\0') {
         if (ok) *ok = false;
         return 0;
     }
@@ -185,12 +196,17 @@ int32_t neonx_parse_scaled_rate(const char *s, bool *ok) {
 }
 
 bool neonx_str_to_int(const char *s, int64_t min_val, int64_t max_val, int64_t *out) {
-    if (!s || !*s) return false;
+    if (!s || min_val > max_val) return false;
+    while (isspace((unsigned char)*s)) s++;
+    if (!*s) return false;
+
     bool neg = false;
     if (*s == '-') { neg = true; s++; }
     else if (*s == '+') { s++; }
 
     if (!isdigit((unsigned char)*s)) return false;
+    if (neg && min_val >= 0) return false;
+    if (!neg && max_val < 0) return false;
 
     uint64_t acc = 0;
     uint64_t limit = neg ? (uint64_t)(-(min_val + 1)) + 1ULL : (uint64_t)max_val;
@@ -201,9 +217,15 @@ bool neonx_str_to_int(const char *s, int64_t min_val, int64_t max_val, int64_t *
         s++;
     }
 
-    if (*s != '\0' && !isspace((unsigned char)*s)) return false;
+    while (isspace((unsigned char)*s)) s++;
+    if (*s != '\0') return false;
 
-    int64_t val = neg ? -(int64_t)acc : (int64_t)acc;
+    int64_t val;
+    if (neg) {
+        val = (acc == (uint64_t)INT64_MAX + 1ULL) ? INT64_MIN : -(int64_t)acc;
+    } else {
+        val = (int64_t)acc;
+    }
     if (val < min_val || val > max_val) return false;
     if (out) *out = val;
     return true;
