@@ -41,6 +41,7 @@ int32_t neonx_str_to_fixed(const char *s, bool *ok);
 int32_t neonx_parse_scaled_rate(const char *s, bool *ok);
 bool neonx_str_to_int(const char *s, int64_t min_val, int64_t max_val, int64_t *out);
 bool neonx_parse_hex_color(const char *hex, int *r, int *g, int *b);
+int32_t neonx_compute_elapsed_phase(int32_t base_phase, int32_t speed_fixed, uint64_t elapsed_us);
 
 #endif
 

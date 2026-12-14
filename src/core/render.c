@@ -68,11 +68,13 @@ static uint64_t get_time_us(void) {
     LARGE_INTEGER now;
     QueryPerformanceFrequency(&freq);
     QueryPerformanceCounter(&now);
-    return (uint64_t)((now.QuadPart * 1000000LL) / freq.QuadPart);
+    uint64_t q = (uint64_t)now.QuadPart;
+    uint64_t f = (uint64_t)(freq.QuadPart > 0 ? freq.QuadPart : 1);
+    return (q / f) * (uint64_t)1000000U + ((q % f) * (uint64_t)1000000U) / f;
 #else
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint64_t)ts.tv_sec * 1000000ULL + (uint64_t)ts.tv_nsec / 1000ULL;
+    return (uint64_t)ts.tv_sec * (uint64_t)1000000U + (uint64_t)ts.tv_nsec / (uint64_t)1000U;
 #endif
 }
 
@@ -1030,16 +1032,18 @@ int run_buffered_mode(struct neonx_options *opts, Content *content_ptr) {
 #endif
     }
 
-    int32_t phase = opts->phase_fixed;
     bool first_frame = true;
     uint64_t start_time_us = get_time_us();
+    uint64_t next_frame_us = start_time_us;
     int exit_code = 0;
 
     while (1) {
-        if (opts->duration_us > 0) {
-            uint64_t now_us = get_time_us();
-            if (now_us - start_time_us >= opts->duration_us) break;
+        uint64_t now_us = get_time_us();
+        uint64_t elapsed_us = now_us - start_time_us;
+        if (opts->duration_us > 0 && elapsed_us >= opts->duration_us) {
+            break;
         }
+        int32_t phase = neonx_compute_elapsed_phase(opts->phase_fixed, opts->speed_fixed, elapsed_us);
 
         char header[64];
         size_t header_len = 0;
@@ -1153,8 +1157,23 @@ int run_buffered_mode(struct neonx_options *opts, Content *content_ptr) {
 #endif
 
         if (opts->static_mode) break;
-        phase = (int32_t)(((uint32_t)phase + (uint32_t)opts->speed_fixed) & 0x7FFFFFFFU);
-        sleep_us(opts->frame_time_us);
+
+        next_frame_us += (uint64_t)opts->frame_time_us;
+        uint64_t after_render_us = get_time_us();
+        if (after_render_us < next_frame_us) {
+            uint64_t sleep_delta = next_frame_us - after_render_us;
+            if (opts->duration_us > 0) {
+                uint64_t elapsed_after = after_render_us - start_time_us;
+                if (elapsed_after >= opts->duration_us) break;
+                uint64_t remaining_us = opts->duration_us - elapsed_after;
+                if (sleep_delta > remaining_us) sleep_delta = remaining_us;
+            }
+            if (sleep_delta > 0) {
+                sleep_us((uint32_t)sleep_delta);
+            }
+        } else if (after_render_us - next_frame_us > (uint64_t)opts->frame_time_us * (uint64_t)4U) {
+            next_frame_us = after_render_us;
+        }
     }
 
     destroy_render_pool(&pool);

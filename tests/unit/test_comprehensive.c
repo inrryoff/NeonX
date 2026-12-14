@@ -248,6 +248,27 @@ void test_cli_parser() {
     g_max_lines_limit = 10000;
 }
 
+// 5. Testes de desacoplamento entre velocidade (-s) e FPS (-F)
+void test_fps_decoupled_phase() {
+    printf(CLR_B "=== Testando Fase Baseada em Tempo Real (FPS Desacoplado) ===\n" CLR_N);
+
+    /* Em 1 segundo com velocidade padrão (13107 Q16.16/frame@60fps), o avanço total deve ser 60 * 13107 = 786420 */
+    int32_t p_1s = neonx_compute_elapsed_phase(1000, 13107, 1000000ULL);
+    assert_int_equal("Phase 1s Default Speed", p_1s, 1000 + (60 * 13107), "1s advances 60 * speed_fixed regardless of FPS");
+
+    /* Mesmo em -s 0.001 (speed_fixed=6) a 360 FPS (2777us/frame), 1s acumula 360 sem travar em 0 */
+    int32_t p_min_1s = neonx_compute_elapsed_phase(0, 6, 1000000ULL);
+    assert_int_equal("Phase 1s Min Speed", p_min_1s, 360, "Min speed -s 0.001 advances cleanly at 1s");
+
+    /* Em meio segundo (500ms) avança exatamente metade (30 * 13107) */
+    int32_t p_half = neonx_compute_elapsed_phase(0, 13107, 500000ULL);
+    assert_int_equal("Phase 500ms Parity", p_half, 30 * 13107, "500ms equals 30 frames at 60fps");
+
+    /* Wrap-around mod 0x80000000 permanece não-negativo */
+    int32_t p_wrap = neonx_compute_elapsed_phase(0x7FFFFFF0, 65536, 1000000ULL);
+    assert_int_equal("Phase Wrap Non-Negative", p_wrap >= 0 ? 1 : 0, 1, "Wrapped phase stays in [0, 0x7FFFFFFF]");
+}
+
 int main(int argc, char** argv) {
     (void)argc;
     (void)argv;
@@ -257,6 +278,7 @@ int main(int argc, char** argv) {
     test_render_logic();
     test_shaders();
     test_cli_parser();
+    test_fps_decoupled_phase();
 
     if (total_errors > 0) {
         printf(CLR_R "\nRelatório: %d erros detectados.\n" CLR_N, total_errors);

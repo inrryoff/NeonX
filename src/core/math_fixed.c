@@ -248,3 +248,22 @@ bool neonx_parse_hex_color(const char *hex, int *r, int *g, int *b) {
     *b = (int)(val & 0xFF);
     return true;
 }
+
+int32_t neonx_compute_elapsed_phase(int32_t base_phase, int32_t speed_fixed, uint64_t elapsed_us) {
+    if (speed_fixed == 0 || elapsed_us == 0) {
+        return (int32_t)((uint32_t)base_phase & 0x7FFFFFFFU);
+    }
+
+    uint64_t mag = (speed_fixed < 0) ? (uint64_t)(-(int64_t)speed_fixed) : (uint64_t)speed_fixed;
+    uint64_t rate_per_sec = (uint64_t)60U * mag;
+    uint64_t secs = elapsed_us / (uint64_t)1000000U;
+    uint64_t sub_us = elapsed_us % (uint64_t)1000000U;
+    uint64_t delta_phase = (secs * rate_per_sec) + ((sub_us * rate_per_sec) / (uint64_t)1000000U);
+    uint32_t delta_u31 = (uint32_t)(delta_phase & 0x7FFFFFFFU);
+    uint32_t base_u31 = (uint32_t)base_phase & 0x7FFFFFFFU;
+
+    if (speed_fixed < 0) {
+        return (int32_t)((base_u31 - delta_u31) & 0x7FFFFFFFU);
+    }
+    return (int32_t)((base_u31 + delta_u31) & 0x7FFFFFFFU);
+}
