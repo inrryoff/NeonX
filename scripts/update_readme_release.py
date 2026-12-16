@@ -57,7 +57,7 @@ def validate_ai_bullets(text: str) -> list[str] | None:
             cleaned = clean_bullet_line(s)
             if cleaned:
                 bullets.append(cleaned)
-    if 3 <= len(bullets) <= 7:
+    if 1 <= len(bullets) <= 7:
         return bullets[:6]
     return None
 
@@ -65,8 +65,9 @@ def validate_ai_bullets(text: str) -> list[str] | None:
 def build_ai_prompt(version: str, source_text: str) -> str:
     return (
         f"Você é o bot de release do projeto NeonX (engine de shaders de terminal em C).\n"
-        f"Leia as notas/changelog da versão {version} abaixo e gere EXATAMENTE entre 4 e 6 tópicos "
-        f"curtos em Português (pt-BR) para a seção de novidades do README.md.\n\n"
+        f"Leia as notas/changelog da versão {version} abaixo e gere entre 1 e 6 tópicos "
+        f"(preferencialmente 4 a 6 quando houver várias mudanças) curtos em Português (pt-BR) "
+        f"para a seção de novidades do README.md.\n\n"
         f"Regras obrigatórias:\n"
         f"- Use SOMENTE linhas no formato: - **Título curto** — resumo direto em até 1 linha\n"
         f"- Agrupe mudanças técnicas relacionadas em tópicos de alto impacto (não copie frases gigantes)\n"
@@ -76,11 +77,26 @@ def build_ai_prompt(version: str, source_text: str) -> str:
     )
 
 
+def _http_err_detail(exc: Exception) -> str:
+    if isinstance(exc, urllib.error.HTTPError):
+        body = ""
+        try:
+            body = exc.read(300).decode("utf-8", errors="ignore").replace("\n", " ").strip()
+        except Exception:
+            pass
+        return f"HTTP {exc.code}" + (f": {body[:160]}" if body else "")
+    return type(exc).__name__
+
+
 def summarize_with_gemini(version: str, source_text: str, api_key: str) -> list[str] | None:
     url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
     payload = {
         "contents": [{"parts": [{"text": build_ai_prompt(version, source_text)}]}],
-        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 600},
+        "generationConfig": {
+            "temperature": 0.2,
+            "maxOutputTokens": 1024,
+            "thinkingConfig": {"thinkingBudget": 0},
+        },
     }
     req = urllib.request.Request(
         url,
@@ -96,9 +112,12 @@ def summarize_with_gemini(version: str, source_text: str, api_key: str) -> list[
             data = json.loads(resp.read().decode("utf-8"))
         parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
         text = "\n".join(p.get("text", "") for p in parts if isinstance(p, dict))
-        return validate_ai_bullets(text)
+        bullets = validate_ai_bullets(text)
+        if not bullets:
+            print("[readme-bot] Gemini respondeu sem tópicos válidos; tentando fallback.", file=sys.stderr)
+        return bullets
     except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, KeyError, IndexError) as exc:
-        print(f"[readme-bot] Gemini indisponível ({type(exc).__name__}); tentando próximo método.", file=sys.stderr)
+        print(f"[readme-bot] Gemini indisponível ({_http_err_detail(exc)}); tentando próximo método.", file=sys.stderr)
         return None
 
 
@@ -113,7 +132,7 @@ def summarize_with_github_models(version: str, source_text: str, token: str) -> 
             "model": model,
             "messages": [{"role": "user", "content": prompt}],
             "temperature": 0.2,
-            "max_tokens": 600,
+            "max_tokens": 800,
         }
         req = urllib.request.Request(
             url,
@@ -131,8 +150,9 @@ def summarize_with_github_models(version: str, source_text: str, token: str) -> 
             bullets = validate_ai_bullets(text)
             if bullets:
                 return bullets
+            print(f"[readme-bot] GitHub Models ({url}) respondeu sem tópicos válidos.", file=sys.stderr)
         except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, KeyError, IndexError) as exc:
-            print(f"[readme-bot] GitHub Models indisponível em {url} ({type(exc).__name__}).", file=sys.stderr)
+            print(f"[readme-bot] GitHub Models indisponível em {url} ({_http_err_detail(exc)}).", file=sys.stderr)
     return None
 
 
@@ -271,6 +291,7 @@ def main() -> int:
     if not args.no_ai and source_text:
         gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
         gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
+        print(f"[readme-bot] GEMINI_API_KEY configurada: {'sim' if gemini_key else 'não'}")
         if gemini_key:
             bullets = summarize_with_gemini(args.version, source_text, gemini_key)
             if bullets:
