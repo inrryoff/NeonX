@@ -2,6 +2,29 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [2.4.4-STABLE] – 2026
+
+> Comparação base: `v2.4.3..v2.4.4`
+
+### Otimizado
+
+- **Arquitetura de Documentação:** Centralização completa dos guias de arquitetura (`ARCHITECTURE.md`) e desenvolvimento (`DEVELOPMENT.md`) dentro do arquivo `CONTRIBUTING.md`. Esta mudança visa facilitar a manutenção e garantir que novos desenvolvedores encontrem todas as diretrizes técnicas, padrões de código e fluxos de trabalho em um único ponto de referência.
+- **Processo de Release:** Refinamento dos metadados de automação para o ciclo de vida do projeto, incluindo novas tags de commit para controle fino do CI/CD (ex: `bot: [Skip bot]`, `diff: [range]`) e lógica de versionamento dinâmico via `resolve_version.sh`.
+
+### Alterado
+
+- **Documentação Técnica:** Expansão profunda do guia de contribuição, agora detalhando o funcionamento interno da engine, incluindo:
+    - **Aritmética de Ponto Fixo:** Explicação sobre o uso de Q16.16 (Zero FPU) e tabelas trigonométricas (LUT) via série de Taylor.
+    - **Renderização por Driver:** Detalhamento da interface `RenderDriver` que desacopla o núcleo matemático da saída (CLI/WASM).
+    - **Gerenciamento de Memória:** Descrição da estratégia de zero alocações no loop principal e uso de `Length Caching` para strings.
+    - **Paralelismo:** Documentação do funcionamento do `RenderPool` e processamento de fatias de linhas via threads.
+- **Estrutura de Arquivos:** Atualização do mapa do repositório refletindo a organização atual entre `src/core`, `src/headers`, `tools` e `tests`.
+- **README.md:** Ajuste pontual na versão e referências de documentação.
+
+### Removido
+
+- **Arquivos Redundantes:** Exclusão dos arquivos `ARCHITECTURE.md` e `DEVELOPMENT.md`, cujos conteúdos foram integrados e expandidos no novo `CONTRIBUTING.md`.
+
 # [2.4.3-STABLE] – 2026
 
 > Comparação base: `v2.4.2..v2.4.3`
