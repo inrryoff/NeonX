@@ -1,6 +1,6 @@
 <!-- ────────────────────────────────────────────────
      NeonX — Colorizador de Terminal Profissional
-     README v2.4.4-STABLE
+     README v2.4.5-STABLE
      ──────────────────────────────────────────────── -->
 
 <div align="center">
@@ -13,7 +13,7 @@
 **Um Shader Engine de Terminal Profissional
 rápido, bonito e multi‑plataforma**
 
-[![Versão](https://img.shields.io/badge/version-2.4.4--STABLE-blue?style=flat-square)](https://github.com/inrryoff/NeonX/releases)
+[![Versão](https://img.shields.io/badge/version-2.4.5--STABLE-blue?style=flat-square)](https://github.com/inrryoff/NeonX/releases)
 [![NeonX Web](https://img.shields.io/badge/NeonX-Web_Demo-0a0a0f?style=flat-square&logo=terminal&logoColor=00ffcc)](https://neonx-web.netlify.app/)
 [![Plataformas](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Android%20%7C%20Windows%20%7C%20WASM-brightgreen?style=flat-square)]()
 [![Licença](https://img.shields.io/badge/license-GPL%20v3-red?style=flat-square)](./LICENSE)
@@ -119,14 +119,14 @@ Associam automaticamente modo de shader + paleta RGB + ângulo. Exemplos: `cyber
 ---
 
 
-## 🆕 Novidades da v2.4.4-STABLE
+## 🆕 Novidades da v2.4.5-STABLE
 
-- **Unificação da Documentação** — Centralização dos guias de arquitetura e desenvolvimento no arquivo CONTRIBUTING.md para facilitar o onboarding.
-- **Detalhamento Técnico** — Expansão das diretrizes sobre aritmética de ponto fixo (Q16.16), tabelas trigonométricas e interface de drivers.
-- **Gestão de Memória e Performance** — Documentação das estratégias de zero alocação no loop principal e uso de Length Caching para otimização.
-- **Arquitetura de Paralelismo** — Explicação técnica sobre o funcionamento do RenderPool e o processamento de fatias de renderização via threads.
-- **Automação de Release** — Refinamento do ciclo de CI/CD com novas tags de controle e lógica de versionamento dinâmico via script.
-- **Reorganização do Repositório** — Atualização da estrutura de arquivos e remoção de documentos redundantes para um projeto mais limpo.
+- **Qualidade de Código** — introdução da variável `WERROR` para tratar avisos como erros, elevando o rigor técnico no processo de build.
+- **Segurança Adaptativa** — refinamento da proteção contra *stack-clash*, garantindo segurança em x86/x64 e evitando incompatibilidades em ARM.
+- **Compatibilidade ARM** — correção de avisos de compilação e ajustes de estabilidade nos templates de build para arquiteturas ARM32 e ARM64.
+- **Automação de Build** — lógica aprimorada no Makefile e scripts para detecção inteligente de compiladores (GCC/Clang) e arquiteturas host.
+- **Integração Contínua** — atualização do workflow no GitHub Actions para validar a integridade do código com testes rigorosos em ambiente Linux.
+- **Otimização de Compilação** — ajuste fino nas flags de proteção de pilha e controle de fluxo para garantir binários estáveis em múltiplos alvos.
 
 ---
 

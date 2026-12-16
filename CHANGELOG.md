@@ -2,6 +2,28 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [2.4.5-STABLE] – 2026
+
+> Comparação base: `v2.4.4..v2.4.5`
+
+### Adicionado
+
+- **Build System / CI:** Introduzida a variável de ambiente `WERROR`. Quando definida como `1`, o compilador trata todos os avisos como erros (`-Werror`), garantindo maior rigor na qualidade do código durante os testes automatizados no Linux.
+
+### Otimizado
+
+- **Segurança (Hardening):** Refinada a aplicação da flag `-fstack-clash-protection`. O sistema agora evita a aplicação desta flag em arquiteturas ARM quando utilizando o compilador Clang, prevenindo incompatibilidades conhecidas, enquanto mantém a proteção ativa em arquiteturas x86/x64 e outros compiladores compatíveis.
+
+### Corrigido
+
+- **Compilação ARM (Linux):** Resolvidos avisos de compilação em arquiteturas ARM64 e ARM32 através da supressão seletiva de `-Wno-deprecated-non-prototype` nos templates de build do Zig e no script de automação.
+- **Compatibilidade de Build:** Ajustada a lógica do `Makefile` e `build.sh` para detectar corretamente o ambiente de compilação (Clang vs GCC e arquitetura do host) antes de aplicar flags de proteção de pilha e controle de fluxo (`-fcf-protection`).
+
+### Alterado
+
+- **Workflow de Testes (GitHub Actions):** Atualizado o job de testes para executar `make clean test` com a flag `WERROR=1` especificamente em runners Linux, forçando a interrupção do build caso novos warnings sejam introduzidos.
+- **Templates de Build:** Atualizados os templates de compilação cruzada para `linux-arm64` e `linux-arm32`, removendo a flag `-fstack-clash-protection` da arquitetura ARM32 para garantir a estabilidade do binário final.
+
 # [2.4.4-STABLE] – 2026
 
 > Comparação base: `v2.4.3..v2.4.4`
