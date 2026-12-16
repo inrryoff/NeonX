@@ -2,6 +2,14 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [2.4.7-STABLE] – 2026
+
+> Comparação base: `v2.4.6..v2.4.7`
+
+### Corrigido
+- **Build / Compilação Cruzada (Linux ARM):** corrigida a compilação cruzada com Zig
+ em Linux ARM utilizando `mlugg` com a versão `0.14.1` do Zig.
+
 # [2.4.5-STABLE] – 2026
 
 > Comparação base: `v2.4.4..v2.4.5`
