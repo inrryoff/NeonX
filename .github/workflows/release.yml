@@ -60,9 +60,9 @@ jobs:
           fetch-depth: 0
 
       - name: ⚡ Instalar Zig (Cross-Compile)
-        uses: goto-bus-stop/setup-zig@v2
+        uses: mlugg/setup-zig@v2
         with:
-          version: '0.13.0'
+          version: '0.14.1'
 
       - name: 🌐 Instalar Emscripten (WASM)
         uses: mymindstorm/setup-emsdk@v14
@@ -177,6 +177,7 @@ jobs:
       - name: 🧪 Executar Suíte Completa de Testes & Sanitizers
         env:
           VERSION: ${{ steps.meta.outputs.version }}
+          WERROR: '1'
         run: |
           ./build.sh --test
           make sanitize VERSION="$VERSION"
@@ -184,6 +185,7 @@ jobs:
       - name: 🏗️ Compilar Todas as Plataformas (Zig + WASM)
         env:
           VERSION: ${{ steps.meta.outputs.version }}
+          WERROR: '1'
         run: |
           ./build.sh --zig-all --wasm
 
@@ -279,3 +281,4 @@ jobs:
           files: |
             bzip/*.zip
             bzip/SHA256SUMS.txt
+

@@ -41,6 +41,8 @@ jobs:
 
       - name: 🛠️ Build e Teste Completo (build.sh --test)
         shell: bash
+        env:
+          WERROR: ${{ runner.os == 'Linux' && '1' || '0' }}
         run: |
           ./build.sh --test
 
@@ -101,3 +103,4 @@ jobs:
           HELP_EN="$($BIN --lang en --help)"
           printf '%s\n' "$HELP_PT" | grep -qi "uso:"
           printf '%s\n' "$HELP_EN" | grep -qi "usage:"
+
