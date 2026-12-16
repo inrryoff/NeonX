@@ -322,7 +322,7 @@ def generate_changelog_content(version: str, source_text: str, api_key: str | No
         f"Regras obrigatórias:\n"
         f"- Divida em subseções apropriadas (ex: ### Adicionado, ### Otimizado, ### Corrigido, ### Alterado) usando a marcação correta do Markdown (###).\n"
         f"- Cada item deve ser uma linha iniciada por '- ' com formatação profissional em Português (pt-BR).\n"
-        f"- Inclua o cabeçalho principal `# [versão]` com a versão atual compilada ({version})\n"
+        f"- NÃO inclua o cabeçalho principal `# [versão]` — gere apenas o conteúdo das subseções e tópicos.\n"
         f"- NÃO adicione introduções ou blocos de código (```).\n\n"
         f"Texto de referência / Histórico:\n{source_text[:12000]}"
     )
@@ -491,15 +491,20 @@ def main() -> int:
     gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
 
     if source_text and not args.no_ai:
+        print(f"[readme-bot] GITHUB_TOKEN / GitHub Models disponível: {'sim' if gh_token else 'não'}")
         print(f"[readme-bot] GEMINI_API_KEY configurada: {'sim' if gemini_key else 'não'}")
-        if gemini_key:
-            bullets = summarize_with_gemini(args.version, source_text, gemini_key)
-            if bullets:
-                method = "gemini-api"
-        if not bullets and gh_token:
+
+        # Try GitHub Models (GPT-4o-mini) first for top-tier formatting and summarization
+        if gh_token:
             bullets = summarize_with_github_models(args.version, source_text, gh_token)
             if bullets:
                 method = "github-models"
+
+        # Fallback to Gemini if GitHub Models didn't return bullets
+        if not bullets and gemini_key:
+            bullets = summarize_with_gemini(args.version, source_text, gemini_key)
+            if bullets:
+                method = "gemini-api"
 
     if not bullets:
         bullets = summarize_fallback(args.version, source_text)
@@ -538,4 +543,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
