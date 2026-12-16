@@ -1,0 +1,154 @@
+name: NeonX Beta Pre-Release
+
+on:
+  push:
+    branches:
+      - 'main'
+  workflow_dispatch:
+    inputs:
+      create_prerelease:
+        description: 'Publicar pre-release beta no GitHub Releases'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: neonx-beta-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-prerelease:
+    name: Build Beta Multiplataforma & WASM
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (!contains(github.event.head_commit.message, '[release]') &&
+       !contains(github.event.head_commit.message, '[release ') &&
+       !contains(github.event.head_commit.message, '[skip beta]') &&
+       !contains(github.event.head_commit.message, '[skip ci]') &&
+       !startsWith(github.event.head_commit.message, 'chore(release):'))
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 📥 Checkout do Repositório
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: ⚡ Instalar Zig (Cross-Compile)
+        uses: goto-bus-stop/setup-zig@v2
+        with:
+          version: '0.13.0'
+
+      - name: 🌐 Instalar Emscripten (WASM)
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '3.1.64'
+
+      - name: ⚙️ Instalar Ferramentas de Empacotamento
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zip unzip
+          chmod +x build.sh tests/*.sh scripts/*.sh
+
+      - name: 🏷️ Calcular Versão Beta Dinâmica
+        id: meta
+        run: |
+          git fetch --tags --force
+
+          BETA_VER="$(sh scripts/resolve_version.sh --mode=beta --run-id="${{ github.run_number }}")"
+          BETA_TAG="$(sh scripts/resolve_version.sh --mode=beta --run-id="${{ github.run_number }}" --tag)"
+
+          echo "tag=${BETA_TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${BETA_VER}" >> "$GITHUB_OUTPUT"
+          echo "Pre-release beta: ${BETA_TAG} (binário ${BETA_VER})"
+
+          LAST_STABLE="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | awk '
+            BEGIN { bm=-1; bn=-1; bp=-1; best="" }
+            /^v[0-9]+\.[0-9]+\.[0-9]+(-STABLE)?$/ {
+              s=$0; sub(/^v/, "", s); sub(/-STABLE$/, "", s); split(s, a, ".")
+              m=a[1]+0; n=a[2]+0; p=a[3]+0
+              if (m>bm || (m==bm && n>bn) || (m==bm && n==bn && p>bp)) { bm=m; bn=n; bp=p; best=$0 }
+            }
+            END { if (best != "") print best }
+          ')"
+
+          {
+            echo "## NeonX ${BETA_TAG} (Pre-release Beta)"
+            echo ""
+            echo "Build experimental gerada automaticamente para testes (${BETA_VER})."
+            echo ""
+            if [ -n "$LAST_STABLE" ]; then
+              echo "### Alterações em teste desde ${LAST_STABLE}"
+              git log "${LAST_STABLE}..HEAD" --pretty=format:"- %s (%h)" --no-merges
+            else
+              git log -n 15 --pretty=format:"- %s (%h)" --no-merges
+            fi
+            echo ""
+          } > release_notes.md
+
+      - name: 🧪 Executar Suíte Completa de Testes & Sanitizers
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          ./build.sh --test
+          make sanitize VERSION="$VERSION"
+
+      - name: 🏗️ Compilar Todas as Plataformas (Zig + WASM)
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          ./build.sh --zig-all --wasm
+
+      - name: 🔍 Verificar Pacotes Beta e Versão do Binário
+        env:
+          EXPECTED_VER: ${{ steps.meta.outputs.version }}
+        run: |
+          echo "Versão beta esperada: $EXPECTED_VER"
+
+          ./build/neonx_linux-x64 -v --no-ansi | grep -Fq "$EXPECTED_VER"
+          seq 1 200 | ./build/neonx_linux-x64 -S | grep -q "200"
+
+          expected_zips=(
+            "bzip/neonx_linux-x64.zip"
+            "bzip/neonx_linux-x86.zip"
+            "bzip/neonx_linux-arm64.zip"
+            "bzip/neonx_linux-arm32.zip"
+            "bzip/neonx_windows-x64.zip"
+            "bzip/neonx_windows-x86.zip"
+            "bzip/neonx_macos-arm64.zip"
+            "bzip/neonx_macos-x64.zip"
+            "bzip/neonx_wasm.zip"
+          )
+          for z in "${expected_zips[@]}"; do
+            if [ ! -s "$z" ]; then
+              echo "Erro: pacote ausente ou vazio: $z"
+              exit 1
+            fi
+          done
+
+          (cd bzip && sha256sum *.zip > SHA256SUMS.txt)
+          ls -lh bzip/
+          cat bzip/SHA256SUMS.txt
+
+      - name: 📦 Salvar Artefatos Beta no Workflow
+        uses: actions/upload-artifact@v4
+        with:
+          name: neonx-beta-${{ steps.meta.outputs.version }}
+          path: |
+            bzip/*.zip
+            bzip/SHA256SUMS.txt
+
+      - name: 🧪 Publicar Pre-Release Beta no GitHub
+        if: github.event_name == 'push' || inputs.create_prerelease
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: NeonX ${{ steps.meta.outputs.tag }} (Beta)
+          body_path: release_notes.md
+          draft: false
+          prerelease: true
+          files: |
+            bzip/*.zip
+            bzip/SHA256SUMS.txt

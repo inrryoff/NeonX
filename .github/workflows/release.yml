@@ -2,30 +2,53 @@ name: NeonX Release
 
 on:
   push:
-    tags:
-      - 'v*'
+    branches:
+      - 'main'
   workflow_dispatch:
     inputs:
+      bump_type:
+        description: 'Incremento automático SemVer (ex.: v2.3.0 → v2.3.1)'
+        required: true
+        default: 'patch'
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
       create_release:
-        description: 'Publicar GitHub Release automaticamente'
+        description: 'Criar tag e publicar GitHub Release automaticamente'
         type: boolean
         default: true
       tag:
-        description: 'Tag da release (vazio = v<version.txt>)'
+        description: 'Tag manual opcional (vazio = auto-incremento SemVer)'
         required: false
         default: ''
 
 permissions:
   contents: write
 
+concurrency:
+  group: neonx-release
+  cancel-in-progress: false
+
 jobs:
   build-and-release:
     name: Build Release Multiplataforma & WASM
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      ((contains(github.event.head_commit.message, '[release]') ||
+        contains(github.event.head_commit.message, '[release patch]') ||
+        contains(github.event.head_commit.message, '[release minor]') ||
+        contains(github.event.head_commit.message, '[release major]')) &&
+       !contains(github.event.head_commit.message, '[skip ci]') &&
+       !startsWith(github.event.head_commit.message, 'chore(release):'))
     runs-on: ubuntu-latest
 
     steps:
       - name: 📥 Checkout do Repositório
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: ⚡ Instalar Zig (Cross-Compile)
         uses: goto-bus-stop/setup-zig@v2
@@ -41,25 +64,101 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y zip unzip
-          chmod +x build.sh tests/*.sh
+          chmod +x build.sh tests/*.sh scripts/*.sh
+
+      - name: 🏷️ Calcular Próxima Versão SemVer
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+          INPUT_BUMP: ${{ inputs.bump_type }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          git fetch --tags --force
+
+          BUMP="$INPUT_BUMP"
+          if [ "$EVENT_NAME" = "push" ]; then
+            case "$HEAD_MSG" in
+              *"[release major]"*) BUMP="major" ;;
+              *"[release minor]"*) BUMP="minor" ;;
+              *)                   BUMP="patch" ;;
+            esac
+          fi
+          [ -n "$BUMP" ] || BUMP="patch"
+
+          if [ -n "$INPUT_TAG" ]; then
+            CLEAN="${INPUT_TAG#v}"
+            BASE="${CLEAN%-STABLE}"
+            TAG="v${BASE}"
+            REL_VERSION="${BASE}-STABLE"
+          else
+            BASE="$(sh scripts/resolve_version.sh --mode=release --bump="$BUMP" --always-bump --base)"
+            TAG="v${BASE}"
+            REL_VERSION="${BASE}-STABLE"
+          fi
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "base=${BASE}" >> "$GITHUB_OUTPUT"
+          echo "version=${REL_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Próxima release: ${TAG} (binário ${REL_VERSION})"
+
+          # Extrair seção correspondente do CHANGELOG.md (aceita [2.3.1-STABLE], [2.3.1] ou [v2.3.1])
+          awk -v v1="$REL_VERSION" -v v2="$BASE" -v v3="$TAG" '
+            BEGIN { capture = 0 }
+            /^# \[/ {
+              if (capture) exit
+              if (index($0, "[" v1 "]") > 0 || index($0, "[" v2 "]") > 0 || index($0, "[" v3 "]") > 0) {
+                capture = 1
+              }
+            }
+            capture { print }
+          ' CHANGELOG.md > release_notes.md
+
+          if [ ! -s release_notes.md ]; then
+            LAST_STABLE="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | awk '
+              BEGIN { bm=-1; bn=-1; bp=-1; best="" }
+              /^v[0-9]+\.[0-9]+\.[0-9]+(-STABLE)?$/ {
+                s=$0; sub(/^v/, "", s); sub(/-STABLE$/, "", s); split(s, a, ".")
+                m=a[1]+0; n=a[2]+0; p=a[3]+0
+                if (m>bm || (m==bm && n>bn) || (m==bm && n==bn && p>bp)) { bm=m; bn=n; bp=p; best=$0 }
+              }
+              END { if (best != "") print best }
+            ')"
+            {
+              echo "## NeonX ${TAG} (${REL_VERSION})"
+              echo ""
+              if [ -n "$LAST_STABLE" ]; then
+                echo "### Mudanças desde ${LAST_STABLE}"
+                git log "${LAST_STABLE}..HEAD" --pretty=format:"- %s (%h)" --no-merges
+              else
+                git log -n 20 --pretty=format:"- %s (%h)" --no-merges
+              fi
+              echo ""
+            } > release_notes.md
+          fi
 
       - name: 🧪 Executar Suíte Completa de Testes & Sanitizers
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
           ./build.sh --test
-          make sanitize
+          make sanitize VERSION="$VERSION"
 
       - name: 🏗️ Compilar Todas as Plataformas (Zig + WASM)
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
           ./build.sh --zig-all --wasm
 
       - name: 🔍 Verificar Pacotes e Versão do Binário
+        env:
+          EXPECTED_VER: ${{ steps.meta.outputs.version }}
         run: |
-          EXPECTED_VER="$(tr -d '[:space:]' < version.txt)"
           echo "Versão esperada: $EXPECTED_VER"
 
-          # Validar execução do binário Linux x64 (musl) gerado para release
           ./build/neonx_linux-x64 -v --no-ansi | grep -Fq "$EXPECTED_VER"
           seq 1 200 | ./build/neonx_linux-x64 -S | grep -q "200"
+          test "$(tr -d '[:space:]' < version.txt)" = "$EXPECTED_VER"
 
           expected_zips=(
             "bzip/neonx_linux-x64.zip"
@@ -83,34 +182,6 @@ jobs:
           ls -lh bzip/
           cat bzip/SHA256SUMS.txt
 
-      - name: 📝 Preparar Notas da Release
-        id: meta
-        run: |
-          VERSION="$(tr -d '[:space:]' < version.txt)"
-          if [ "${{ github.event_name }}" = "push" ]; then
-            TAG="${GITHUB_REF_NAME}"
-          elif [ -n "${{ inputs.tag }}" ]; then
-            TAG="${{ inputs.tag }}"
-          else
-            TAG="v${VERSION}"
-          fi
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-
-          # Extrair seção da versão atual no CHANGELOG.md (fallback para o topo)
-          awk -v ver="$VERSION" '
-            BEGIN { capture = 0 }
-            /^# \[/ {
-              if (capture) exit
-              if (index($0, "[" ver "]") > 0) capture = 1
-            }
-            capture { print }
-          ' CHANGELOG.md > release_notes.md
-
-          if [ ! -s release_notes.md ]; then
-            echo "NeonX ${TAG}" > release_notes.md
-          fi
-
       - name: 📦 Salvar Artefatos no Workflow
         uses: actions/upload-artifact@v4
         with:
@@ -118,6 +189,27 @@ jobs:
           path: |
             bzip/*.zip
             bzip/SHA256SUMS.txt
+
+      - name: 🔖 Atualizar version.txt no Repositório e Criar Tag
+        if: github.event_name == 'push' || inputs.create_release
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          REL_VERSION="${{ steps.meta.outputs.version }}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          printf '%s\n' "$REL_VERSION" > version.txt
+          git add -f version.txt
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): ${TAG} [skip ci]"
+            git push origin "HEAD:${GITHUB_REF_NAME:-main}"
+          fi
+
+          if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
+            git tag -a "$TAG" -m "Release ${TAG} (${REL_VERSION})"
+            git push origin "refs/tags/${TAG}"
+          fi
 
       - name: 🚀 Publicar GitHub Release
         if: github.event_name == 'push' || inputs.create_release

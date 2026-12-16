@@ -56,14 +56,25 @@ if [[ -z "$CC_BIN" ]]; then
 fi
 
 VERSION_FILE="version.txt"
-if [[ -f "$VERSION_FILE" ]]; then
-    VERSION=$(cat "$VERSION_FILE" | tr -d '[:space:]')
-    print_info "Versão local carregada: $VERSION"
-else
-    VERSION="DEVELOPMENT-BUILD"
-    echo "$VERSION" > "$VERSION_FILE"
-    print_warn "Arquivo $VERSION_FILE não encontrado. Usando padrão: $VERSION"
+BUILD_RELEASE="${RELEASE:-0}"
+for _arg in "$@"; do
+    if [[ "$_arg" == "--release" ]]; then
+        BUILD_RELEASE="1"
+    fi
+done
+
+if [[ -z "${VERSION:-}" ]]; then
+    if [[ "$BUILD_RELEASE" == "1" ]]; then
+        VERSION="$(sh "$SCRIPT_DIR/scripts/resolve_version.sh" --mode=release --bump="${BUMP:-patch}" 2>/dev/null || echo "2.3.1-STABLE")"
+    else
+        VERSION="$(sh "$SCRIPT_DIR/scripts/resolve_version.sh" --mode=beta --bump="${BUMP:-patch}" 2>/dev/null || echo "2.3.1-beta")"
+    fi
 fi
+print_info "Versão dinâmica calculada: $VERSION"
+
+sync_version_file() {
+    printf '%s\n' "$VERSION" > "$VERSION_FILE"
+}
 
 SRC_DIR="src"
 CORE_DIR="$SRC_DIR/core"
@@ -223,6 +234,7 @@ compile_wasm() {
     fi
 
     create_zip "$out_wasm" "$label" "false"
+    sync_version_file
     update_build_report "$label" "SUCESSO"
     print_success "Build $label concluída!"
 }
@@ -328,6 +340,7 @@ compile_tool() {
     fi
 
     create_zip "$final_bin" "$label" "$is_windows"
+    sync_version_file
 
     update_build_report "$label" "SUCESSO"
     print_success "Build $label concluída!"
@@ -419,9 +432,11 @@ compile_zig_all() {
 
 if [[ $# -gt 0 ]]; then
     CLI_FAIL=0
+    CLI_ACTION=0
     while [[ $# -gt 0 ]]; do
         case $1 in
             --test)
+                CLI_ACTION=1
                 mkdir -p "$OUTPUT_DIR/tests"
 
                 TEST_BIN="$OUTPUT_DIR/tests/test_unit"
@@ -474,19 +489,27 @@ if [[ $# -gt 0 ]]; then
                     chmod +x tests/integration_test.sh
                     ./tests/integration_test.sh || { finish_report; exit 1; }
                 fi
+                sync_version_file
                 finish_report
                 exit 0
                 ;;
+            --release)
+                BUILD_RELEASE="1"
+                ;;
             --native)
+                CLI_ACTION=1
                 compile_tool "native" "$PROJECT_NAME" "native" "true" || CLI_FAIL=1
                 ;;
             --wasm)
+                CLI_ACTION=1
                 compile_wasm || CLI_FAIL=1
                 ;;
             --zig-all)
+                CLI_ACTION=1
                 compile_zig_all || CLI_FAIL=1
                 ;;
             --all)
+                CLI_ACTION=1
                 compile_tool "native" "$PROJECT_NAME" "native" "true" || CLI_FAIL=1
                 compile_wasm || CLI_FAIL=1
                 compile_zig_all || CLI_FAIL=1
@@ -498,8 +521,13 @@ if [[ $# -gt 0 ]]; then
         esac
         shift
     done
-    finish_report
-    exit $CLI_FAIL
+    if [[ "$CLI_ACTION" -eq 1 ]]; then
+        if [[ "$CLI_FAIL" -eq 0 ]]; then
+            sync_version_file
+        fi
+        finish_report
+        exit $CLI_FAIL
+    fi
 fi
 
 show_menu() {

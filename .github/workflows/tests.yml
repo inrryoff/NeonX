@@ -18,24 +18,26 @@ jobs:
     steps:
       - name: 📥 Checkout do Repositório
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: ⚙️ Instalar Dependências (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y zip unzip clang
-          chmod +x build.sh tests/*.sh
+          chmod +x build.sh tests/*.sh scripts/*.sh
 
       - name: ⚙️ Instalar Dependências (macOS)
         if: runner.os == 'macOS'
         run: |
-          chmod +x build.sh tests/*.sh
+          chmod +x build.sh tests/*.sh scripts/*.sh
 
       - name: ⚙️ Instalar Dependências (Windows)
         if: runner.os == 'Windows'
         run: |
           choco install -y zip
-          chmod +x build.sh tests/*.sh || true
+          chmod +x build.sh tests/*.sh scripts/*.sh || true
 
       - name: 🛠️ Build e Teste Completo (build.sh --test)
         shell: bash
@@ -66,8 +68,9 @@ jobs:
           BIN="./build/neonx"
           if [ "${{ runner.os }}" = "Windows" ]; then BIN="./build/neonx.exe"; fi
 
-          EXPECTED_VER="$(tr -d '[:space:]' < version.txt)"
+          EXPECTED_VER="$(sh scripts/resolve_version.sh --mode=beta)"
           $BIN -v --no-ansi | grep -Fq "$EXPECTED_VER"
+          test "$(tr -d '[:space:]' < version.txt)" = "$EXPECTED_VER"
 
           export LC_ALL=en_US.UTF-8 || export LC_ALL=C.UTF-8 || true
           export LANG=en_US.UTF-8 || export LANG=C.UTF-8 || true

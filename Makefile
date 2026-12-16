@@ -3,7 +3,12 @@
 # Licensed under GNU GPLv3 (see LICENSE)
 
 PROJECT_NAME := neonx
-VERSION      := $(shell tr -d '[:space:]' < version.txt 2>/dev/null || echo DEVELOPMENT-BUILD)
+RELEASE      ?= 0
+BUMP         ?= patch
+VER_MODE     := $(if $(filter 1,$(RELEASE))$(filter release,$(MAKECMDGOALS)),release,beta)
+ifeq ($(origin VERSION),undefined)
+  VERSION    := $(shell sh scripts/resolve_version.sh --mode=$(VER_MODE) --bump=$(BUMP) 2>/dev/null || echo 2.3.1-beta)
+endif
 
 SRC_DIR      := src
 CORE_DIR     := $(SRC_DIR)/core
@@ -92,16 +97,26 @@ CORE_LIB     := $(BUILD_DIR)/libneonx_core_native.a
 NATIVE_BIN   := $(BUILD_DIR)/$(PROJECT_NAME)$(BIN_EXT)
 CALC_BIN     := $(TOOLS_DIR)/calc$(BIN_EXT)
 HDRS         := $(wildcard $(INC_DIR)/*.h)
-VERSION_DEPS := $(wildcard version.txt)
+VERSION_STAMP := $(BUILD_DIR)/.version
 
-.PHONY: all native calc wasm test sanitize fuzz install uninstall clean help \
+.PHONY: all native release calc wasm test sanitize fuzz install uninstall clean help FORCE \
         zig-linux-x64 zig-linux-x86 zig-linux-arm64 zig-linux-arm32 \
         zig-windows-x64 zig-windows-x86 zig-macos-arm64 zig-macos-x64 \
         zig-all all-platforms
 
 all: native calc
 
+release:
+	@$(MAKE) RELEASE=1 all
+
+FORCE:
+
+$(VERSION_STAMP): FORCE | $(BUILD_DIR)
+	@old=""; if [ -f "$@" ]; then old=$$(cat "$@"); fi; \
+	if [ "$$old" != "$(VERSION)" ]; then printf '%s' "$(VERSION)" > "$@"; fi
+
 native: $(NATIVE_BIN)
+	@printf '%s\n' "$(VERSION)" > version.txt
 	@echo "✓ Build nativa concluída: $(NATIVE_BIN) ($(VERSION))"
 
 $(BUILD_DIR):
@@ -113,7 +128,7 @@ $(BUILD_DIR)/%_native.o: $(CORE_DIR)/%.c $(HDRS) | $(BUILD_DIR)
 $(CORE_LIB): $(CORE_OBJS)
 	$(AR) rcs $@ $^
 
-$(NATIVE_BIN): $(CLI_SRCS) $(CORE_LIB) $(HDRS) $(VERSION_DEPS) | $(BUILD_DIR)
+$(NATIVE_BIN): $(CLI_SRCS) $(CORE_LIB) $(HDRS) $(VERSION_STAMP) | $(BUILD_DIR)
 	$(CC) $(INCLUDES) $(CLI_SRCS) -o $@ $(CORE_LIB) \
 		$(TUNE_FLAGS) $(PERF_FLAGS) $(SAN_FLAGS) $(THREAD_FLAGS) \
 		-DVERSION="\"$(VERSION)\"" \
@@ -132,7 +147,8 @@ wasm: | $(BUILD_DIR)
 	  -s ALLOW_MEMORY_GROWTH=1 \
 	  -s NO_EXIT_RUNTIME=1 \
 	  $(INCLUDES) $(WASM_SRCS) -o $(BUILD_DIR)/$(PROJECT_NAME).js
-	@echo "✓ Build WASM concluída: $(BUILD_DIR)/$(PROJECT_NAME).js"
+	@printf '%s\n' "$(VERSION)" > version.txt
+	@echo "✓ Build WASM concluída: $(BUILD_DIR)/$(PROJECT_NAME).js ($(VERSION))"
 
 test: native calc
 	@mkdir -p $(BUILD_DIR)/tests
@@ -189,6 +205,7 @@ $(eval $(call ZIG_BUILD_TEMPLATE,macos-x64,x86_64-macos,,$(BASE_WARN_CFLAGS),-pt
 
 zig-all: zig-linux-x64 zig-linux-x86 zig-linux-arm64 zig-linux-arm32 \
          zig-windows-x64 zig-windows-x86 zig-macos-arm64 zig-macos-x64
+	@printf '%s\n' "$(VERSION)" > version.txt
 
 all-platforms: native wasm zig-all
 
@@ -207,7 +224,8 @@ clean:
 
 help:
 	@echo "NeonX Makefile ($(VERSION)):"
-	@echo "  make                 Compila binário nativo + tools/calc"
+	@echo "  make                 Compila binário nativo (beta dinâmico) + tools/calc"
+	@echo "  make release         Compila binário oficial STABLE + tools/calc"
 	@echo "  make native          Compila apenas build/neonx"
 	@echo "  make test            Executa testes unitários (LUT + core + CLI), fuzz smoke e integração"
 	@echo "  make sanitize        Executa suíte de testes com ASan + UBSan"
