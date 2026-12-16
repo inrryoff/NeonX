@@ -88,23 +88,76 @@ def _http_err_detail(exc: Exception) -> str:
     return type(exc).__name__
 
 
-def summarize_with_gemini(version: str, source_text: str, api_key: str) -> list[str] | None:
-    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
-    payload = {
-        "contents": [{"parts": [{"text": build_ai_prompt(version, source_text)}]}],
-        "generationConfig": {
-            "temperature": 0.2,
-            "maxOutputTokens": 1024,
-            "thinkingConfig": {"thinkingBudget": 0},
-        },
-    }
+_EXCLUDED_MODEL_TOKENS = (
+    "-image",
+    "-tts",
+    "-live",
+    "-embedding",
+    "-transcribe",
+    "computer-use",
+    "robotics",
+    "customtools",
+    "deep-research",
+    "gemini-1.",
+    "gemini-2.0",
+)
+
+
+def _rank_gemini_model(model_id: str) -> tuple[int, int, int, int]:
+    """Higher tuple = better candidate for fast, low-cost text summarization."""
+    m = model_id.lower()
+    m_ver = re.search(r"gemini-(\d+)(?:\.(\d+))?", m)
+    maj = int(m_ver.group(1)) if m_ver else 0
+    min_v = int(m_ver.group(2)) if (m_ver and m_ver.group(2)) else 0
+
+    tier = 0
+    if "hydrogen" in m or ("flash" in m and "lite" not in m):
+        tier = 4
+    elif "flash-lite" in m or "lite" in m:
+        tier = 3
+    elif "pro" in m or "neon" in m:
+        tier = 2
+    else:
+        tier = 1
+
+    stable_bonus = 0 if ("preview" in m or "exp" in m) else 1
+    return (maj, min_v, tier, stable_bonus)
+
+
+def _discover_gemini_models(api_key: str) -> list[str]:
+    url = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=100"
+    req = urllib.request.Request(url, headers={"x-goog-api-key": api_key}, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        candidates: list[str] = []
+        for item in data.get("models", []):
+            name = item.get("name", "")
+            methods = item.get("supportedGenerationMethods", [])
+            if not name.startswith("models/gemini-") or "generateContent" not in methods:
+                continue
+            model_id = name.split("/", 1)[1]
+            lower = model_id.lower()
+            if any(tok in lower for tok in _EXCLUDED_MODEL_TOKENS):
+                continue
+            candidates.append(model_id)
+        candidates.sort(key=_rank_gemini_model, reverse=True)
+        return candidates
+    except Exception as exc:
+        print(f"[readme-bot] Falha ao listar modelos Gemini ({_http_err_detail(exc)}).", file=sys.stderr)
+        return []
+
+
+def _call_gemini_generate(model_id: str, prompt: str, api_key: str, with_thinking_zero: bool) -> tuple[list[str] | None, int | None, str]:
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent"
+    gen_cfg: dict[str, object] = {"temperature": 0.2, "maxOutputTokens": 1024}
+    if with_thinking_zero:
+        gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
+    payload = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": gen_cfg}
     req = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "x-goog-api-key": api_key,
-        },
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
         method="POST",
     )
     try:
@@ -112,47 +165,87 @@ def summarize_with_gemini(version: str, source_text: str, api_key: str) -> list[
             data = json.loads(resp.read().decode("utf-8"))
         parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
         text = "\n".join(p.get("text", "") for p in parts if isinstance(p, dict))
-        bullets = validate_ai_bullets(text)
-        if not bullets:
-            print("[readme-bot] Gemini respondeu sem tópicos válidos; tentando fallback.", file=sys.stderr)
-        return bullets
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, KeyError, IndexError) as exc:
-        print(f"[readme-bot] Gemini indisponível ({_http_err_detail(exc)}); tentando próximo método.", file=sys.stderr)
-        return None
+        return validate_ai_bullets(text), 200, ""
+    except urllib.error.HTTPError as exc:
+        return None, exc.code, _http_err_detail(exc)
+    except (urllib.error.URLError, TimeoutError, ValueError, KeyError, IndexError) as exc:
+        return None, None, _http_err_detail(exc)
+
+
+def summarize_with_gemini(version: str, source_text: str, api_key: str) -> list[str] | None:
+    prompt = build_ai_prompt(version, source_text)
+    env_model = os.environ.get("GEMINI_MODEL", "").strip()
+    seed_models = ([env_model] if env_model else []) + [
+        "gemini-4-hydrogen",
+        "gemini-3.5-flash-lite",
+        "gemini-3-flash-preview",
+        "gemini-2.5-flash-lite",
+    ]
+    tried: set[str] = set()
+    discovered: list[str] | None = None
+
+    queue = list(dict.fromkeys(seed_models))
+    while queue:
+        model_id = queue.pop(0)
+        if not model_id or model_id in tried:
+            continue
+        tried.add(model_id)
+
+        bullets, status, err = _call_gemini_generate(model_id, prompt, api_key, with_thinking_zero=True)
+        if status == 400 and "thinking" in err.lower():
+            bullets, status, err = _call_gemini_generate(model_id, prompt, api_key, with_thinking_zero=False)
+
+        if bullets:
+            print(f"[readme-bot] Gemini modelo usado: {model_id}")
+            return bullets
+
+        if status in (401, 403):
+            print(f"[readme-bot] Chave Gemini sem permissão ({err}).", file=sys.stderr)
+            return None
+
+        if status == 404 and discovered is None:
+            discovered = _discover_gemini_models(api_key)
+            if discovered:
+                print(f"[readme-bot] Modelos Gemini ativos detectados: {', '.join(discovered[:5])}")
+                for dm in discovered[:5]:
+                    if dm not in tried and dm not in queue:
+                        queue.append(dm)
+        elif err:
+            print(f"[readme-bot] Gemini ({model_id}) falhou: {err}", file=sys.stderr)
+
+    print("[readme-bot] Nenhum modelo Gemini retornou tópicos válidos; tentando próximo método.", file=sys.stderr)
+    return None
 
 
 def summarize_with_github_models(version: str, source_text: str, token: str) -> list[str] | None:
-    endpoints = [
-        ("https://models.github.ai/inference/chat/completions", "openai/gpt-4o-mini"),
-        ("https://models.inference.ai.azure.com/chat/completions", "gpt-4o-mini"),
-    ]
+    url = "https://models.github.ai/inference/chat/completions"
     prompt = build_ai_prompt(version, source_text)
-    for url, model in endpoints:
-        payload = {
-            "model": model,
-            "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0.2,
-            "max_tokens": 800,
-        }
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {token}",
-            },
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=20) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            text = data.get("choices", [{}])[0].get("message", {}).get("content", "")
-            bullets = validate_ai_bullets(text)
-            if bullets:
-                return bullets
-            print(f"[readme-bot] GitHub Models ({url}) respondeu sem tópicos válidos.", file=sys.stderr)
-        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, KeyError, IndexError) as exc:
-            print(f"[readme-bot] GitHub Models indisponível em {url} ({_http_err_detail(exc)}).", file=sys.stderr)
+    payload = {
+        "model": "openai/gpt-4o-mini",
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.2,
+        "max_tokens": 800,
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {token}",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            raw = resp.read().decode("utf-8", errors="ignore")
+        data = json.loads(raw)
+        text = data.get("choices", [{}])[0].get("message", {}).get("content", "")
+        bullets = validate_ai_bullets(text)
+        if bullets:
+            return bullets
+        print("[readme-bot] GitHub Models respondeu sem tópicos válidos.", file=sys.stderr)
+    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, KeyError, IndexError) as exc:
+        print(f"[readme-bot] GitHub Models indisponível ({_http_err_detail(exc)}).", file=sys.stderr)
     return None
 
 
