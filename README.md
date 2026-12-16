@@ -1,6 +1,6 @@
 <!-- ────────────────────────────────────────────────
      NeonX — Colorizador de Terminal Profissional
-     README v2.3.0-STABLE
+     README v2.3.3-STABLE
      ──────────────────────────────────────────────── -->
 
 <div align="center">
@@ -13,7 +13,7 @@
 **Um Shader Engine de Terminal Profissional
 rápido, bonito e multi‑plataforma**
 
-[![Versão](https://img.shields.io/badge/version-2.3.0--STABLE-blue?style=flat-square)](https://github.com/inrryoff/NeonX/releases)
+[![Versão](https://img.shields.io/badge/version-2.3.3--STABLE-blue?style=flat-square)](https://github.com/inrryoff/NeonX/releases)
 [![NeonX Web](https://img.shields.io/badge/NeonX-Web_Demo-0a0a0f?style=flat-square&logo=terminal&logoColor=00ffcc)](https://neonx-web.netlify.app/)
 [![Plataformas](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Android%20%7C%20Windows%20%7C%20WASM-brightgreen?style=flat-square)]()
 [![Licença](https://img.shields.io/badge/license-GPL%20v3-red?style=flat-square)](./LICENSE)
@@ -119,13 +119,9 @@ Associam automaticamente modo de shader + paleta RGB + ângulo. Exemplos: `cyber
 ---
 
 
-## 🆕 Novidades da v2.3.0‑STABLE
+## 🆕 Novidades da v2.3.3-STABLE
 
-- **Renderização multithread (`RenderPool`)** — quadros com `>= 16` linhas escalam automaticamente em até `8` threads via `pthreads`/Win32 threads + `writev` atômico
-- **Leitura ultrarrápida em blocos (128 KiB)** — decodificação ASCII/UTF-8 em passada única diretamente no pool com pré-alocação via `fstat`
-- **`Makefile` completo + Release CI automático** — compilação local com `make`, testes com sanitizers (`make sanitize`) e geração automática de binários para 8 alvos + WASM via GitHub Actions
-- **Correções no motor e flags** — modo `-m 2` colorido em todas as linhas, escala `0.001–10.0` em `-s` e `-f`, LUT de seno exata (361/361 ângulos) e i18n enxuto (`pt`/`en`)
-- **Zero FPU em produção** — todos os `float`/`double` removidos do código de produção; matemática inteira Q16.16 pura
+- **code** — corrigindo script (.py) de atualizacao automatica do reamde e version.txt com Gemini [release]
 
 ---
 
