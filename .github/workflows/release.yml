@@ -23,6 +23,14 @@ on:
         description: 'Tag manual opcional (vazio = auto-incremento SemVer)'
         required: false
         default: ''
+      diff_range:
+        description: 'Comparação opcional de diff para CHANGELOG/IA (ex.: 2.3.0..new)'
+        required: false
+        default: ''
+      skip_bot:
+        description: 'Pular atualização de CHANGELOG.md e README.md pelo bot (apenas compilar release)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -74,8 +82,20 @@ jobs:
           HEAD_MSG: ${{ github.event.head_commit.message }}
           INPUT_BUMP: ${{ inputs.bump_type }}
           INPUT_TAG: ${{ inputs.tag }}
+          INPUT_DIFF_RANGE: ${{ inputs.diff_range }}
+          INPUT_SKIP_BOT: ${{ inputs.skip_bot }}
         run: |
           git fetch --tags --force
+
+          SKIP_BOT="false"
+          if [ "$INPUT_SKIP_BOT" = "true" ] || printf '%s' "$HEAD_MSG" | grep -qiF '[skip bot]'; then
+            SKIP_BOT="true"
+          fi
+
+          DIFF_RANGE="$(printf '%s' "$INPUT_DIFF_RANGE" | tr -d '[:space:]')"
+          if [ -z "$DIFF_RANGE" ] && [ -n "$HEAD_MSG" ]; then
+            DIFF_RANGE="$(printf '%s\n' "$HEAD_MSG" | sed -nE 's/.*[Dd][Ii][Ff][Ff][[:space:]]*:[[:space:]]*\[([^]]+)\].*/\1/p' | head -n1 | tr -d '[:space:]')"
+          fi
 
           BUMP="$INPUT_BUMP"
           if [ "$EVENT_NAME" = "push" ]; then
@@ -101,7 +121,9 @@ jobs:
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "base=${BASE}" >> "$GITHUB_OUTPUT"
           echo "version=${REL_VERSION}" >> "$GITHUB_OUTPUT"
-          echo "Próxima release: ${TAG} (binário ${REL_VERSION})"
+          echo "diff_range=${DIFF_RANGE}" >> "$GITHUB_OUTPUT"
+          echo "skip_bot=${SKIP_BOT}" >> "$GITHUB_OUTPUT"
+          echo "Próxima release: ${TAG} (binário ${REL_VERSION}, diff=${DIFF_RANGE:-auto}, skip_bot=${SKIP_BOT})"
 
           # Extrair seção correspondente do CHANGELOG.md (aceita [2.3.1-STABLE], [2.3.1] ou [v2.3.1])
           awk -v v1="$REL_VERSION" -v v2="$BASE" -v v3="$TAG" '
@@ -116,21 +138,35 @@ jobs:
           ' CHANGELOG.md > release_notes.md
 
           if [ ! -s release_notes.md ]; then
-            LAST_STABLE="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | awk '
-              BEGIN { bm=-1; bn=-1; bp=-1; best="" }
-              /^v[0-9]+\.[0-9]+\.[0-9]+(-STABLE)?$/ {
-                s=$0; sub(/^v/, "", s); sub(/-STABLE$/, "", s); split(s, a, ".")
-                m=a[1]+0; n=a[2]+0; p=a[3]+0
-                if (m>bm || (m==bm && n>bn) || (m==bm && n==bn && p>bp)) { bm=m; bn=n; bp=p; best=$0 }
-              }
-              END { if (best != "") print best }
-            ')"
+            BASE_REF=""
+            if [ -n "$DIFF_RANGE" ] && printf '%s' "$DIFF_RANGE" | grep -q '\.\.'; then
+              RAW_LEFT="${DIFF_RANGE%%..*}"
+              CLEAN_LEFT="${RAW_LEFT#v}"
+              CLEAN_LEFT="${CLEAN_LEFT%-STABLE}"
+              for cand in "$RAW_LEFT" "v${CLEAN_LEFT}" "${CLEAN_LEFT}-STABLE" "v${CLEAN_LEFT}-STABLE" "$CLEAN_LEFT"; do
+                if [ -n "$cand" ] && git rev-parse -q --verify "${cand}^{commit}" >/dev/null 2>&1; then
+                  BASE_REF="$cand"
+                  break
+                fi
+              done
+            fi
+            if [ -z "$BASE_REF" ]; then
+              BASE_REF="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | awk '
+                BEGIN { bm=-1; bn=-1; bp=-1; best="" }
+                /^v[0-9]+\.[0-9]+\.[0-9]+(-STABLE)?$/ {
+                  s=$0; sub(/^v/, "", s); sub(/-STABLE$/, "", s); split(s, a, ".")
+                  m=a[1]+0; n=a[2]+0; p=a[3]+0
+                  if (m>bm || (m==bm && n>bn) || (m==bm && n==bn && p>bp)) { bm=m; bn=n; bp=p; best=$0 }
+                }
+                END { if (best != "") print best }
+              ')"
+            fi
             {
               echo "## NeonX ${TAG} (${REL_VERSION})"
               echo ""
-              if [ -n "$LAST_STABLE" ]; then
-                echo "### Mudanças desde ${LAST_STABLE}"
-                git log "${LAST_STABLE}..HEAD" --pretty=format:"- %s (%h)" --no-merges
+              if [ -n "$BASE_REF" ]; then
+                echo "### Mudanças desde ${BASE_REF}"
+                git log "${BASE_REF}..HEAD" --pretty=format:"- %s (%h)" --no-merges
               else
                 git log -n 20 --pretty=format:"- %s (%h)" --no-merges
               fi
@@ -191,11 +227,13 @@ jobs:
             bzip/*.zip
             bzip/SHA256SUMS.txt
 
-      - name: 🔖 Atualizar version.txt e README.md no Repositório e Criar Tag
+      - name: 🔖 Atualizar version.txt, README.md, CHANGELOG.md e Criar Tag
         if: github.event_name == 'push' || inputs.create_release
         env:
           TAG: ${{ steps.meta.outputs.tag }}
           REL_VERSION: ${{ steps.meta.outputs.version }}
+          DIFF_RANGE: ${{ steps.meta.outputs.diff_range }}
+          SKIP_BOT: ${{ steps.meta.outputs.skip_bot }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
@@ -203,14 +241,22 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           printf '%s\n' "$REL_VERSION" > version.txt
-          python3 scripts/update_readme_release.py \
-            --readme README.md \
-            --version "$REL_VERSION" \
-            --tag "$TAG" \
-            --changelog CHANGELOG.md \
-            --notes release_notes.md
 
-          git add -f version.txt README.md CHANGELOG.md
+          if [ "$SKIP_BOT" = "true" ]; then
+            echo "[release-bot] [Skip bot] ativo — pulando atualização de CHANGELOG.md e README.md pelo bot."
+            git add -f version.txt
+          else
+            python3 scripts/update_readme_release.py \
+              --readme README.md \
+              --version "$REL_VERSION" \
+              --tag "$TAG" \
+              --changelog CHANGELOG.md \
+              --notes release_notes.md \
+              --write-notes release_notes.md \
+              --diff-range "$DIFF_RANGE"
+            git add -f version.txt README.md CHANGELOG.md
+          fi
+
           if ! git diff --cached --quiet; then
             git commit -m "chore(release): ${TAG} [skip ci]"
             git push origin "HEAD:${GITHUB_REF_NAME:-main}"
@@ -233,4 +279,3 @@ jobs:
           files: |
             bzip/*.zip
             bzip/SHA256SUMS.txt
-
