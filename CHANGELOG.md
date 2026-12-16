@@ -2,6 +2,10 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [2.4.2-STABLE] – 2026
+
+- Atualização das diretrizes e integração de ferramentas de IA no repositório para otimização do fluxo de desenvolvimento.
+
 # [2.4.1-STABLE] – 2026
 
 ### Adicionado
