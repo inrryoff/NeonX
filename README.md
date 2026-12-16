@@ -419,7 +419,7 @@ RenderDriver driver = {
 neonx_render_line(L"Hello", 5, y_fixed, phase, mode, cx, cy, max_dist, &driver);
 ```
 
-Documentação completa em [ARCHITECTURE.md](./ARCHITECTURE.md).
+Documentação completa de arquitetura e desenvolvimento em [CONTRIBUTING.md](./CONTRIBUTING.md#1-arquitetura-do-neonx).
 
 ---
 
