@@ -1,0 +1,105 @@
+name: NeonX CI Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build-and-validate:
+    name: Build & Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+      fail-fast: false
+
+    steps:
+      - name: 📥 Checkout do Repositório
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: ⚙️ Instalar Dependências (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zip unzip clang
+          chmod +x build.sh tests/*.sh scripts/*.sh
+
+      - name: ⚙️ Instalar Dependências (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          chmod +x build.sh tests/*.sh scripts/*.sh
+
+      - name: ⚙️ Instalar Dependências (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          choco install -y zip
+          chmod +x build.sh tests/*.sh scripts/*.sh || true
+
+      - name: 🛠️ Build e Teste Completo (build.sh --test)
+        shell: bash
+        env:
+          WERROR: ${{ runner.os == 'Linux' && '1' || '0' }}
+        run: |
+          ./build.sh --test
+
+      - name: 🧱 Validar Makefile (Nativo + Testes)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            make clean test WERROR=1
+          else
+            make clean test
+          fi
+
+      - name: 🛡️ Sanitizers (ASan + UBSan no Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make sanitize
+
+      - name: 🧨 Fuzzing Contínuo (libFuzzer no Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          make fuzz
+
+      - name: 🧪 Validação de Versão, Fuzzing Leve e i18n
+        shell: bash
+        run: |
+          BIN="./build/neonx"
+          if [ "${{ runner.os }}" = "Windows" ]; then BIN="./build/neonx.exe"; fi
+
+          EXPECTED_VER="$(sh scripts/resolve_version.sh --mode=beta)"
+          ACTUAL_VER="$($BIN -v --no-ansi)"
+          FILE_VER="$(tr -d '[:space:]' < version.txt)"
+          echo "Esperada: $EXPECTED_VER | Binário: $ACTUAL_VER | version.txt: $FILE_VER"
+          printf '%s\n' "$ACTUAL_VER" | grep -Fq "$EXPECTED_VER"
+          test "$FILE_VER" = "$EXPECTED_VER"
+
+          export LC_ALL=en_US.UTF-8 || export LC_ALL=C.UTF-8 || true
+          export LANG=en_US.UTF-8 || export LANG=C.UTF-8 || true
+
+          # Stream + Preset + Quantização nível 5
+          echo "Stream Test" | $BIN -L --preset matrix --quantized 5 -d 0.1
+
+          # Opacidade extrema + Ângulo + Modo Radial + Escala 0.001..10.0 + -j forçado
+          echo "Visual Test" | $BIN -j 4 -m 5 -o 1.0 -A 359 -s 0.25 -f 1.5 -S
+
+          # Multithreading e renderização multiline modo 2
+          MULTILINE_OUT="$(seq 1 200 | $BIN -j 4 -m 2 -S)"
+          printf '%s\n' "$MULTILINE_OUT" | grep -q "200"
+
+          # Spin redirection
+          SPIN_OUT="$($BIN --spin)"
+          printf '%s\n' "$SPIN_OUT" | grep -q "38;2;"
+
+          # Internacionalização (pt / en)
+          HELP_PT="$($BIN --lang pt --help)"
+          HELP_EN="$($BIN --lang en --help)"
+          printf '%s\n' "$HELP_PT" | grep -qi "uso:"
+          printf '%s\n' "$HELP_EN" | grep -qi "usage:"

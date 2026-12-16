@@ -1,0 +1,826 @@
+<!--*
+ * NeonX — Terminal Shader Engine
+ * Copyright (C) 2026  inrryoff
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ *-->
+
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>NeonX Web Console · Correção de Cores e Presets</title>
+    <script src="https://cdn.jsdelivr.net/npm/ansi_up@5.1.0/ansi_up.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --neon-cyan: #00ffcc;
+            --neon-pink: #ff00ff;
+            --neon-blue: #0088ff;
+            --bg-deep: #030307;
+            --bg-card: rgba(11, 11, 21, 0.45);
+            --sidebar-bg: rgba(6, 6, 12, 0.85);
+            --border-glow: rgba(0, 255, 204, 0.15);
+            --border-glow-hover: rgba(0, 255, 204, 0.4);
+            --text-main: #f3f3fa;
+            --text-muted: #7e8092;
+            --panel-inner-bg: #05050a;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background-color: var(--bg-deep);
+            background-image:
+                radial-gradient(circle at 10% 20%, rgba(0, 255, 204, 0.04) 0%, transparent 40%),
+                radial-gradient(circle at 80% 70%, rgba(255, 0, 255, 0.03) 0%, transparent 50%),
+                radial-gradient(circle at 50% 50%, rgba(0, 136, 255, 0.02) 0%, transparent 60%);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            overflow-x: hidden;
+            letter-spacing: -0.01em;
+        }
+
+        /* SIDEBAR PREMIUM */
+        #sidebar {
+            width: 320px;
+            height: 100vh;
+            background: var(--sidebar-bg);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border-right: 1px solid var(--border-glow);
+            position: fixed;
+            left: -320px;
+            top: 0;
+            transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            padding: 2.2rem 1.8rem;
+            overflow-y: auto;
+            box-shadow: 25px 0 50px rgba(0, 0, 0, 0.75);
+        }
+
+        .sidebar-watermark {
+            margin-top: auto;
+            text-align: center;
+            padding-top: 1.5rem;
+            padding-bottom: 0.5rem;
+            font-size: 0.65rem;
+            color: rgba(255, 255, 255, 0.4); 
+            font-family: 'Fira Code', monospace;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            text-shadow: 0 0 8px rgba(0, 255, 204, 0.2); 
+        }
+
+        .sidebar-watermark .highlight {
+            color: rgba(0, 255, 204, 0.6);
+            font-weight: 700;
+            letter-spacing: 2px;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        #sidebar.open { left: 0; border-right: 1px solid rgba(0, 255, 204, 0.3); }
+
+        .sidebar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2.5rem;
+            padding-bottom: 1.2rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .sidebar-logo {
+            font-size: 1.8rem;
+            font-weight: 900;
+            letter-spacing: 4px;
+            background: linear-gradient(135deg, var(--neon-cyan), var(--neon-blue), var(--neon-pink));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 30px rgba(0, 255, 204, 0.2);
+        }
+
+        .close-sidebar {
+            cursor: pointer;
+            color: var(--text-muted);
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .close-sidebar:hover {
+            color: #fff;
+            background: rgba(255, 50, 50, 0.2);
+            border-color: rgba(255, 50, 50, 0.4);
+            transform: rotate(90deg);
+        }
+
+        .sidebar-section { margin-bottom: 2.5rem; }
+
+        .sidebar-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--text-muted);
+            margin-bottom: 1.2rem;
+            font-weight: 700;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 12px 16px;
+            border-radius: 14px;
+            color: #b5b7c8;
+            text-decoration: none;
+            margin-bottom: 8px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 500;
+            border: 1px solid transparent;
+            background: rgba(255, 255, 255, 0.01);
+        }
+
+        .nav-item svg { stroke: #7e8092; transition: stroke 0.3s ease, transform 0.3s ease; }
+        .nav-item:hover {
+            background: rgba(0, 255, 204, 0.06);
+            color: var(--neon-cyan);
+            border: 1px solid rgba(0, 255, 204, 0.15);
+            box-shadow: 0 4px 20px rgba(0, 255, 204, 0.05);
+            transform: translateX(4px);
+        }
+        .nav-item:hover svg { stroke: var(--neon-cyan); transform: scale(1.1); }
+
+        #telegram-link { color: var(--neon-blue) !important; }
+        #telegram-link svg { stroke: var(--neon-blue) !important; }
+        #telegram-link:hover {
+            background: rgba(0, 136, 255, 0.08) !important;
+            border-color: rgba(0, 136, 255, 0.3) !important;
+            box-shadow: 0 4px 20px rgba(0, 136, 255, 0.1) !important;
+        }
+        #compare-link {
+            color: #ff3cac !important;
+        }
+        #compare-link svg {
+            stroke: #ff3cac !important;
+        }
+        #compare-link:hover {
+            background: rgba(255, 60, 172, 0.08) !important;
+            border-color: rgba(255, 60, 172, 0.3) !important;
+            box-shadow: 0 4px 20px rgba(255, 60, 172, 0.1) !important;
+        }
+        #license-link {
+            color: #f0c040 !important;
+        }
+        #license-link svg {
+            stroke: #f0c040 !important;
+        }
+        #license-link:hover {
+            background: rgba(240, 192, 64, 0.08) !important;
+            border-color: rgba(240, 192, 64, 0.3) !important;
+            box-shadow: 0 4px 20px rgba(240, 192, 64, 0.1) !important;
+        }
+
+        /* WIKI MODAL */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(3, 3, 7, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            z-index: 2000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-content {
+            width: 90%;
+            max-width: 850px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-glow);
+            border-radius: 24px;
+            padding: 2rem;
+            transform: translateY(30px) scale(0.95);
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6), inset 0 0 20px rgba(0, 255, 204, 0.05);
+            max-height: 85vh;
+            overflow-y: auto;
+        }
+
+        .modal-overlay.active .modal-content {
+            transform: translateY(0) scale(1);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .modal-header h3 {
+            font-size: 1.8rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #fff, var(--neon-cyan));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .wiki-section {
+            margin-bottom: 2rem;
+            border-left: 3px solid var(--neon-cyan);
+            padding-left: 1.5rem;
+        }
+        .wiki-section h4 {
+            font-size: 1.3rem;
+            color: var(--neon-cyan);
+            margin-bottom: 0.8rem;
+            font-weight: 700;
+        }
+        .wiki-section p {
+            color: #d0d2e0;
+            line-height: 1.6;
+            margin-bottom: 1rem;
+            font-size: 0.95rem;
+        }
+        .wiki-section ul, .wiki-section ol {
+            margin-left: 1.5rem;
+            margin-bottom: 1rem;
+            color: #c5c7db;
+        }
+        .wiki-section li {
+            margin-bottom: 0.5rem;
+            line-height: 1.5;
+        }
+        .wiki-section code {
+            background: rgba(0,0,0,0.6);
+            padding: 2px 6px;
+            border-radius: 8px;
+            font-family: 'Fira Code', monospace;
+            color: var(--neon-pink);
+            font-size: 0.85rem;
+        }
+        .wiki-section strong {
+            color: var(--neon-cyan);
+        }
+
+        /* CONTROLES NA SIDEBAR */
+        .control-group {
+            display: flex; flex-direction: column; gap: 10px; margin-bottom: 1.8rem;
+            background: rgba(255, 255, 255, 0.02); padding: 14px;
+            border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+        .control-group label {
+            font-size: 0.75rem; font-weight: 600; color: #a0a2b6;
+            letter-spacing: 0.5px; display: flex; align-items: center; justify-content: space-between;
+        }
+        input[type="range"] {
+            -webkit-appearance: none; appearance: none; width: 100%; height: 6px;
+            background: #090910; border-radius: 10px; outline: none; border: 1px solid rgba(255,255,255,0.05);
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; appearance: none; width: 16px; height: 16px;
+            border-radius: 50%; background: var(--neon-cyan); cursor: pointer;
+            box-shadow: 0 0 10px var(--neon-cyan); transition: all 0.2s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.25); background: #fff; }
+
+        input[type="number"], select {
+            background: #07070c;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            padding: 8px 12px;
+            color: #fff;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85rem;
+            transition: all 0.3s;
+            outline: none;
+        }
+        input[type="number"]:focus, select:focus {
+            border-color: var(--neon-cyan);
+            box-shadow: 0 0 12px rgba(0, 255, 204, 0.15);
+        }
+        .row-flex {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .badge {
+            background: rgba(0, 255, 204, 0.07);
+            border: 1px solid rgba(0, 255, 204, 0.2);
+            border-radius: 8px;
+            padding: 4px 10px;
+            font-size: 0.75rem;
+            color: var(--neon-cyan);
+            font-family: 'Fira Code', monospace;
+        }
+        .fps-badge {
+            background: rgba(0, 255, 204, 0.06);
+            padding: 4px 12px;
+            border-radius: 8px;
+            font-family: 'Fira Code', monospace;
+            font-weight: 700;
+            font-size: 0.75rem;
+            color: var(--neon-cyan);
+            border: 1px solid rgba(0, 255, 204, 0.2);
+        }
+        input[type="checkbox"] {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 38px;
+            height: 20px;
+            background: #11111a;
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        input[type="checkbox"]:checked {
+            background: rgba(0, 255, 204, 0.15);
+            border-color: var(--neon-cyan);
+        }
+        input[type="checkbox"]::before {
+            content: '';
+            position: absolute;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #555768;
+            top: 2px;
+            left: 2px;
+            transition: all 0.3s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+        }
+        input[type="checkbox"]:checked::before {
+            background: var(--neon-cyan);
+            left: 20px;
+            box-shadow: 0 0 6px var(--neon-cyan);
+        }
+
+        /* HAMBURGER & MAIN */
+        .hamburger {
+            position: fixed; top: 1.8rem; left: 1.8rem; z-index: 999;
+            background: rgba(10, 10, 20, 0.6); backdrop-filter: blur(12px);
+            border: 1px solid var(--border-glow); border-radius: 14px; padding: 12px;
+            cursor: pointer; transition: all 0.3s;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .hamburger:hover { border-color: var(--neon-cyan); box-shadow: 0 0 20px rgba(0, 255, 204, 0.3); transform: scale(1.05); }
+
+        main {
+            flex: 1; 
+            padding: 10px; /* Reduzido de 2.5rem para 10px para colar nas bordas laterais */
+            transition: all 0.4s ease; 
+            padding-top: 5rem;
+            max-width: 100%;
+        }
+        .container { max-width: 1450px; margin: 0 auto; }
+        .hero { text-align: center; margin-bottom: 3rem; }
+
+        .hero h1 {
+            font-size: 2.8rem; 
+            font-weight: 800; 
+            background: linear-gradient(to right, #ffffff, var(--neon-cyan));
+            -webkit-background-clip: text; 
+            background-clip: text; 
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 10px rgba(0, 255, 204, 0.5), 
+                         0 0 20px rgba(0, 255, 204, 0.3), 
+                         0 0 40px rgba(0, 255, 204, 0.2);
+        }
+
+        .hero p { color: var(--text-muted); margin-top: 10px; }
+
+        /* CARDS E WORKSPACE */
+        .workspace {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+        @media (max-width: 1024px) { .workspace { grid-template-columns: 1fr; } }
+        .card {
+            background: var(--bg-card);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border-glow);
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+            transition: border-color 0.3s ease;
+        }
+        .card:hover { border-color: rgba(0, 255, 204, 0.25); }
+        .card-header {
+            padding: 1.2rem 1.6rem;
+            background: rgba(5, 5, 10, 0.5);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            font-weight: 700;
+            font-size: 0.8rem;
+            letter-spacing: 1.5px;
+            color: var(--neon-cyan);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        textarea {
+            width: 100%;
+            height: 250px;
+            background: var(--panel-inner-bg);
+            border: none;
+            padding: 1.8rem;
+            color: #e2e4f0;
+            font-family: 'Fira Code', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+            resize: vertical;
+            outline: none;
+        }
+        #output-box {
+            position: relative;
+            height: 250px;
+            background: var(--panel-inner-bg);
+            overflow: auto;
+            font-family: 'Fira Code', monospace;
+            font-size: 12px;
+            line-height: 1.15;
+            white-space: pre;
+            border-radius: 0 0 24px 24px;
+        }
+        .neonx-buffer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            min-width: max-content;
+            height: 100%;
+            padding: 1.8rem;
+            white-space: pre;
+            overflow: visible;
+            text-shadow: 0 0 5px rgba(0, 255, 204, 0.3);
+        }
+        .control-grid-wrapper {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 1.5rem;
+            width: 100%;
+        }
+        .control-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 0.8rem;
+            width: 100%;
+        }
+        .btn {
+            padding: 10px 16px;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            cursor: pointer;
+            border: none;
+            font-family: 'Inter', sans-serif;
+            transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn:active { transform: scale(0.97); }
+        .btn-primary {
+            background: linear-gradient(135deg, var(--neon-cyan), var(--neon-blue));
+            color: #020205;
+            box-shadow: 0 4px 20px rgba(0, 255, 204, 0.2);
+        }
+        .btn-primary:hover {
+            box-shadow: 0 0 25px var(--neon-cyan);
+            transform: translateY(-2px);
+        }
+        .btn-outline {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1.5px solid rgba(0, 255, 204, 0.4);
+            color: var(--neon-cyan);
+        }
+        .btn-outline:hover {
+            background: rgba(0, 255, 204, 0.08);
+            border-color: var(--neon-cyan);
+        }
+        .btn-warning {
+            background: rgba(255, 80, 80, 0.05);
+            border: 1.5px solid rgba(255, 102, 102, 0.4);
+            color: #ff6666;
+        }
+        .btn-warning:hover {
+            background: rgba(255, 80, 80, 0.15);
+            border-color: #ff6666;
+        }
+        .status-led {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #252535;
+            margin-left: 8px;
+            transition: all 0.3s;
+        }
+        .status-led.active { background: var(--neon-cyan); box-shadow: 0 0 10px var(--neon-cyan); }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="wiki-modal" class="modal-overlay">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>NeonX Wiki</h3>
+            <div class="close-sidebar" id="close-wiki">✕</div>
+        </div>
+
+        <div class="wiki-section">
+            <h4>A Origem: O Fim do Line-by-Line</h4>
+            <p>O NeonX não nasceu para ser apenas mais uma ferramenta de cores, mas sim para resolver um gargalo arquitetônico. Ferramentas legadas, como o clássico <code>lolcat</code>, processam a entrada linha por linha (<em>line-by-line</em>). O resultado? Artes ASCII complexas e blocos de caracteres perdem o alinhamento de cor e quebram visualmente.</p>
+            <p>Além disso, scripts em Python demoravam até 10 segundos apenas para renderizar um banner de boas-vindas no terminal. O NeonX foi forjado do zero em C para processar o <strong>buffer inteiro</strong> de uma só vez, entregando velocidade bruta e coerência visual para resolver um problema que ninguém mais estava resolvendo.</p>
+        </div>
+
+        <div class="wiki-section">
+            <h4>Por que "High-Fidelity"?</h4>
+            <p>Existem três pilares que separam o NeonX de colorizadores comuns de terminal:</p>
+            <ul>
+                <li><strong>Matemática de Ponto Fixo (Q16.16):</strong> Alta precisão para cálculos de gradiente, eliminando o overhead de FPU (operações de ponto flutuante). Gradientes incrivelmente rápidos mantendo a mesma beleza de cálculos com <code>double</code> ou <code>float</code>.</li>
+                <li><strong>True Color Nativo:</strong> Fidelidade total com suporte irrestrito à renderização RGB 24-bits.</li>
+                <li><strong>Controle e Versatilidade:</strong> O motor não se limita a um simples arco-íris. São 11 modos diferentes de animação procedural, ajuste fino de opacidade e suporte para cores hexadecimais customizadas (ex: <code>#FFA400</code>).</li>
+            </ul>
+        </div>
+
+        <div class="wiki-section">
+            <h4>Para Quem é o NeonX?</h4>
+            <p>O motor é uma ferramenta universal. É a muleta definitiva para <strong>artistas de ASCII art</strong> que precisam de processamento espacial que o <code>lolcat</code> não oferece. É para usuários que querem dar vida a logs de sistema em texto simples e, principalmente, para <strong>desenvolvedores</strong> que precisam embutir um motor de renderização RGB de alto desempenho direto em seus próprios projetos.</p>
+        </div>
+
+        <div class="wiki-section">
+            <h4>Casos de Uso e Visão</h4>
+            <p>O NeonX brilha onde o foco são artes grandes com múltiplas linhas e complexidade geométrica. O potencial do motor se estende desde dashboards de servidores e menus CLI até jogos baseados em texto e interfaces Web (via WebAssembly).</p>
+            <p>Não existe um "roadmap" focado em promessas utópicas para o futuro. O NeonX é uma solução brutalmente focada no <strong>presente</strong>: ele faz o que se propõe a fazer agora, com a máxima eficiência possível.</p>
+            <p><em>Nota técnica:</em> Atualmente, a arquitetura do motor foca no processamento isolado de um buffer por vez, otimizando recursos para aquela renderização específica.</p>
+        </div>
+    </div>
+</div>
+
+<div class="hamburger" id="menu-toggle">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--neon-cyan)" stroke-width="2.5">
+        <line x1="3" y1="12" x2="21" y2="12"></line>
+        <line x1="3" y1="6" x2="21" y2="6"></line>
+        <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+</div>
+
+<aside id="sidebar">
+    <div class="sidebar-header">
+        <div class="sidebar-logo">NEONX</div>
+        <div class="close-sidebar" id="close-sidebar">✕</div>
+    </div>
+    <div class="sidebar-section">
+        <div class="sidebar-title">Navegação</div>
+        <div class="nav-item" id="nav-wiki">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+            Wiki & Documentação
+        </div>
+        <a href="https://github.com/inrryoff/NeonX" target="_blank" class="nav-item">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"></path><path d="M9 18c-4.51 2-5-2-7-2"></path></svg>
+            GitHub
+        </a>
+        <a href="https://t.me/I_dev_project" id="telegram-link" target="_blank" class="nav-item">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m22 2-7 20-4-9-9-4Z"></path><path d="M22 2 11 13"></path></svg>
+            Telegram
+        </a>
+        <a href="comparativo.html?v=2" target="_blank" class="nav-item" id="compare-link">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+            Comparando o NeonX
+        </a>
+        <a href="https://www.gnu.org/licenses/gpl-3.0-standalone.html" target="_blank" class="nav-item" id="license-link">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            </svg>
+            Licença GPL v3
+        </a>
+    </div>
+    <div class="sidebar-section">
+        <div class="sidebar-title">Painel Avançado</div>
+        <div class="control-group">
+            <label>Opacidade Horizontal (-o) <span id="opacity-val" class="badge">0.00</span></label>
+            <input type="range" id="param-opacity" min="0" max="1000" value="0">
+        </div>
+        <div class="control-group">
+            <label>Opacidade Vertical (-O) <span id="vert-status" class="status-led"></span><span id="vert-opacity-val" class="badge">0.00</span></label>
+            <input type="range" id="param-vert-opacity" min="0" max="1000" value="0">
+            <div class="row-flex"><input type="checkbox" id="enable-vert-opacity"><span style="font-size:0.8rem;">Ativar Efeito</span></div>
+        </div>
+        <div class="control-group">
+            <label>Modo Fosco (--fo) <span id="matte-status" class="status-led"></span><span id="matte-val" class="badge">0.50</span></label>
+            <div class="row-flex"><input type="checkbox" id="enable-matte"><span>Reduzir Saturação</span></div>
+            <input type="range" id="matte-intensity" min="0" max="0.99" step="0.01" value="0.5">
+        </div>
+        <div class="control-group"><label>Quantização (--quantized)</label><div class="row-flex"><input type="checkbox" id="param-quantized"><span>Redução de Bits</span></div></div>
+        <div class="control-group">
+            <label>Offsets de Paleta (R / G / B)</label>
+            <div class="row-flex" style="justify-content:space-between;">
+                <input type="number" id="pal-r" value="0" step="10000" style="width:70px;"><input type="number" id="pal-g" value="137233" step="10000" style="width:70px;"><input type="number" id="pal-b" value="274466" step="10000" style="width:70px;">
+            </div>
+            <button id="reset-palette" class="badge" style="background:transparent; cursor:pointer; margin-top:8px;">Restaurar Paleta</button>
+        </div>    
+        <div class="sidebar-watermark">
+            <span class="highlight">NeonX Engine</span>
+            Developed by Inrryoff © 2026
+        </div>
+    </div>
+</aside>
+
+<main>
+    <div class="container">
+        <div class="hero"><h1>NeonX Web Console</h1><p>procedural ASCII shader • true color • infinite gradient • presets estáveis</p></div>
+        <div class="workspace">
+            <div class="card"><div class="card-header"><span>✎ ENTRADA DE TEXTO</span></div><textarea id="input-text">╔═══════════════════════════════════════════╗
+║███╗░░██╗███████╗░█████╗░███╗░░░██╗██╗░░██╗║
+║████╗░██║██╔════╝██╔══██╗████╗░░██║╚██╗██╔╝║
+║██╔██╗██║█████╗░░██║░░██║██╔██╗░██║░╚███╔╝░║
+║██║╚████║██╔══╝░░██║░░██║██║ ╚████║░██╔██╗░║
+║██║░╚███║███████╗╚█████╔╝██║ ░╚███║██╔╝╚██╗║
+║╚═╝░░╚══╝╚══════╝░╚════╝░╚═╝ ░░╚══╝╚═╝░░╚═╝║
+╚═══════════════════════════════════════════╝
+
+    [ NEONX ENGINE - INFINITE GRADIENT ]</textarea></div>
+            <div class="card"><div class="card-header"><span>🎛️ SAÍDA RENDERIZADA</span><div class="fps-badge" id="fps-counter">⚡ -- FPS</div></div><div id="output-box"><div id="buf-a" class="neonx-buffer" style="visibility:visible; z-index:2;"></div><div id="buf-b" class="neonx-buffer" style="visibility:hidden; z-index:1;"></div></div></div>
+        </div>
+        <div class="card" style="padding:1.8rem;">
+            <div style="display:flex; flex-direction:column; gap:1.8rem;">
+                <div class="control-grid-wrapper">
+                    <div class="control-group"><label>Modo Principal (-m)</label><select id="param-mode"><option value="0">0 · Rainbow</option><option value="1">1 · Sunset</option><option value="2">2 · Linear Flow</option><option value="3">3 · Vertical Wave</option><option value="4">4 · Retro Wave</option><option value="5">5 · Radial Pulse</option><option value="6">6 · Plasma Dream</option><option value="7">7 · Horizontal Scan</option><option value="8">8 · Vertical Scan</option><option value="9">9 · Checker</option><option value="10">10 · Matrix Rain</option><option value="11">11 · Heartbeat</option></select></div>
+                    <div class="control-group"><label>Perfil Estético (--preset)</label><select id="param-preset"><option value="cyberpunk">cyberpunk</option><option value="sunset">sunset</option><option value="retro">retro</option><option value="matrix">matrix</option><option value="ocean">ocean</option><option value="vaporwave">vaporwave</option><option value="dracula">dracula</option></select><button id="apply-preset" class="badge" style="cursor:pointer; margin-top:6px;">Carregar Preset</button></div>
+                    <div class="control-group"><label>Frequência Ondas (-f)</label><input type="number" id="param-freq" value="0.45" step="0.05"></div>
+                    <div class="control-group"><label>Velocidade Motor (-s)</label><input type="number" id="param-speed" value="0.18" step="0.01"></div>
+                    <div class="control-group"><label>Ângulo do Vetor (-A)</label><input type="number" id="param-angle" value="0" step="10"></div>
+                </div>
+                <div class="control-bar">
+                    <button class="btn btn-primary" id="btn-toggle">⏸️ Pausar Motor</button>
+                    <button class="btn btn-outline" id="btn-reset">⟳ Reset Phase</button>
+                    <button class="btn btn-warning" id="btn-full-reset">🔄 Reset Geral</button>
+                    <button class="btn btn-outline" id="btn-fullscreen">🔲 Tela Cheia</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script>
+    const ansiUp = new AnsiUp();
+    ansiUp.use_classes = false;
+    const outBox = document.getElementById('output-box');
+    const inputText = document.getElementById('input-text');
+    const fpsCounter = document.getElementById('fps-counter');
+    const btnToggle = document.getElementById('btn-toggle');
+    const btnReset = document.getElementById('btn-reset');
+    const btnFullReset = document.getElementById('btn-full-reset');
+    const btnFullscreen = document.getElementById('btn-fullscreen');
+    const modalOverlay = document.getElementById('wiki-modal');
+    const navWiki = document.getElementById('nav-wiki');
+    const closeWiki = document.getElementById('close-wiki');
+
+    let isReady = false, isRunning = true, phase = 0.0;
+    let lastRenderTimestamp = 0, frameCount = 0, lastFpsUpdate = 0, targetFPS = 60;
+    let currentMode = 0, currentFreq = 0.45, currentSpeed = 0.18, currentAngle = 0;
+    let currentOpacity = 0.0, currentVertOpacity = 0.0, vertOpacityEnabled = false;
+    let currentQuantized = false, matteEnabled = false, matteIntensity = 0.5;
+    let customPaletteOffsets = { r: 0, g: 137233, b: 274466 };
+
+    function syncParamsToWasm() {
+        if (!isReady) return;
+        if (Module._neonx_wasm_set_frequency) Module._neonx_wasm_set_frequency(Math.floor(currentFreq * 65536));
+        if (Module._neonx_wasm_set_gradient_angle) Module._neonx_wasm_set_gradient_angle(Math.floor(currentAngle * 65536 / 360) * 360);
+        if (Module._neonx_wasm_set_quantization) Module._neonx_wasm_set_quantization(currentQuantized ? 1 : 0);
+        if (Module._neonx_wasm_set_palette_offsets) Module._neonx_wasm_set_palette_offsets(customPaletteOffsets.r, customPaletteOffsets.g, customPaletteOffsets.b);
+        const finalOpacity = vertOpacityEnabled ? currentVertOpacity : currentOpacity;
+        const safeOpacity = Math.max(0.1, vertOpacityEnabled ? currentVertOpacity : currentOpacity);
+        if (Module._neonx_wasm_set_opacity) {
+            Module._neonx_wasm_set_opacity(Math.floor(safeOpacity * 65536));
+        }
+        if (Module._neonx_wasm_set_vertical_opacity) Module._neonx_wasm_set_vertical_opacity(vertOpacityEnabled ? 1 : 0);
+        if (Module._neonx_wasm_set_matte_mode) { Module._neonx_wasm_set_matte_mode(matteEnabled ? 1 : 0); Module._neonx_wasm_set_matte_intensity(Math.floor(matteIntensity * 65536)); }
+        document.getElementById('vert-status').classList.toggle('active', vertOpacityEnabled);
+        document.getElementById('matte-status').classList.toggle('active', matteEnabled);
+    }
+
+    function fullReset() {
+        matteEnabled = false; vertOpacityEnabled = false; currentOpacity = 0; currentVertOpacity = 0; currentQuantized = false;
+        customPaletteOffsets = { r: 0, g: 137233, b: 274466 }; currentMode = 0; currentFreq = 0.45; currentSpeed = 0.18; currentAngle = 0; phase = 0;
+        document.getElementById('enable-matte').checked = false; document.getElementById('enable-vert-opacity').checked = false;
+        document.getElementById('param-opacity').value = 0; document.getElementById('param-vert-opacity').value = 0; document.getElementById('param-quantized').checked = false;
+        document.getElementById('param-mode').value = 0; document.getElementById('param-freq').value = 0.45; document.getElementById('param-speed').value = 0.18;
+        document.getElementById('param-angle').value = 0; document.getElementById('pal-r').value = customPaletteOffsets.r; document.getElementById('pal-g').value = customPaletteOffsets.g; document.getElementById('pal-b').value = customPaletteOffsets.b;
+        document.getElementById('opacity-val').innerText = "0.00"; document.getElementById('vert-opacity-val').innerText = "0.00"; document.getElementById('matte-val').innerText = "0.50";
+        if (Module._neonx_wasm_reset_palette) Module._neonx_wasm_reset_palette();
+        syncParamsToWasm(); if (!isRunning) renderFrame();
+    }
+
+    function applyPreset(presetName) {
+        if (!isReady) return;
+        matteEnabled = false; vertOpacityEnabled = false; currentOpacity = 0; currentQuantized = false;
+        document.getElementById('enable-matte').checked = false; document.getElementById('enable-vert-opacity').checked = false; document.getElementById('param-quantized').checked = false;
+        document.getElementById('param-opacity').value = 0; document.getElementById('param-vert-opacity').value = 0;
+        document.getElementById('opacity-val').innerText = "0.00"; document.getElementById('vert-opacity-val').innerText = "0.00";
+        Module.ccall('neonx_wasm_set_preset', 'number', ['string', 'number', 'number'], [presetName, 0, 0]);
+        const presetMap = { cyberpunk:{mode:0,speed:0.3,freq:0.5,angle:45,offsets:{r:0,g:137233,b:274466}}, sunset:{mode:1,speed:0.15,freq:0.3,angle:30,offsets:{r:0,g:137233,b:274466}}, retro:{mode:4,speed:0.2,freq:0.8,angle:0,offsets:{r:0,g:137233,b:274466}}, matrix:{mode:10,speed:0.1,freq:1.2,angle:90,offsets:{r:0,g:137233,b:274466}}, ocean:{mode:6,speed:0.1,freq:0.4,angle:50,offsets:{r:0,g:137233,b:274466}}, vaporwave:{mode:3,speed:0.25,freq:0.7,angle:75,offsets:{r:350000,g:0,b:150000}}, dracula:{mode:1,speed:0.15,freq:0.5,angle:45,offsets:{r:380000,g:200000,b:30000}} };
+        const p = presetMap[presetName] || presetMap.cyberpunk;
+        currentMode = p.mode; currentSpeed = p.speed; currentFreq = p.freq; currentAngle = p.angle;
+        if (p.offsets) { customPaletteOffsets = p.offsets; document.getElementById('pal-r').value = customPaletteOffsets.r; document.getElementById('pal-g').value = customPaletteOffsets.g; document.getElementById('pal-b').value = customPaletteOffsets.b; if(Module._neonx_wasm_set_palette_offsets) Module._neonx_wasm_set_palette_offsets(customPaletteOffsets.r, customPaletteOffsets.g, customPaletteOffsets.b); }
+        document.getElementById('param-mode').value = currentMode; document.getElementById('param-speed').value = currentSpeed; document.getElementById('param-freq').value = currentFreq; document.getElementById('param-angle').value = currentAngle;
+        syncParamsToWasm(); if (!isRunning) renderFrame();
+    }
+
+    function renderFrame() { if (!isReady) return; const text = inputText.value; const lines = text.split('\n'); const height = lines.length; const width = Math.max(...lines.map(l=>l.length),1); const phaseFixed = Math.floor(phase*65536); const colored = Module.ccall('neonx_apply_colors','string',['string','number','number','number','number'],[text,currentMode,width,height,phaseFixed]); const html = ansiUp.ansi_to_html(colored); const active = outBox.activeBuffer || 'a'; const nextId = active==='a'?'buf-b':'buf-a'; const prevId = active==='a'?'buf-a':'buf-b'; const nextBuf = document.getElementById(nextId); const prevBuf = document.getElementById(prevId); if(nextBuf){ nextBuf.innerHTML = html; nextBuf.style.visibility='visible'; nextBuf.style.zIndex='2'; } if(prevBuf){ prevBuf.style.visibility='hidden'; prevBuf.style.zIndex='1'; } outBox.activeBuffer = nextId[4]; }
+    function animationLoop(now){ if(!isRunning) return; requestAnimationFrame(animationLoop); if(now-lastRenderTimestamp<1000/targetFPS) return; lastRenderTimestamp=now; phase+=currentSpeed; if(phase>2*Math.PI*1000) phase-=2*Math.PI*1000; frameCount++; if(now-lastFpsUpdate>=1000){ fpsCounter.innerText=`⚡ ${frameCount} FPS`; frameCount=0; lastFpsUpdate=now; } syncParamsToWasm(); renderFrame(); }
+    
+    function updateUItoVars(){ 
+        currentMode=parseInt(document.getElementById('param-mode').value); 
+        currentFreq=parseFloat(document.getElementById('param-freq').value); 
+        currentSpeed=parseFloat(document.getElementById('param-speed').value); 
+        currentAngle=parseInt(document.getElementById('param-angle').value); 
+        currentOpacity=parseFloat(document.getElementById('param-opacity').value)/1000; 
+        document.getElementById('opacity-val').innerText=currentOpacity.toFixed(2); 
+        currentVertOpacity=parseFloat(document.getElementById('param-vert-opacity').value)/1000; 
+        document.getElementById('vert-opacity-val').innerText=currentVertOpacity.toFixed(2); 
+        vertOpacityEnabled=document.getElementById('enable-vert-opacity').checked; 
+        currentQuantized=document.getElementById('param-quantized').checked; 
+        matteEnabled=document.getElementById('enable-matte').checked; 
+        let rawSliderValue = parseFloat(document.getElementById('param-opacity').value);
+        currentOpacity = 0.1 + (rawSliderValue / 1000) * 0.9;
+        document.getElementById('opacity-val').innerText = currentOpacity.toFixed(2);
+    
+        matteIntensity=parseFloat(document.getElementById('matte-intensity').value); 
+        if (matteIntensity >= 1.0) {
+            matteIntensity = 0.99;
+        }
+
+        document.getElementById('matte-val').innerText=matteIntensity.toFixed(2); 
+        customPaletteOffsets={ r:parseInt(document.getElementById('pal-r').value)||0, g:parseInt(document.getElementById('pal-g').value)||0, b:parseInt(document.getElementById('pal-b').value)||0 }; 
+        syncParamsToWasm(); 
+        if(!isRunning) renderFrame(); 
+    }
+
+    document.getElementById('param-mode').onchange = updateUItoVars; document.getElementById('param-freq').onchange = updateUItoVars; document.getElementById('param-speed').onchange = updateUItoVars; document.getElementById('param-angle').onchange = updateUItoVars; document.getElementById('param-opacity').oninput = updateUItoVars; document.getElementById('param-vert-opacity').oninput = updateUItoVars; document.getElementById('enable-vert-opacity').onchange = updateUItoVars; document.getElementById('param-quantized').onchange = updateUItoVars; document.getElementById('enable-matte').onchange = updateUItoVars; document.getElementById('matte-intensity').oninput = updateUItoVars; document.getElementById('pal-r').oninput = updateUItoVars; document.getElementById('pal-g').oninput = updateUItoVars; document.getElementById('pal-b').oninput = updateUItoVars;
+    document.getElementById('reset-palette').onclick = () => { customPaletteOffsets = { r:0, g:137233, b:274466 }; document.getElementById('pal-r').value=0; document.getElementById('pal-g').value=137233; document.getElementById('pal-b').value=274466; updateUItoVars(); if(Module._neonx_wasm_reset_palette) Module._neonx_wasm_reset_palette(); renderFrame(); };
+    document.getElementById('apply-preset').onclick = () => applyPreset(document.getElementById('param-preset').value);
+    btnReset.onclick = () => { phase = 0.0; renderFrame(); }; btnFullReset.onclick = fullReset;
+    btnToggle.onclick = () => { isRunning = !isRunning; btnToggle.innerText = isRunning ? "⏸️ Pausar Motor" : "▶ Iniciar Motor"; btnToggle.classList.toggle('active', isRunning); if(isRunning){ lastRenderTimestamp=performance.now(); requestAnimationFrame(animationLoop); } };
+    btnFullscreen.onclick = () => { if(!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); };
+    document.addEventListener('fullscreenchange', () => { if(document.fullscreenElement) btnFullscreen.innerText="🔳 Sair da Tela Cheia"; else btnFullscreen.innerText="🔲 Tela Cheia"; });
+    inputText.oninput = () => { if(!isRunning) renderFrame(); };
+    document.getElementById('menu-toggle').onclick = () => { document.getElementById('sidebar').classList.add('open'); document.getElementById('menu-toggle').style.display = 'none'; };
+    document.getElementById('close-sidebar').onclick = () => { document.getElementById('sidebar').classList.remove('open'); document.getElementById('menu-toggle').style.display = 'flex'; };
+    navWiki.onclick = (e) => { e.preventDefault(); modalOverlay.classList.add('active'); document.getElementById('sidebar').classList.remove('open'); document.getElementById('menu-toggle').style.display = 'flex'; };
+    closeWiki.onclick = () => modalOverlay.classList.remove('active'); window.onclick = (e) => { if (e.target === modalOverlay) modalOverlay.classList.remove('active'); };
+    window.Module = { onRuntimeInitialized: () => { isReady=true; if(Module._neonx_wasm_init) Module._neonx_wasm_init(); fullReset(); isRunning=true; btnToggle.innerText="⏸️ Pausar Motor"; btnToggle.classList.add('active'); lastRenderTimestamp=performance.now(); requestAnimationFrame(animationLoop); } };
+    const script = document.createElement('script'); script.src = 'neonx.js?v='+Date.now(); document.head.appendChild(script);
+    outBox.activeBuffer = 'a';
+</script>
+</body>
+</html>
