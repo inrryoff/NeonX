@@ -1,9 +1,11 @@
+*.pyc
 neonx.js
 GEMINI.md
 neonx.wasm
 MakeNeonX.sh
-tools/calc
 tools/calc.exe
+__pycache__/
+tools/calc
 build/
 bzip/
 obj/

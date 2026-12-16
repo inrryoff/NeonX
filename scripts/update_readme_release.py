@@ -64,16 +64,18 @@ def validate_ai_bullets(text: str) -> list[str] | None:
 
 def build_ai_prompt(version: str, source_text: str) -> str:
     return (
-        f"Você é o bot de release do projeto NeonX (engine de shaders de terminal em C).\n"
-        f"Leia as notas/changelog da versão {version} abaixo e gere entre 1 e 6 tópicos "
-        f"(preferencialmente 4 a 6 quando houver várias mudanças) curtos em Português (pt-BR) "
-        f"para a seção de novidades do README.md.\n\n"
+        f"Você é o bot inteligente de engenharia e release do projeto NeonX (engine de shaders de terminal em C).\n"
+        f"Sua tarefa é analisar as mudanças ocorridas desde a última versão estável até a nova versão ({version}),\n"
+        f"comparando o CHANGELOG.md e o histórico recente fornecido abaixo.\n\n"
+        f"Com base nisso, gere entre 1 e 6 tópicos curtos, profissionais e de alto impacto em Português (pt-BR)\n"
+        f"para a seção 'Novidades da versão' do README.md.\n\n"
         f"Regras obrigatórias:\n"
-        f"- Use SOMENTE linhas no formato: - **Título curto** — resumo direto em até 1 linha\n"
-        f"- Agrupe mudanças técnicas relacionadas em tópicos de alto impacto (não copie frases gigantes)\n"
-        f"- NÃO invente recursos que não estejam no texto\n"
+        f"- Use SOMENTE linhas no formato exato: - **Título descritivo** — resumo técnico direto em até 1 linha\n"
+        f"- Traduza commits crus ou textos informais em descrições claras, elegantes e corretas\n"
+        f"- Agrupe melhorias correlatas em tópicos unificados\n"
+        f"- NÃO invente recursos que não estejam no texto-fonte\n"
         f"- NÃO escreva título, introdução, conclusão ou blocos de código (```)\n\n"
-        f"Texto-fonte:\n{source_text[:12000]}"
+        f"Texto-fonte / Histórico de mudanças:\n{source_text[:12000]}"
     )
 
 
@@ -312,6 +314,110 @@ def summarize_fallback(version: str, source_text: str) -> list[str]:
     return result
 
 
+def generate_changelog_content(version: str, source_text: str, api_key: str | None, gh_token: str | None) -> str:
+    prompt = (
+        f"Você é o bot especialista em release e CHANGELOG do projeto NeonX (engine de shaders de terminal em C).\n"
+        f"Com base nas notas brutas ou histórico de commits da nova versão ({version}) fornecidos abaixo,\n"
+        f"gere uma seção completa de CHANGELOG no formato oficial do projeto (estilo Keep a Changelog).\n\n"
+        f"Regras obrigatórias:\n"
+        f"- Divida em subseções apropriadas (ex: ### Adicionado, ### Otimizado, ### Corrigido, ### Alterado) usando a marcação correta do Markdown (###).\n"
+        f"- Cada item deve ser uma linha iniciada por '- ' com formatação profissional em Português (pt-BR).\n"
+        f"- Inclua o cabeçalho principal `# [versão]` com a versão atual compilada ({version})\n"
+        f"- NÃO adicione introduções ou blocos de código (```).\n\n"
+        f"Texto de referência / Histórico:\n{source_text[:12000]}"
+    )
+
+    raw_output = ""
+    # Try Gemini first if key available
+    if api_key:
+        env_model = os.environ.get("GEMINI_MODEL", "").strip()
+        seed_models = ([env_model] if env_model else []) + [
+            "gemini-4-hydrogen",
+            "gemini-3.5-flash-lite",
+            "gemini-3-flash-preview",
+            "gemini-2.5-flash-lite",
+        ]
+        tried: set[str] = set()
+        discovered: list[str] | None = None
+        queue = list(dict.fromkeys(seed_models))
+        while queue:
+            model_id = queue.pop(0)
+            if not model_id or model_id in tried:
+                continue
+            tried.add(model_id)
+
+            bullets, status, err = _call_gemini_generate(model_id, prompt, api_key, with_thinking_zero=True)
+            if status == 400 and "thinking" in err.lower():
+                bullets, status, err = _call_gemini_generate(model_id, prompt, api_key, with_thinking_zero=False)
+
+            if bullets:
+                raw_output = "\n".join(bullets)
+                print(f"[changelog-bot] Gemini modelo usado para CHANGELOG: {model_id}")
+                break
+            if status == 404 and discovered is None:
+                discovered = _discover_gemini_models(api_key)
+                if discovered:
+                    for dm in discovered[:5]:
+                        if dm not in tried and dm not in queue:
+                            queue.append(dm)
+
+    # Try GitHub Models if Gemini didn't succeed
+    if not raw_output and gh_token:
+        url = "https://models.github.ai/inference/chat/completions"
+        payload = {
+            "model": "openai/gpt-4o-mini",
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.2,
+            "max_tokens": 1000,
+        }
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {gh_token}"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            raw_output = data.get("choices", [{}])[0].get("message", {}).get("content", "")
+            if raw_output:
+                print("[changelog-bot] GitHub Models usado para CHANGELOG.")
+        except Exception:
+            pass
+
+    # Fallback structure if AI didn't return text
+    if not raw_output or len(raw_output.strip()) < 15:
+        fallback_bullets = summarize_fallback(version, source_text)
+        raw_output = "### Adicionado\n" + "\n".join(fallback_bullets)
+
+    return raw_output.strip()
+
+
+def prepend_changelog_section(changelog_text: str, version: str, section_content: str) -> str:
+    header = f"# [{version}] – 2026"
+    new_block = f"{header}\n\n{section_content}\n"
+
+    lines = changelog_text.splitlines()
+    insert_idx = 0
+    for i, line in enumerate(lines):
+        if line.startswith("# Changelog") or line.startswith("Todas as"):
+            continue
+        if line.strip() == "":
+            continue
+        if line.startswith("# ["):
+            insert_idx = i
+            break
+
+    if insert_idx == 0:
+        # Append nicely if no other version header found
+        return changelog_text.strip() + f"\n\n{new_block}\n"
+
+    # Insert right before the previous version block with spacing
+    prefix = "\n".join(lines[:insert_idx]).rstrip()
+    suffix = "\n".join(lines[insert_idx:]).lstrip()
+    return f"{prefix}\n\n{new_block}\n{suffix}"
+
+
 def update_readme_content(readme_text: str, version: str, bullets: list[str]) -> str:
     badge_ver = version.replace("-", "--")
     bullets_block = "\n".join(bullets)
@@ -381,9 +487,10 @@ def main() -> int:
 
     bullets: list[str] | None = None
     method = "fallback-local"
-    if not args.no_ai and source_text:
-        gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
-        gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
+    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
+
+    if source_text and not args.no_ai:
         print(f"[readme-bot] GEMINI_API_KEY configurada: {'sim' if gemini_key else 'não'}")
         if gemini_key:
             bullets = summarize_with_gemini(args.version, source_text, gemini_key)
@@ -397,16 +504,32 @@ def main() -> int:
     if not bullets:
         bullets = summarize_fallback(args.version, source_text)
 
-    print(f"[readme-bot] Resumo gerado via: {method} ({len(bullets)} itens)")
-    original = readme_path.read_text(encoding="utf-8")
-    updated = update_readme_content(original, args.version, bullets)
+    # 1. Update README.md
+    print(f"[readme-bot] Resumo README gerado via: {method} ({len(bullets)} itens)")
+    original_readme = readme_path.read_text(encoding="utf-8")
+    updated_readme = update_readme_content(original_readme, args.version, bullets)
+
+    # 2. Update CHANGELOG.md (prepend structured version changelog)
+    changelog_updated = False
+    if changelog_path.is_file():
+        cl_text = changelog_path.read_text(encoding="utf-8")
+        target_header = f"# [{args.version}]"
+        if target_header not in cl_text:
+            print(f"[changelog-bot] Gerando seção formal para {args.version} no CHANGELOG.md...")
+            sec_content = generate_changelog_content(args.version, source_text, gemini_key if not args.no_ai else None, gh_token if not args.no_ai else None)
+            new_cl_text = prepend_changelog_section(cl_text, args.version, sec_content)
+            if new_cl_text != cl_text:
+                changelog_path.write_text(new_cl_text, encoding="utf-8")
+                changelog_updated = True
+                print(f"[changelog-bot] {changelog_path} atualizado com sucesso.")
 
     if args.dry_run:
+        print("\n--- README Bullets ---")
         print("\n".join(bullets))
         return 0
 
-    if updated != original:
-        readme_path.write_text(updated, encoding="utf-8")
+    if updated_readme != original_readme:
+        readme_path.write_text(updated_readme, encoding="utf-8")
         print(f"[readme-bot] {readme_path} atualizado para {args.version}")
     else:
         print(f"[readme-bot] {readme_path} já estava atualizado.")
@@ -415,3 +538,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

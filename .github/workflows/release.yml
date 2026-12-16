@@ -1,49 +1,19 @@
-name: NeonX Release
+name: NeonX CI Pipeline
 
 on:
   push:
-    branches:
-      - 'main'
-  workflow_dispatch:
-    inputs:
-      bump_type:
-        description: 'Incremento automático SemVer (ex.: v2.3.0 → v2.3.1)'
-        required: true
-        default: 'patch'
-        type: choice
-        options:
-          - patch
-          - minor
-          - major
-      create_release:
-        description: 'Criar tag e publicar GitHub Release automaticamente'
-        type: boolean
-        default: true
-      tag:
-        description: 'Tag manual opcional (vazio = auto-incremento SemVer)'
-        required: false
-        default: ''
-
-permissions:
-  contents: write
-  models: read
-
-concurrency:
-  group: neonx-release
-  cancel-in-progress: false
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
 
 jobs:
-  build-and-release:
-    name: Build Release Multiplataforma & WASM
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      ((contains(github.event.head_commit.message, '[release]') ||
-        contains(github.event.head_commit.message, '[release patch]') ||
-        contains(github.event.head_commit.message, '[release minor]') ||
-        contains(github.event.head_commit.message, '[release major]')) &&
-       !contains(github.event.head_commit.message, '[skip ci]') &&
-       !startsWith(github.event.head_commit.message, 'chore(release):'))
-    runs-on: ubuntu-latest
+  build-and-validate:
+    name: Build & Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+      fail-fast: false
 
     steps:
       - name: 📥 Checkout do Repositório
@@ -51,185 +21,80 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: ⚡ Instalar Zig (Cross-Compile)
-        uses: goto-bus-stop/setup-zig@v2
-        with:
-          version: '0.13.0'
-
-      - name: 🌐 Instalar Emscripten (WASM)
-        uses: mymindstorm/setup-emsdk@v14
-        with:
-          version: '3.1.64'
-
-      - name: ⚙️ Instalar Ferramentas de Empacotamento
+      - name: ⚙️ Instalar Dependências (Linux)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y zip unzip
+          sudo apt-get install -y zip unzip clang
           chmod +x build.sh tests/*.sh scripts/*.sh
 
-      - name: 🏷️ Calcular Próxima Versão SemVer
-        id: meta
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          HEAD_MSG: ${{ github.event.head_commit.message }}
-          INPUT_BUMP: ${{ inputs.bump_type }}
-          INPUT_TAG: ${{ inputs.tag }}
+      - name: ⚙️ Instalar Dependências (macOS)
+        if: runner.os == 'macOS'
         run: |
-          git fetch --tags --force
+          chmod +x build.sh tests/*.sh scripts/*.sh
 
-          BUMP="$INPUT_BUMP"
-          if [ "$EVENT_NAME" = "push" ]; then
-            case "$HEAD_MSG" in
-              *"[release major]"*) BUMP="major" ;;
-              *"[release minor]"*) BUMP="minor" ;;
-              *)                   BUMP="patch" ;;
-            esac
-          fi
-          [ -n "$BUMP" ] || BUMP="patch"
+      - name: ⚙️ Instalar Dependências (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          choco install -y zip
+          chmod +x build.sh tests/*.sh scripts/*.sh || true
 
-          if [ -n "$INPUT_TAG" ]; then
-            CLEAN="${INPUT_TAG#v}"
-            BASE="${CLEAN%-STABLE}"
-            TAG="v${BASE}"
-            REL_VERSION="${BASE}-STABLE"
-          else
-            BASE="$(sh scripts/resolve_version.sh --mode=release --bump="$BUMP" --always-bump --base)"
-            TAG="v${BASE}"
-            REL_VERSION="${BASE}-STABLE"
-          fi
-
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "base=${BASE}" >> "$GITHUB_OUTPUT"
-          echo "version=${REL_VERSION}" >> "$GITHUB_OUTPUT"
-          echo "Próxima release: ${TAG} (binário ${REL_VERSION})"
-
-          # Extrair seção correspondente do CHANGELOG.md (aceita [2.3.1-STABLE], [2.3.1] ou [v2.3.1])
-          awk -v v1="$REL_VERSION" -v v2="$BASE" -v v3="$TAG" '
-            BEGIN { capture = 0 }
-            /^# \[/ {
-              if (capture) exit
-              if (index($0, "[" v1 "]") > 0 || index($0, "[" v2 "]") > 0 || index($0, "[" v3 "]") > 0) {
-                capture = 1
-              }
-            }
-            capture { print }
-          ' CHANGELOG.md > release_notes.md
-
-          if [ ! -s release_notes.md ]; then
-            LAST_STABLE="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | awk '
-              BEGIN { bm=-1; bn=-1; bp=-1; best="" }
-              /^v[0-9]+\.[0-9]+\.[0-9]+(-STABLE)?$/ {
-                s=$0; sub(/^v/, "", s); sub(/-STABLE$/, "", s); split(s, a, ".")
-                m=a[1]+0; n=a[2]+0; p=a[3]+0
-                if (m>bm || (m==bm && n>bn) || (m==bm && n==bn && p>bp)) { bm=m; bn=n; bp=p; best=$0 }
-              }
-              END { if (best != "") print best }
-            ')"
-            {
-              echo "## NeonX ${TAG} (${REL_VERSION})"
-              echo ""
-              if [ -n "$LAST_STABLE" ]; then
-                echo "### Mudanças desde ${LAST_STABLE}"
-                git log "${LAST_STABLE}..HEAD" --pretty=format:"- %s (%h)" --no-merges
-              else
-                git log -n 20 --pretty=format:"- %s (%h)" --no-merges
-              fi
-              echo ""
-            } > release_notes.md
-          fi
-
-      - name: 🧪 Executar Suíte Completa de Testes & Sanitizers
-        env:
-          VERSION: ${{ steps.meta.outputs.version }}
+      - name: 🛠️ Build e Teste Completo (build.sh --test)
+        shell: bash
         run: |
           ./build.sh --test
-          make sanitize VERSION="$VERSION"
 
-      - name: 🏗️ Compilar Todas as Plataformas (Zig + WASM)
-        env:
-          VERSION: ${{ steps.meta.outputs.version }}
+      - name: 🧱 Validar Makefile (Nativo + Testes)
+        if: runner.os != 'Windows'
+        shell: bash
         run: |
-          ./build.sh --zig-all --wasm
+          make clean test
 
-      - name: 🔍 Verificar Pacotes e Versão do Binário
-        env:
-          EXPECTED_VER: ${{ steps.meta.outputs.version }}
+      - name: 🛡️ Sanitizers (ASan + UBSan no Linux)
+        if: runner.os == 'Linux'
+        shell: bash
         run: |
-          echo "Versão esperada: $EXPECTED_VER"
+          make sanitize
 
-          ./build/neonx_linux-x64 -v --no-ansi | grep -Fq "$EXPECTED_VER"
-          seq 1 200 | ./build/neonx_linux-x64 -S | grep -q "200"
-          test "$(tr -d '[:space:]' < version.txt)" = "$EXPECTED_VER"
-
-          expected_zips=(
-            "bzip/neonx_linux-x64.zip"
-            "bzip/neonx_linux-x86.zip"
-            "bzip/neonx_linux-arm64.zip"
-            "bzip/neonx_linux-arm32.zip"
-            "bzip/neonx_windows-x64.zip"
-            "bzip/neonx_windows-x86.zip"
-            "bzip/neonx_macos-arm64.zip"
-            "bzip/neonx_macos-x64.zip"
-            "bzip/neonx_wasm.zip"
-          )
-          for z in "${expected_zips[@]}"; do
-            if [ ! -s "$z" ]; then
-              echo "Erro: pacote ausente ou vazio: $z"
-              exit 1
-            fi
-          done
-
-          (cd bzip && sha256sum *.zip > SHA256SUMS.txt)
-          ls -lh bzip/
-          cat bzip/SHA256SUMS.txt
-
-      - name: 📦 Salvar Artefatos no Workflow
-        uses: actions/upload-artifact@v4
-        with:
-          name: neonx-release-${{ steps.meta.outputs.version }}
-          path: |
-            bzip/*.zip
-            bzip/SHA256SUMS.txt
-
-      - name: 🔖 Atualizar version.txt e README.md no Repositório e Criar Tag
-        if: github.event_name == 'push' || inputs.create_release
-        env:
-          TAG: ${{ steps.meta.outputs.tag }}
-          REL_VERSION: ${{ steps.meta.outputs.version }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - name: 🧨 Fuzzing Contínuo (libFuzzer no Linux)
+        if: runner.os == 'Linux'
+        shell: bash
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          make fuzz
 
-          printf '%s\n' "$REL_VERSION" > version.txt
-          python3 scripts/update_readme_release.py \
-            --readme README.md \
-            --version "$REL_VERSION" \
-            --tag "$TAG" \
-            --changelog CHANGELOG.md \
-            --notes release_notes.md
+      - name: 🧪 Validação de Versão, Fuzzing Leve e i18n
+        shell: bash
+        run: |
+          BIN="./build/neonx"
+          if [ "${{ runner.os }}" = "Windows" ]; then BIN="./build/neonx.exe"; fi
 
-          git add -f version.txt README.md
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(release): ${TAG} [skip ci]"
-            git push origin "HEAD:${GITHUB_REF_NAME:-main}"
-          fi
+          EXPECTED_VER="$(sh scripts/resolve_version.sh --mode=beta)"
+          ACTUAL_VER="$($BIN -v --no-ansi)"
+          FILE_VER="$(tr -d '[:space:]' < version.txt)"
+          echo "Esperada: $EXPECTED_VER | Binário: $ACTUAL_VER | version.txt: $FILE_VER"
+          printf '%s\n' "$ACTUAL_VER" | grep -Fq "$EXPECTED_VER"
+          test "$FILE_VER" = "$EXPECTED_VER"
 
-          if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
-            git tag -a "$TAG" -m "Release ${TAG} (${REL_VERSION})"
-            git push origin "refs/tags/${TAG}"
-          fi
+          export LC_ALL=en_US.UTF-8 || export LC_ALL=C.UTF-8 || true
+          export LANG=en_US.UTF-8 || export LANG=C.UTF-8 || true
 
-      - name: 🚀 Publicar GitHub Release
-        if: github.event_name == 'push' || inputs.create_release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.meta.outputs.tag }}
-          name: NeonX ${{ steps.meta.outputs.tag }}
-          body_path: release_notes.md
-          draft: false
-          prerelease: false
-          files: |
-            bzip/*.zip
-            bzip/SHA256SUMS.txt
+          # Stream + Preset + Quantização nível 5
+          echo "Stream Test" | $BIN -L --preset matrix --quantized 5 -d 0.1
+
+          # Opacidade extrema + Ângulo + Modo Radial + Escala 0.001..10.0 + -j forçado
+          echo "Visual Test" | $BIN -j 4 -m 5 -o 1.0 -A 359 -s 0.25 -f 1.5 -S
+
+          # Multithreading e renderização multiline modo 2
+          MULTILINE_OUT="$(seq 1 200 | $BIN -j 4 -m 2 -S)"
+          printf '%s\n' "$MULTILINE_OUT" | grep -q "200"
+
+          # Spin redirection
+          SPIN_OUT="$($BIN --spin)"
+          printf '%s\n' "$SPIN_OUT" | grep -q "38;2;"
+
+          # Internacionalização (pt / en)
+          HELP_PT="$($BIN --lang pt --help)"
+          HELP_EN="$($BIN --lang en --help)"
+          printf '%s\n' "$HELP_PT" | grep -qi "uso:"
+          printf '%s\n' "$HELP_EN" | grep -qi "usage:"
+
