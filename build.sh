@@ -273,10 +273,13 @@ compile_tool() {
         elif [[ "$label" == *"macos"* ]]; then
             is_macos="true"
         elif [[ "$label" == *"linux"* ]]; then
-            active_hardening_cflags="$BASE_WARN_CFLAGS -fstack-clash-protection"
             active_hardening_ldflags="-Wl,-z,relro,-z,now -Wl,--as-needed"
             if [[ "$label" == "linux-x64" || "$label" == "linux-x86" ]]; then
-                active_hardening_cflags="$active_hardening_cflags -fcf-protection=full"
+                active_hardening_cflags="$active_hardening_cflags -fstack-clash-protection -fcf-protection=full"
+            elif [[ "$label" == "linux-arm64" ]]; then
+                active_hardening_cflags="$active_hardening_cflags -fstack-clash-protection -Wno-deprecated-non-prototype"
+            elif [[ "$label" == "linux-arm32" ]]; then
+                active_hardening_cflags="$active_hardening_cflags -Wno-deprecated-non-prototype"
             fi
         fi
     fi
@@ -389,12 +392,17 @@ else
 fi
 
 BASE_WARN_CFLAGS="-Wall -Wextra -Wconversion -Wsign-conversion -Wformat=2 -Wno-format-nonliteral"
+if [[ "${WERROR:-0}" == "1" ]]; then
+    BASE_WARN_CFLAGS="$BASE_WARN_CFLAGS -Werror"
+fi
 HARDENING_CFLAGS="$BASE_WARN_CFLAGS"
 if [[ "$CC_BIN" == "clang" ]]; then
     HARDENING_CFLAGS="$HARDENING_CFLAGS -Wno-unused-command-line-argument"
 fi
 if [[ "$OSTYPE" == "linux-gnu"* || "$OSTYPE" == "linux-android"* ]]; then
-    HARDENING_CFLAGS="$HARDENING_CFLAGS -fstack-clash-protection"
+    if [[ "$CC_BIN" != "clang" || "$ARCH" != armv* ]]; then
+        HARDENING_CFLAGS="$HARDENING_CFLAGS -fstack-clash-protection"
+    fi
 fi
 
 HARDENING_LDFLAGS=""

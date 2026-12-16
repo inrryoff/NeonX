@@ -52,6 +52,9 @@ else
 endif
 
 BASE_WARN_CFLAGS := -Wall -Wextra -Wconversion -Wsign-conversion -Wformat=2 -Wno-format-nonliteral
+ifeq ($(WERROR),1)
+  BASE_WARN_CFLAGS += -Werror
+endif
 HARDENING_CFLAGS := $(BASE_WARN_CFLAGS)
 ifeq ($(notdir $(CC)),clang)
   HARDENING_CFLAGS += -Wno-unused-command-line-argument
@@ -75,7 +78,11 @@ ifeq ($(WINDOWS_HOST),1)
   HARDENING_CFLAGS += -D_CRT_SECURE_NO_WARNINGS
   PERF_FLAGS       := $(filter-out -flto,$(PERF_FLAGS)) -D_CRT_SECURE_NO_WARNINGS
 else ifeq ($(UNAME_S),Linux)
-  HARDENING_CFLAGS  += -fstack-clash-protection
+  ifneq ($(notdir $(CC)),clang)
+    HARDENING_CFLAGS += -fstack-clash-protection
+  else ifeq ($(filter armv%,$(UNAME_M)),)
+    HARDENING_CFLAGS += -fstack-clash-protection
+  endif
   ifneq (,$(findstring android,$(shell $(CC) -dumpmachine 2>/dev/null)))
     # Android / Termux bionic
   else
@@ -196,8 +203,8 @@ endef
 
 $(eval $(call ZIG_BUILD_TEMPLATE,linux-x64,x86_64-linux-musl,,$(BASE_WARN_CFLAGS) -fstack-clash-protection -fcf-protection=full,-pthread,-lm))
 $(eval $(call ZIG_BUILD_TEMPLATE,linux-x86,x86-linux-musl,,$(BASE_WARN_CFLAGS) -fstack-clash-protection -fcf-protection=full,-pthread,-lm))
-$(eval $(call ZIG_BUILD_TEMPLATE,linux-arm64,aarch64-linux-musl,,$(BASE_WARN_CFLAGS) -fstack-clash-protection,-pthread,-lm))
-$(eval $(call ZIG_BUILD_TEMPLATE,linux-arm32,arm-linux-musleabihf,,$(BASE_WARN_CFLAGS) -fstack-clash-protection,-pthread,-lm))
+$(eval $(call ZIG_BUILD_TEMPLATE,linux-arm64,aarch64-linux-musl,,$(BASE_WARN_CFLAGS) -fstack-clash-protection -Wno-deprecated-non-prototype,-pthread,-lm))
+$(eval $(call ZIG_BUILD_TEMPLATE,linux-arm32,arm-linux-musleabihf,,$(BASE_WARN_CFLAGS) -Wno-deprecated-non-prototype,-pthread,-lm))
 $(eval $(call ZIG_BUILD_TEMPLATE,windows-x64,x86_64-windows-gnu,.exe,$(BASE_WARN_CFLAGS) -D_CRT_SECURE_NO_WARNINGS,,-lbcrypt))
 $(eval $(call ZIG_BUILD_TEMPLATE,windows-x86,x86-windows-gnu,.exe,$(BASE_WARN_CFLAGS) -D_CRT_SECURE_NO_WARNINGS,,-lbcrypt))
 $(eval $(call ZIG_BUILD_TEMPLATE,macos-arm64,aarch64-macos,,$(BASE_WARN_CFLAGS),-pthread,-lm))

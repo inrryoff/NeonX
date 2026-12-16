@@ -48,7 +48,11 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         run: |
-          make clean test
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            make clean test WERROR=1
+          else
+            make clean test
+          fi
 
       - name: 🛡️ Sanitizers (ASan + UBSan no Linux)
         if: runner.os == 'Linux'
