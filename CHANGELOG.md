@@ -2,6 +2,12 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [2.4.1-STABLE] – 2026
+
+### Adicionado
+- **code** — corrigindo erro no release.yml version: [release]
+- **code** — melhorando gemini para gerar changelog detalhado da versão
+
 # [2.3.0-STABLE] – 2026
 
 ### Adicionado
