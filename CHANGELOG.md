@@ -2,6 +2,31 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [2.4.3-STABLE] – 2026
+
+> Comparação base: `v2.4.2..v2.4.3`
+
+### Adicionado
+
+- **Workflow de Release:** Introduzida a entrada `diff_range` no workflow do GitHub Actions, permitindo especificar manualmente o intervalo de comparação (ex: `v2.4.2..HEAD`) para geração de notas via IA.
+- **Workflow de Release:** Adicionada a opção `skip_bot` (via input ou flag `[skip bot]` no commit) para permitir a compilação de binários sem disparar as atualizações automáticas de `README.md` e `CHANGELOG.md`.
+- **Scripts de Automação:** Implementada lógica de resolução de tags Git no script `update_readme_release.py`, capaz de identificar automaticamente a última versão estável ou converter referências curtas (como "new" ou "2.4.2") em referências válidas do Git.
+
+### Otimizado
+
+- **Geração de Contexto para IA:** O script de atualização agora coleta o `diff` real do código (limitado a 18.000 caracteres) e estatísticas de arquivos (`--stat`), enviando um contexto técnico muito mais rico para o modelo de linguagem.
+- **Filtros de Diff:** Refinados os filtros de exclusão no `diff` para ignorar arquivos binários, assets de imagem, arquivos `.wasm` e o próprio `CHANGELOG.md`, focando a análise apenas em mudanças lógicas.
+
+### Alterado
+
+- **Script de Release:** O `update_readme_release.py` foi extensivamente reescrito para suportar múltiplos provedores de IA (GitHub Models e Gemini) e agora gerencia a atualização do `CHANGELOG.md` de forma programática.
+- **Gerenciamento de Versão:** O processo de commit automático do bot agora inclui explicitamente a atualização do `version.txt` e sincroniza as notas de release geradas entre o GitHub e os arquivos locais.
+
+### Corrigido
+
+- **Configuração do Ambiente:** Ajustado o `.gitignore` para garantir a exclusão correta de diretórios de cache do Python (`__pycache__`) e binários temporários de ferramentas internas (`tools/calc`).
+- **Robustez do Workflow:** Melhorada a extração de mensagens de commit para evitar falhas quando o cabeçalho do commit contém caracteres especiais ou espaços inesperados na definição do `diff`.
+
 # [2.3.0-STABLE] – 2026
 
 ### Adicionado
