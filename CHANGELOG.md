@@ -2,6 +2,16 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [2.4.8-STABLE] – 2026
+
+> Comparação base: `v2.4.7..v2.4.8`
+
+### Corrigido
+- **Workflows / Cross-Compile Zig:** corrigida a compilação cruzada para Linux ARM nos workflows `.github/workflows/release.yml` e `.github/workflows/beta-release.yml` ao substituir a action `goto-bus-stop/setup-zig@v2` (Zig `0.13.0`) por `mlugg/setup-zig@v2` com Zig `0.14.1`.
+
+### Alterado
+- **Workflows / CI-CD:** habilitada a variável de ambiente `WERROR: '1'` nos passos `./build.sh --test` e `./build.sh --zig-all --wasm` dos workflows `.github/workflows/release.yml` e `.github/workflows/beta-release.yml`. Em `.github/workflows/tests.yml`, `WERROR` passou a ser configurado condicionalmente no passo `./build.sh --test` (`1` em runners Linux e `0` nos demais sistemas).
+
 # [2.4.7-STABLE] – 2026
 
 > Comparação base: `v2.4.6..v2.4.7`
