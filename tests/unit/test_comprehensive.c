@@ -44,9 +44,9 @@
 #define DEBUG_PRINT(...) do {} while (0)
 #endif
 
-int total_errors = 0;
+static int total_errors = 0;
 
-void assert_fixed_near(const char* label, int32_t got, int32_t expected, int32_t tolerance, const char* context) {
+static void assert_fixed_near(const char* label, int32_t got, int32_t expected, int32_t tolerance, const char* context) {
     int32_t diff = abs(got - expected);
     if (diff > tolerance) {
         printf(CLR_R "FAIL: %s" CLR_N " | Got: %d (%.4f) | Expected: %d (%.4f) | Diff: %d | Context: %s\n", 
@@ -57,7 +57,7 @@ void assert_fixed_near(const char* label, int32_t got, int32_t expected, int32_t
     }
 }
 
-void assert_int_equal(const char* label, int got, int expected, const char* context) {
+static void assert_int_equal(const char* label, int got, int expected, const char* context) {
     if (got != expected) {
         printf(CLR_R "FAIL: %s" CLR_N " | Got: %d | Expected: %d | Context: %s\n", 
                label, got, expected, context);
@@ -68,7 +68,7 @@ void assert_int_equal(const char* label, int got, int expected, const char* cont
 }
 
 // 1. Testes de Matemática (Ponto Fixo e Overflow)
-void test_math_comprehensive() {
+static void test_math_sin_and_dist(void) {
     printf(CLR_B "=== Testando Matemática (Ponto Fixo & Precisão) ===\n" CLR_N);
     
     // Seno Precision
@@ -109,8 +109,10 @@ void test_math_comprehensive() {
         printf(CLR_R "FAIL: isqrt64(UINT64_MAX)" CLR_N " | Got: %u\n", neonx_isqrt64(UINT64_MAX));
         total_errors++;
     }
+}
 
-    // Unified Fixed-Point, Integer & Hex Parsing
+static void test_fixed_and_int_parsing(void) {
+    // Unified Fixed-Point & Integer Parsing
     bool ok = false;
     int32_t parsed = neonx_str_to_fixed("12.5", &ok);
     assert_int_equal("Parse 12.5 ok", ok ? 1 : 0, 1, "neonx_str_to_fixed valid");
@@ -131,7 +133,9 @@ void test_math_comprehensive() {
     assert_int_equal("Parse int reject float", neonx_str_to_int("1.5", 0, 100, &int_val) ? 1 : 0, 0, "reject 1.5");
     assert_int_equal("Parse int reject neg on pos min", neonx_str_to_int("-5", 1, 100, &int_val) ? 1 : 0, 0, "reject -5 when min=1");
     assert_int_equal("Parse int reject trailing junk", neonx_str_to_int("10 abc", 0, 100, &int_val) ? 1 : 0, 0, "reject '10 abc'");
+}
 
+static void test_rate_and_hex_parsing(void) {
     bool rate_ok = false;
     assert_int_equal("Scaled rate 0.001", neonx_parse_scaled_rate("0.001", &rate_ok), 7, "0.001 -> ~0.0001");
     assert_int_equal("Scaled rate 0.001 ok", rate_ok ? 1 : 0, 1, "0.001 valid");
@@ -153,8 +157,14 @@ void test_math_comprehensive() {
     assert_int_equal("Parse hex B", hb, 32, "B");
 }
 
+static void test_math_comprehensive(void) {
+    test_math_sin_and_dist();
+    test_fixed_and_int_parsing();
+    test_rate_and_hex_parsing();
+}
+
 // 2. Testes de Opacidade e Cores
-void test_render_logic() {
+static void test_render_logic(void) {
     printf(CLR_B "=== Testando Lógica de Renderização & Cores ===\n" CLR_N);
 
     int32_t cx = 100 << FIXED_SHIFT;
@@ -190,7 +200,7 @@ void test_render_logic() {
 }
 
 // 3. Testes de Efeitos (Shaders)
-void test_shaders() {
+static void test_shaders(void) {
     printf(CLR_B "=== Testando Shaders (Efeitos Visuais) ===\n" CLR_N);
 
     int32_t intensity = 0;
@@ -210,7 +220,7 @@ void test_shaders() {
 }
 
 // 4. Testes de CLI (src/core/cli.c)
-void test_cli_parser() {
+static void test_cli_parser(void) {
     printf(CLR_B "=== Testando Parser CLI (cli.c) ===\n" CLR_N);
 
     struct neonx_options opts;
@@ -256,7 +266,7 @@ void test_cli_parser() {
 }
 
 // 5. Testes de desacoplamento entre velocidade (-s) e FPS (-F)
-void test_fps_decoupled_phase() {
+static void test_fps_decoupled_phase(void) {
     printf(CLR_B "=== Testando Fase Baseada em Tempo Real (FPS Desacoplado) ===\n" CLR_N);
 
     /* Em 1 segundo com velocidade padrão (13107 Q16.16/frame@60fps), o avanço total deve ser 60 * 13107 = 786420 */
@@ -277,7 +287,7 @@ void test_fps_decoupled_phase() {
 }
 
 // 6. Testes de -j, Quantização (niveis 0-5), Scanline Wrap e Presets
-void test_threads_quant_and_presets() {
+static void test_threads_quant_and_presets(void) {
     printf(CLR_B "=== Testando -j, Quantização (0-5), Scanline & Presets ===\n" CLR_N);
 
     struct neonx_options opts;

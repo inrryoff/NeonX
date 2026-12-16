@@ -48,11 +48,6 @@ const char* get_msg(enum Mensagem id);
 #define MSG(id) get_msg(id)
 const char* MSG_F(enum Mensagem id, bool disable_ansi);
 
-
-#ifdef _WIN32
-const char* msgs_detect_windows_locale(void);
-#endif
-
 void msgs_init(void);
 void msgs_set_language(const char *lang_code);
 

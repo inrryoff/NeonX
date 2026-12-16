@@ -221,7 +221,6 @@ void neonx_wasm_render_canvas(uint8_t* buffer, int width, int height, int mode, 
     if (!buffer || width <= 0 || height <= 0) return;
     int32_t cx = (int32_t)width << (FIXED_SHIFT - 1);
     int32_t cy = (int32_t)height << (FIXED_SHIFT - 1);
-    int32_t max_dist = neonx_fast_dist_fixed(cx, cy);
 
     for (int y = 0; y < height; y++) {
         int32_t y_fixed = (int32_t)y << FIXED_SHIFT;

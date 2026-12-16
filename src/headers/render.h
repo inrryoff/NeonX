@@ -56,8 +56,8 @@ struct neonx_options {
 };
 
 void load_input_data(struct neonx_options *opts, Content *content_ptr);
-int run_stream_mode(struct neonx_options *opts, Content *content_ptr);
-int run_buffered_mode(struct neonx_options *opts, Content *content_ptr);
+int run_stream_mode(const struct neonx_options *opts, Content *content_ptr);
+int run_buffered_mode(const struct neonx_options *opts, Content *content_ptr);
 void cleanup_and_exit(Content *content_ptr, int exit_code);
 
 #endif

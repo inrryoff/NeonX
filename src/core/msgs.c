@@ -191,7 +191,7 @@ const char* get_msg(enum Mensagem id) {
 }
 
 #ifdef _WIN32
-const char* msgs_detect_windows_locale(void) {
+static const char* msgs_detect_windows_locale(void) {
     LANGID langId = GetUserDefaultUILanguage();
     (void)langId;
     wchar_t wlocaleName[LOCALE_NAME_MAX_LENGTH];
@@ -234,7 +234,7 @@ void msgs_init(void) {
     if (!lang || !*lang) lang = getenv("LC_MESSAGES");
     if (!lang || !*lang) lang = getenv("LANG");
     if (!lang || !*lang) {
-        char *loc = setlocale(LC_ALL, "");
+        const char *loc = setlocale(LC_ALL, "");
         if (loc) lang = loc;
     }
 #endif

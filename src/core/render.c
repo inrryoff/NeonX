@@ -170,37 +170,48 @@ static bool detect_utf8_locale(void) {
     return (rc == 2 && wc == (wchar_t)0x00E9);
 }
 
+static inline bool utf8_cont_valid(const uint8_t *p, size_t len) {
+    for (size_t i = 1; i < len; i++) {
+        if ((p[i] & 0xC0U) != 0x80U) return false;
+    }
+    return true;
+}
+
+static inline bool utf8_cp_valid(uint32_t cp, uint32_t min_cp) {
+    if (cp < min_cp || cp > 0x10FFFFU) return false;
+    return !(cp >= 0xD800U && cp <= 0xDFFFU);
+}
+
 static size_t decode_utf8_seq(const uint8_t *p, size_t avail, uint32_t *out_cp) {
     uint8_t b0 = p[0];
-    if ((b0 & 0xE0) == 0xC0) {
-        if (avail < 2) return 0;
-        uint8_t b1 = p[1];
-        if ((b1 & 0xC0) != 0x80) return (size_t)-1;
-        uint32_t cp = ((uint32_t)(b0 & 0x1F) << 6) | (uint32_t)(b1 & 0x3F);
-        if (cp < 0x80) return (size_t)-1;
-        *out_cp = cp;
-        return 2;
+    size_t len = 0;
+    uint32_t min_cp = 0;
+    uint32_t cp = 0;
+
+    if ((b0 & 0xE0U) == 0xC0U) {
+        len = 2;
+        min_cp = 0x80U;
+        cp = (uint32_t)(b0 & 0x1FU);
+    } else if ((b0 & 0xF0U) == 0xE0U) {
+        len = 3;
+        min_cp = 0x800U;
+        cp = (uint32_t)(b0 & 0x0FU);
+    } else if ((b0 & 0xF8U) == 0xF0U && b0 <= 0xF4U) {
+        len = 4;
+        min_cp = 0x10000U;
+        cp = (uint32_t)(b0 & 0x07U);
+    } else {
+        return (size_t)-1;
     }
-    if ((b0 & 0xF0) == 0xE0) {
-        if (avail < 3) return 0;
-        uint8_t b1 = p[1], b2 = p[2];
-        if ((b1 & 0xC0) != 0x80 || (b2 & 0xC0) != 0x80) return (size_t)-1;
-        uint32_t cp = ((uint32_t)(b0 & 0x0F) << 12) | ((uint32_t)(b1 & 0x3F) << 6) | (uint32_t)(b2 & 0x3F);
-        if (cp < 0x800 || (cp >= 0xD800 && cp <= 0xDFFF)) return (size_t)-1;
-        *out_cp = cp;
-        return 3;
+
+    if (avail < len) return 0;
+    if (!utf8_cont_valid(p, len)) return (size_t)-1;
+    for (size_t i = 1; i < len; i++) {
+        cp = (cp << 6) | (uint32_t)(p[i] & 0x3FU);
     }
-    if ((b0 & 0xF8) == 0xF0 && b0 <= 0xF4) {
-        if (avail < 4) return 0;
-        uint8_t b1 = p[1], b2 = p[2], b3 = p[3];
-        if ((b1 & 0xC0) != 0x80 || (b2 & 0xC0) != 0x80 || (b3 & 0xC0) != 0x80) return (size_t)-1;
-        uint32_t cp = ((uint32_t)(b0 & 0x07) << 18) | ((uint32_t)(b1 & 0x3F) << 12) |
-                      ((uint32_t)(b2 & 0x3F) << 6) | (uint32_t)(b3 & 0x3F);
-        if (cp < 0x10000 || cp > 0x10FFFF) return (size_t)-1;
-        *out_cp = cp;
-        return 4;
-    }
-    return (size_t)-1;
+    if (!utf8_cp_valid(cp, min_cp)) return (size_t)-1;
+    *out_cp = cp;
+    return len;
 }
 
 void load_input_data(struct neonx_options *opts, Content *content_ptr) {
@@ -415,7 +426,6 @@ void load_input_data(struct neonx_options *opts, Content *content_ptr) {
                 size_t seq = decode_utf8_seq(raw + pos, total - pos, &cp);
                 if (seq == 0) {
                     /* Truncated at EOF */
-                    pos = total;
                     break;
                 } else if (seq == (size_t)-1) {
                     if (!ensure_input_pool(content_ptr, &pool_cap, pool_used, 1)) {
@@ -476,7 +486,6 @@ void load_input_data(struct neonx_options *opts, Content *content_ptr) {
                 wchar_t wc = 0;
                 size_t rc = mbrtowc(&wc, (const char *)(raw + pos), total - pos, &mbs);
                 if (rc == (size_t)-2) {
-                    pos = total;
                     break;
                 } else if (rc == (size_t)-1) {
                     memset(&mbs, 0, sizeof(mbs));
@@ -1057,7 +1066,7 @@ static void dispatch_pool_slices(RenderPool *pool, int active_slices) {
 #endif
 }
 
-static bool flush_pool_slices(RenderPool *pool, int active_slices,
+static bool flush_pool_slices(const RenderPool *pool, int active_slices,
                               const char *header, size_t header_len,
                               const char *footer, size_t footer_len,
                               int *err_code) {
@@ -1153,7 +1162,7 @@ static int select_stream_threads(const struct neonx_options *opts, int cpu_cap, 
 }
 
 static int process_stream_batch(RenderPool *pool, WorkerArg args[MAX_RENDER_THREADS],
-                                const struct neonx_options *opts, Content *batch,
+                                const struct neonx_options *opts, const Content *batch,
                                 int cpu_cap, int *line_count, int32_t *phase, size_t batch_chars) {
     if (batch->count <= 0) return 0;
 
@@ -1198,7 +1207,7 @@ static int process_stream_batch(RenderPool *pool, WorkerArg args[MAX_RENDER_THRE
     return 0;
 }
 
-int run_stream_mode(struct neonx_options *opts, Content *content_ptr) {
+int run_stream_mode(const struct neonx_options *opts, Content *content_ptr) {
     bool use_ansi = (opts->color_mode != COLOR_NONE);
     g_tty_escapes_active = use_ansi;
     bool utf8_fast = detect_utf8_locale();
@@ -1522,7 +1531,7 @@ int run_stream_mode(struct neonx_options *opts, Content *content_ptr) {
     return exit_status;
 }
 
-int run_buffered_mode(struct neonx_options *opts, Content *content_ptr) {
+int run_buffered_mode(const struct neonx_options *opts, Content *content_ptr) {
     if (content_ptr->count <= 0) return 0;
 
     g_utf8_fast = detect_utf8_locale();
@@ -1603,7 +1612,7 @@ int run_buffered_mode(struct neonx_options *opts, Content *content_ptr) {
         int32_t phase = neonx_compute_elapsed_phase(opts->phase_fixed, opts->speed_fixed, elapsed_us);
         pool.phase = phase;
 
-        char header[64];
+        char header[64] = {0};
         size_t header_len = 0;
         if (use_ansi) {
             memcpy(header, "\033[?2026h", 8);
@@ -1625,8 +1634,10 @@ int run_buffered_mode(struct neonx_options *opts, Content *content_ptr) {
 
         static const char footer[] = "\033[?2026l";
         size_t footer_len = use_ansi ? 8U : 0U;
+        const char *header_ptr = (header_len > 0) ? header : NULL;
+        const char *footer_ptr = (footer_len > 0) ? footer : NULL;
 
-        if (!flush_pool_slices(&pool, active_slices, header, header_len, footer, footer_len, &exit_code)) {
+        if (!flush_pool_slices(&pool, active_slices, header_ptr, header_len, footer_ptr, footer_len, &exit_code)) {
             break;
         }
 

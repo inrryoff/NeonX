@@ -22,7 +22,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 cd -- "$PROJECT_DIR" || exit 1
 
-BIN_DIR="./build"
+BIN_DIR="${BIN_DIR:-./build}"
 PROJECT_NAME="neonx"
 
 # Cores para saída

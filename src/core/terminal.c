@@ -138,7 +138,7 @@ void show_help(bool disable_ansi) {
     printf("%s", MSG_F(MSG_HELP_TEXT, disable_ansi));
 }
 
-void handle_sigint(int sig) {
+static void handle_sigint(int sig) {
     (void)sig;
     const char *msg = "\033[?7h\033[?25h\033[0m\n";
     #ifndef _WIN32

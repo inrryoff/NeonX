@@ -13,7 +13,9 @@ endif
 SRC_DIR      := src
 CORE_DIR     := $(SRC_DIR)/core
 TOOLS_DIR    := tools
-BUILD_DIR    := build
+BUILD_ROOT   := build
+BUILD_DIR    := $(if $(filter 1,$(SANITIZE)),$(BUILD_ROOT)/sanitize,$(BUILD_ROOT))
+FUZZ_DIR     := $(BUILD_ROOT)/fuzz
 ZIP_DIR      := bzip
 INC_DIR      := $(SRC_DIR)/headers
 
@@ -94,17 +96,21 @@ else ifeq ($(UNAME_S),Linux)
 endif
 
 SAN_FLAGS :=
+TEST_ENV  := BIN_DIR="$(BUILD_DIR)"
 ifeq ($(SANITIZE),1)
   SAN_FLAGS  := -fsanitize=address,undefined -g -O1 -fno-omit-frame-pointer
-  PERF_FLAGS := $(filter-out -flto,$(PERF_FLAGS))
+  PERF_FLAGS := -O1 -fno-omit-frame-pointer -fstack-protector-strong -Wno-unused-result $(if $(filter 1,$(WINDOWS_HOST)),-D_CRT_SECURE_NO_WARNINGS,)
+  TEST_ENV   := BIN_DIR="$(BUILD_DIR)" UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
 endif
 
-CORE_OBJS    := $(BUILD_DIR)/math_fixed_native.o $(BUILD_DIR)/shader_effects_native.o $(BUILD_DIR)/render_core_native.o
-CORE_LIB     := $(BUILD_DIR)/libneonx_core_native.a
-NATIVE_BIN   := $(BUILD_DIR)/$(PROJECT_NAME)$(BIN_EXT)
-CALC_BIN     := $(TOOLS_DIR)/calc$(BIN_EXT)
-HDRS         := $(wildcard $(INC_DIR)/*.h)
-VERSION_STAMP := $(BUILD_DIR)/.version
+CORE_OBJS       := $(BUILD_DIR)/math_fixed_native.o $(BUILD_DIR)/shader_effects_native.o $(BUILD_DIR)/render_core_native.o
+CORE_LIB        := $(BUILD_DIR)/libneonx_core_native.a
+NATIVE_BIN      := $(BUILD_DIR)/$(PROJECT_NAME)$(BIN_EXT)
+CALC_BIN        := $(TOOLS_DIR)/calc$(BIN_EXT)
+HDRS            := $(wildcard $(INC_DIR)/*.h)
+VERSION_STAMP   := $(BUILD_DIR)/.version
+BUILD_CFG       := $(CC)|$(SANITIZE)|$(PORTABLE)|$(WERROR)|$(TUNE_FLAGS)
+BUILD_CFG_STAMP := $(BUILD_DIR)/.build_cfg
 
 .PHONY: all native release calc wasm test sanitize fuzz install uninstall clean help FORCE \
         zig-linux-x64 zig-linux-x86 zig-linux-arm64 zig-linux-arm32 \
@@ -114,13 +120,17 @@ VERSION_STAMP := $(BUILD_DIR)/.version
 all: native calc
 
 release:
-	@$(MAKE) RELEASE=1 all
+	@$(MAKE) RELEASE=1 VERSION="$(VERSION)" all
 
 FORCE:
 
 $(VERSION_STAMP): FORCE | $(BUILD_DIR)
 	@old=""; if [ -f "$@" ]; then old=$$(cat "$@"); fi; \
 	if [ "$$old" != "$(VERSION)" ]; then printf '%s' "$(VERSION)" > "$@"; fi
+
+$(BUILD_CFG_STAMP): FORCE | $(BUILD_DIR)
+	@old=""; if [ -f "$@" ]; then old=$$(cat "$@"); fi; \
+	if [ "$$old" != "$(BUILD_CFG)" ]; then printf '%s' "$(BUILD_CFG)" > "$@"; fi
 
 native: $(NATIVE_BIN)
 	@printf '%s\n' "$(VERSION)" > version.txt
@@ -129,13 +139,14 @@ native: $(NATIVE_BIN)
 $(BUILD_DIR):
 	@mkdir -p $(BUILD_DIR)
 
-$(BUILD_DIR)/%_native.o: $(CORE_DIR)/%.c $(HDRS) | $(BUILD_DIR)
+$(BUILD_DIR)/%_native.o: $(CORE_DIR)/%.c $(HDRS) $(BUILD_CFG_STAMP) | $(BUILD_DIR)
 	$(CC) -c $< -o $@ $(TUNE_FLAGS) $(PERF_FLAGS) $(SAN_FLAGS) $(HARDENING_CFLAGS) $(INCLUDES)
 
 $(CORE_LIB): $(CORE_OBJS)
+	@rm -f $@
 	$(AR) rcs $@ $^
 
-$(NATIVE_BIN): $(CLI_SRCS) $(CORE_LIB) $(HDRS) $(VERSION_STAMP) | $(BUILD_DIR)
+$(NATIVE_BIN): $(CLI_SRCS) $(CORE_LIB) $(HDRS) $(VERSION_STAMP) $(BUILD_CFG_STAMP) | $(BUILD_DIR)
 	$(CC) $(INCLUDES) $(CLI_SRCS) -o $@ $(CORE_LIB) \
 		$(TUNE_FLAGS) $(PERF_FLAGS) $(SAN_FLAGS) $(THREAD_FLAGS) \
 		-DVERSION="\"$(VERSION)\"" \
@@ -163,30 +174,30 @@ test: native calc
 		$(CORE_DIR)/cli.c $(CORE_DIR)/shaders.c $(CORE_LIB_SRCS) $(CORE_DIR)/msgs.c \
 		-o $(BUILD_DIR)/tests/test_unit$(BIN_EXT) \
 		-I$(SRC_DIR) $(MATH_LIB) $(PERF_FLAGS)
-	@$(BUILD_DIR)/tests/test_unit$(BIN_EXT)
+	@$(TEST_ENV) $(BUILD_DIR)/tests/test_unit$(BIN_EXT)
 	$(CC) $(INCLUDES) $(SAN_FLAGS) tests/unit/test_math.c \
 		$(CORE_DIR)/math_fixed.c \
 		-o $(BUILD_DIR)/tests/test_math$(BIN_EXT) \
 		-I$(SRC_DIR) $(MATH_LIB) $(PERF_FLAGS)
-	@$(BUILD_DIR)/tests/test_math$(BIN_EXT)
+	@$(TEST_ENV) $(BUILD_DIR)/tests/test_math$(BIN_EXT)
 	$(CC) $(INCLUDES) $(SAN_FLAGS) -DFUZZ_STANDALONE tests/fuzz/fuzz_parser.c \
 		$(CORE_DIR)/cli.c $(CORE_DIR)/shaders.c $(CORE_LIB_SRCS) $(CORE_DIR)/msgs.c \
 		-o $(BUILD_DIR)/tests/fuzz_smoke$(BIN_EXT) \
 		-I$(SRC_DIR) $(MATH_LIB) $(PERF_FLAGS)
-	@$(BUILD_DIR)/tests/fuzz_smoke$(BIN_EXT)
+	@$(TEST_ENV) $(BUILD_DIR)/tests/fuzz_smoke$(BIN_EXT)
 	@chmod +x tests/integration_test.sh
-	@./tests/integration_test.sh
+	@$(TEST_ENV) ./tests/integration_test.sh
 
 sanitize:
-	$(MAKE) SANITIZE=1 clean test
+	$(MAKE) SANITIZE=1 VERSION="$(VERSION)" test
 
-fuzz: | $(BUILD_DIR)
-	@mkdir -p $(BUILD_DIR)/tests
+fuzz:
+	@mkdir -p $(FUZZ_DIR)
 	clang -fsanitize=fuzzer,address,undefined -g -O1 -fno-omit-frame-pointer \
 		$(INCLUDES) -I$(SRC_DIR) $(BASE_WARN_CFLAGS) \
 		tests/fuzz/fuzz_parser.c $(CORE_DIR)/cli.c $(CORE_DIR)/shaders.c $(CORE_LIB_SRCS) $(CORE_DIR)/msgs.c \
-		-o $(BUILD_DIR)/tests/fuzz_parser$(BIN_EXT) $(MATH_LIB)
-	@$(BUILD_DIR)/tests/fuzz_parser$(BIN_EXT) -max_total_time=10 -runs=100000 -print_final_stats=1
+		-o $(FUZZ_DIR)/fuzz_parser$(BIN_EXT) $(MATH_LIB)
+	@UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 $(FUZZ_DIR)/fuzz_parser$(BIN_EXT) -max_total_time=10 -runs=100000 -print_final_stats=1
 
 # Optional Zig cross-compilation targets (matches build.sh)
 define ZIG_BUILD_TEMPLATE
@@ -227,7 +238,7 @@ uninstall:
 	@echo "✓ Removido de $(BINDIR)/$(PROJECT_NAME)$(BIN_EXT)"
 
 clean:
-	@rm -rf $(BUILD_DIR) $(ZIP_DIR) $(TOOLS_DIR)/calc $(TOOLS_DIR)/calc.exe
+	@rm -rf $(BUILD_ROOT) $(ZIP_DIR) $(TOOLS_DIR)/calc $(TOOLS_DIR)/calc.exe
 
 help:
 	@echo "NeonX Makefile ($(VERSION)):"

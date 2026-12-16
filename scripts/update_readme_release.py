@@ -526,6 +526,19 @@ def _call_gemini_raw(model_id: str, prompt: str, api_key: str, with_thinking_zer
         return None, None, _http_err_detail(exc)
 
 
+def _try_gemini_model(model_id: str, prompt: str, api_key: str, max_tokens: int) -> tuple[str | None, int | None, str]:
+    text, status, err = _call_gemini_raw(model_id, prompt, api_key, with_thinking_zero=True, max_tokens=max_tokens)
+    if status == 400 and "thinking" in err.lower():
+        return _call_gemini_raw(model_id, prompt, api_key, with_thinking_zero=False, max_tokens=max_tokens)
+    return text, status, err
+
+
+def _append_discovered_models(queue: list[str], tried: set[str], api_key: str) -> None:
+    for dm in _discover_gemini_models(api_key)[:5]:
+        if dm not in tried and dm not in queue:
+            queue.append(dm)
+
+
 def _gemini_generate(prompt: str, api_key: str, max_tokens: int = 1200) -> str | None:
     env_model = os.environ.get("GEMINI_MODEL", "").strip()
     seed_models = ([env_model] if env_model else []) + [
@@ -535,7 +548,7 @@ def _gemini_generate(prompt: str, api_key: str, max_tokens: int = 1200) -> str |
         "gemini-2.5-flash-lite",
     ]
     tried: set[str] = set()
-    discovered: list[str] | None = None
+    discovered_done = False
     queue = list(dict.fromkeys(seed_models))
 
     while queue:
@@ -544,24 +557,16 @@ def _gemini_generate(prompt: str, api_key: str, max_tokens: int = 1200) -> str |
             continue
         tried.add(model_id)
 
-        text, status, err = _call_gemini_raw(model_id, prompt, api_key, with_thinking_zero=True, max_tokens=max_tokens)
-        if status == 400 and "thinking" in err.lower():
-            text, status, err = _call_gemini_raw(model_id, prompt, api_key, with_thinking_zero=False, max_tokens=max_tokens)
-
+        text, status, err = _try_gemini_model(model_id, prompt, api_key, max_tokens)
         if text:
             print(f"[gemini-api] Modelo usado: {model_id}")
             return text
-
         if status in (401, 403):
             print(f"[gemini-api] Chave sem permissão ({err}).", file=sys.stderr)
             return None
-
-        if status == 404 and discovered is None:
-            discovered = _discover_gemini_models(api_key)
-            if discovered:
-                for dm in discovered[:5]:
-                    if dm not in tried and dm not in queue:
-                        queue.append(dm)
+        if status == 404 and not discovered_done:
+            discovered_done = True
+            _append_discovered_models(queue, tried, api_key)
         elif err:
             print(f"[gemini-api] Falha em {model_id}: {err}", file=sys.stderr)
 
@@ -608,7 +613,14 @@ def trim_sentence(text: str, max_len: int = 135) -> str:
     return f"{cut}…"
 
 
-def summarize_fallback(version: str, source_text: str) -> list[str]:
+def _parse_commit_fallback_item(msg: str) -> tuple[str, str]:
+    if ":" in msg and len(msg.split(":", 1)[0]) <= 24:
+        prefix, rest = msg.split(":", 1)
+        return prefix.strip(), trim_sentence(rest.strip())
+    return trim_sentence(msg, 64), ""
+
+
+def _collect_fallback_sections(source_text: str) -> dict[str, list[tuple[str, str]]]:
     sections: dict[str, list[tuple[str, str]]] = {}
     current_sec = "Geral"
     for raw in source_text.splitlines():
@@ -628,24 +640,26 @@ def summarize_fallback(version: str, source_text: str) -> list[str]:
         cm = re.match(r"^-\s+(.+?)(?:\s+\([0-9a-f]{7,}\))?$", s)
         if cm and not s.startswith("- **") and current_sec != "Arquivos modificados (--stat)":
             msg = cm.group(1).strip()
-            if msg.lower().startswith("chore(release):"):
-                continue
-            if ":" in msg and len(msg.split(":", 1)[0]) <= 24:
-                prefix, rest = msg.split(":", 1)
-                sections.setdefault(current_sec, []).append((prefix.strip(), trim_sentence(rest.strip())))
-            else:
-                sections.setdefault(current_sec, []).append((trim_sentence(msg, 64), ""))
+            if not msg.lower().startswith("chore(release):"):
+                sections.setdefault(current_sec, []).append(_parse_commit_fallback_item(msg))
+    return sections
 
+
+def _pick_round_robin(sections: dict[str, list[tuple[str, str]]], limit: int = 5) -> list[tuple[str, str]]:
     picked: list[tuple[str, str]] = []
     sec_lists = [items[:] for items in sections.values() if items]
-    while len(picked) < 5 and any(sec_lists):
+    while len(picked) < limit and any(sec_lists):
         for lst in sec_lists:
-            if lst and len(picked) < 5:
+            if lst and len(picked) < limit:
                 picked.append(lst.pop(0))
+    return picked
 
+
+def summarize_fallback(version: str, source_text: str) -> list[str]:
+    sections = _collect_fallback_sections(source_text)
+    picked = _pick_round_robin(sections, limit=5)
     if not picked:
         return [f"- **Versão {version}** — atualizações de estabilidade, desempenho e correções gerais"]
-
     return [f"- **{title}** — {desc}" if desc else f"- **{title}**" for title, desc in picked]
 
 
@@ -690,6 +704,28 @@ def build_changelog_fallback(version: str, source_text: str) -> str:
     return "\n".join(out).strip()
 
 
+def _find_existing_block_bounds(lines: list[str], targets: set[str]) -> tuple[int, int]:
+    start_idx = -1
+    for i, line in enumerate(lines):
+        if not re.match(r"^#\s+\[", line):
+            continue
+        if start_idx == -1:
+            if any(t in line for t in targets):
+                start_idx = i
+        else:
+            return start_idx, i
+    return start_idx, len(lines)
+
+
+def _find_changelog_insert_idx(lines: list[str]) -> int:
+    for i, line in enumerate(lines):
+        if line.startswith("# Changelog") or line.startswith("Todas as") or not line.strip():
+            continue
+        if line.startswith("# ["):
+            return i
+    return 0
+
+
 def replace_or_prepend_changelog_section(
     changelog_text: str,
     version: str,
@@ -699,40 +735,20 @@ def replace_or_prepend_changelog_section(
     replace_existing: bool = False,
 ) -> str:
     year = datetime.now(timezone.utc).year
-    header = f"# [{version}] – {year}"
     meta_note = f"> Comparação base: `{diff_label}`\n\n" if ".." in diff_label else ""
     cleaned_body = re.sub(r"^(?:>\s*Comparação base:[^\n]*\n+)+", "", section_content.strip())
-    new_block = f"{header}\n\n{meta_note}{cleaned_body}\n"
+    new_block = f"# [{version}] – {year}\n\n{meta_note}{cleaned_body}\n"
 
     lines = changelog_text.splitlines()
     if replace_existing:
-        base = tag.lstrip("v")
-        targets = {f"[{version}]", f"[{base}]", f"[{tag}]"}
-        start_idx = -1
-        end_idx = len(lines)
-        for i, line in enumerate(lines):
-            if re.match(r"^#\s+\[", line):
-                if start_idx == -1:
-                    if any(t in line for t in targets):
-                        start_idx = i
-                else:
-                    end_idx = i
-                    break
+        targets = {f"[{version}]", f"[{tag.lstrip('v')}]", f"[{tag}]"}
+        start_idx, end_idx = _find_existing_block_bounds(lines, targets)
         if start_idx != -1:
             prefix = "\n".join(lines[:start_idx]).rstrip()
             suffix = "\n".join(lines[end_idx:]).lstrip()
-            if suffix:
-                return f"{prefix}\n\n{new_block}\n{suffix}"
-            return f"{prefix}\n\n{new_block}"
+            return f"{prefix}\n\n{new_block}\n{suffix}" if suffix else f"{prefix}\n\n{new_block}"
 
-    insert_idx = 0
-    for i, line in enumerate(lines):
-        if line.startswith("# Changelog") or line.startswith("Todas as") or line.strip() == "":
-            continue
-        if line.startswith("# ["):
-            insert_idx = i
-            break
-
+    insert_idx = _find_changelog_insert_idx(lines)
     if insert_idx == 0:
         return changelog_text.rstrip() + f"\n\n{new_block}"
 
@@ -768,7 +784,7 @@ def update_readme_content(readme_text: str, version: str, bullets: list[str]) ->
     return updated
 
 
-def main() -> int:
+def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Automate NeonX CHANGELOG.md, README.md, and release notes.")
     parser.add_argument(
         "--mode",
@@ -785,125 +801,97 @@ def main() -> int:
     parser.add_argument("--diff-range", default="", help="Optional range from commit e.g. '2.3.0..new'")
     parser.add_argument("--no-ai", action="store_true", help="Skip remote AI APIs and use local summarizer")
     parser.add_argument("--dry-run", action="store_true", help="Preview output without writing files")
-    args = parser.parse_args()
+    return parser.parse_args()
 
-    readme_path = Path(args.readme)
-    if not readme_path.is_file():
-        print(f"Erro: {readme_path} não encontrado.", file=sys.stderr)
-        return 1
 
-    repo_dir = readme_path.resolve().parent
-    changelog_path = Path(args.changelog)
-    cl_version = args.tag.lstrip("v") if args.mode == "beta" else args.version
-    current_base = args.tag.lstrip("v")
-
-    existing_cl_section = ""
-    if changelog_path.is_file():
-        existing_cl_section = extract_changelog_section(
-            changelog_path.read_text(encoding="utf-8"), cl_version, args.tag
-        )
-
-    base_ref, head_ref, diff_label = resolve_diff_endpoints(
-        repo_dir,
-        args.diff_range,
-        args.tag,
-        current_base,
-        mode=args.mode,
-        has_existing_section=bool(existing_cl_section),
-    )
-    print(f"[neonx-bot] Modo: {args.mode} | Versão: {cl_version} | Comparação: {diff_label}")
-
-    diff_context = collect_repo_diff_context(
-        repo_dir,
-        base_ref,
-        head_ref,
-        diff_label,
-        include_readme=(args.mode == "update-current"),
-    )
-    notes_fallback = ""
-    notes_path = Path(args.notes)
-    if notes_path.is_file():
-        notes_fallback = notes_path.read_text(encoding="utf-8").strip()
-
-    raw_context = diff_context or notes_fallback or existing_cl_section
-    gh_token = "" if args.no_ai else os.environ.get("GITHUB_TOKEN", "").strip()
-    gemini_key = "" if args.no_ai else os.environ.get("GEMINI_API_KEY", "").strip()
-
-    if not args.no_ai:
-        print(f"[neonx-bot] GitHub Models (GITHUB_TOKEN): {'sim' if gh_token else 'não'}")
-        print(f"[neonx-bot] Gemini API (GEMINI_API_KEY): {'sim' if gemini_key else 'não'}")
-
-    # 1. Generate or update CHANGELOG.md section
-    changelog_section = existing_cl_section
-    cl_method = "manual-changelog"
-    should_generate_cl = (not existing_cl_section) or (args.mode == "update-current")
-
-    if should_generate_cl:
-        if args.mode == "update-current" and existing_cl_section and diff_context:
-            if not args.no_ai:
-                prompt_cl = build_update_current_changelog_prompt(
-                    cl_version, diff_label, existing_cl_section, diff_context
-                )
-                ai_cl, cl_method = _run_ai_with_priority(
-                    prompt_cl, gh_token, gemini_key, validate_changelog_markdown, max_tokens=1800
-                )
-                if ai_cl:
-                    changelog_section = ai_cl
-                else:
-                    cl_method = "preserve-plus-local"
-                    extra_local = build_changelog_fallback(cl_version, diff_context)
-                    changelog_section = f"{existing_cl_section}\n\n{extra_local}"
-            else:
-                cl_method = "preserve-plus-local"
-                extra_local = build_changelog_fallback(cl_version, diff_context)
-                changelog_section = f"{existing_cl_section}\n\n{extra_local}"
-        elif raw_context and not args.no_ai:
-            prompt_cl = build_changelog_prompt(
-                cl_version, diff_label, raw_context, is_beta=(args.mode == "beta")
-            )
+def _generate_changelog_section(
+    args: argparse.Namespace,
+    cl_version: str,
+    diff_label: str,
+    existing_cl_section: str,
+    diff_context: str,
+    raw_context: str,
+    gh_token: str,
+    gemini_key: str,
+) -> tuple[str, str]:
+    if args.mode == "update-current" and existing_cl_section and diff_context:
+        if not args.no_ai:
+            prompt_cl = build_update_current_changelog_prompt(cl_version, diff_label, existing_cl_section, diff_context)
             ai_cl, cl_method = _run_ai_with_priority(
-                prompt_cl, gh_token, gemini_key, validate_changelog_markdown, max_tokens=1600
+                prompt_cl, gh_token, gemini_key, validate_changelog_markdown, max_tokens=1800
             )
-            changelog_section = ai_cl or build_changelog_fallback(cl_version, raw_context)
-        else:
-            changelog_section = existing_cl_section or build_changelog_fallback(cl_version, raw_context)
-            cl_method = "fallback-local"
+            if ai_cl:
+                return ai_cl, cl_method
+        extra_local = build_changelog_fallback(cl_version, diff_context)
+        return f"{existing_cl_section}\n\n{extra_local}", "preserve-plus-local"
 
-        print(f"[changelog-bot] Seção ({cl_version}) via: {cl_method}")
-        if changelog_path.is_file() and not args.dry_run:
-            cl_orig = changelog_path.read_text(encoding="utf-8")
-            cl_new = replace_or_prepend_changelog_section(
-                cl_orig,
-                cl_version,
-                args.tag,
-                changelog_section,
-                diff_label,
-                replace_existing=(args.mode == "update-current" and bool(existing_cl_section)),
-            )
-            if cl_new != cl_orig:
-                changelog_path.write_text(cl_new, encoding="utf-8")
-                print(f"[changelog-bot] {changelog_path} atualizado para {cl_version}")
+    if raw_context and not args.no_ai:
+        prompt_cl = build_changelog_prompt(cl_version, diff_label, raw_context, is_beta=(args.mode == "beta"))
+        ai_cl, cl_method = _run_ai_with_priority(
+            prompt_cl, gh_token, gemini_key, validate_changelog_markdown, max_tokens=1600
+        )
+        return (ai_cl or build_changelog_fallback(cl_version, raw_context)), cl_method
 
-    # 2. Generate concise README.md bullets (skipped on beta to keep README on STABLE)
-    bullets: list[str] = []
-    if args.mode != "beta":
-        readme_source = changelog_section or raw_context
-        bullets_ai: list[str] | None = None
-        readme_method = "fallback-local"
-        if readme_source and not args.no_ai:
-            prompt_rm = build_readme_prompt(cl_version, diff_label, readme_source)
-            bullets_ai, readme_method = _run_ai_with_priority(
-                prompt_rm, gh_token, gemini_key, validate_readme_bullets, max_tokens=700
-            )
-        bullets = bullets_ai or summarize_fallback(cl_version, readme_source)
-        print(f"[readme-bot] Resumo README gerado via: {readme_method} ({len(bullets)} itens)")
+    return (existing_cl_section or build_changelog_fallback(cl_version, raw_context)), "fallback-local"
 
-    if args.dry_run:
-        print("\n=== CHANGELOG GERADO ===\n" + changelog_section)
-        if bullets:
-            print("\n=== README NOVIDADES ===\n" + "\n".join(bullets))
-        return 0
 
+def _write_changelog_if_needed(
+    changelog_path: Path,
+    cl_version: str,
+    tag: str,
+    changelog_section: str,
+    diff_label: str,
+    replace_existing: bool,
+) -> None:
+    if not changelog_path.is_file():
+        return
+    cl_orig = changelog_path.read_text(encoding="utf-8")
+    cl_new = replace_or_prepend_changelog_section(
+        cl_orig, cl_version, tag, changelog_section, diff_label, replace_existing=replace_existing
+    )
+    if cl_new != cl_orig:
+        changelog_path.write_text(cl_new, encoding="utf-8")
+        print(f"[changelog-bot] {changelog_path} atualizado para {cl_version}")
+
+
+def _generate_readme_bullets(
+    args: argparse.Namespace,
+    cl_version: str,
+    diff_label: str,
+    readme_source: str,
+    gh_token: str,
+    gemini_key: str,
+) -> list[str]:
+    bullets_ai: list[str] | None = None
+    readme_method = "fallback-local"
+    if readme_source and not args.no_ai:
+        prompt_rm = build_readme_prompt(cl_version, diff_label, readme_source)
+        bullets_ai, readme_method = _run_ai_with_priority(
+            prompt_rm, gh_token, gemini_key, validate_readme_bullets, max_tokens=700
+        )
+    bullets = bullets_ai or summarize_fallback(cl_version, readme_source)
+    print(f"[readme-bot] Resumo README gerado via: {readme_method} ({len(bullets)} itens)")
+    return bullets
+
+
+def _resolve_tokens(no_ai: bool) -> tuple[str, str]:
+    if no_ai:
+        return "", ""
+    gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
+    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    print(f"[neonx-bot] GitHub Models (GITHUB_TOKEN): {'sim' if gh_token else 'não'}")
+    print(f"[neonx-bot] Gemini API (GEMINI_API_KEY): {'sim' if gemini_key else 'não'}")
+    return gh_token, gemini_key
+
+
+def _write_final_outputs(
+    args: argparse.Namespace,
+    readme_path: Path,
+    cl_version: str,
+    diff_label: str,
+    changelog_section: str,
+    bullets: list[str],
+) -> None:
     if args.mode != "beta":
         orig_readme = readme_path.read_text(encoding="utf-8")
         new_readme = update_readme_content(orig_readme, cl_version, bullets)
@@ -913,14 +901,80 @@ def main() -> int:
 
     if args.write_notes:
         kind_label = f" (Beta — {args.version})" if args.mode == "beta" else f" ({args.version})"
-        header_line = f"## NeonX {args.tag}{kind_label}"
         range_line = f"\n> Comparação: `{diff_label}`\n" if ".." in diff_label else "\n"
         Path(args.write_notes).write_text(
-            f"{header_line}\n{range_line}\n{changelog_section}\n",
-            encoding="utf-8",
+            f"## NeonX {args.tag}{kind_label}\n{range_line}\n{changelog_section}\n", encoding="utf-8"
         )
         print(f"[neonx-bot] Notas atualizadas em {args.write_notes}")
 
+
+def _load_diff_and_notes(
+    args: argparse.Namespace,
+    repo_dir: Path,
+    cl_version: str,
+    existing_cl_section: str,
+) -> tuple[str, str, str]:
+    base_ref, head_ref, diff_label = resolve_diff_endpoints(
+        repo_dir, args.diff_range, args.tag, args.tag.lstrip("v"),
+        mode=args.mode, has_existing_section=bool(existing_cl_section),
+    )
+    print(f"[neonx-bot] Modo: {args.mode} | Versão: {cl_version} | Comparação: {diff_label}")
+
+    diff_context = collect_repo_diff_context(
+        repo_dir, base_ref, head_ref, diff_label, include_readme=(args.mode == "update-current")
+    )
+    notes_path = Path(args.notes)
+    notes_fallback = notes_path.read_text(encoding="utf-8").strip() if notes_path.is_file() else ""
+    raw_context = diff_context or notes_fallback or existing_cl_section
+    return diff_label, diff_context, raw_context
+
+
+def main() -> int:
+    args = _parse_args()
+    readme_path = Path(args.readme)
+    if not readme_path.is_file():
+        print(f"Erro: {readme_path} não encontrado.", file=sys.stderr)
+        return 1
+
+    repo_dir = readme_path.resolve().parent
+    changelog_path = Path(args.changelog)
+    cl_version = args.tag.lstrip("v") if args.mode == "beta" else args.version
+    existing_cl_section = (
+        extract_changelog_section(changelog_path.read_text(encoding="utf-8"), cl_version, args.tag)
+        if changelog_path.is_file()
+        else ""
+    )
+
+    diff_label, diff_context, raw_context = _load_diff_and_notes(
+        args, repo_dir, cl_version, existing_cl_section
+    )
+    gh_token, gemini_key = _resolve_tokens(args.no_ai)
+
+    changelog_section = existing_cl_section
+    if (not existing_cl_section) or (args.mode == "update-current"):
+        changelog_section, cl_method = _generate_changelog_section(
+            args, cl_version, diff_label, existing_cl_section, diff_context, raw_context, gh_token, gemini_key
+        )
+        print(f"[changelog-bot] Seção ({cl_version}) via: {cl_method}")
+        if not args.dry_run:
+            _write_changelog_if_needed(
+                changelog_path, cl_version, args.tag, changelog_section, diff_label,
+                replace_existing=(args.mode == "update-current" and bool(existing_cl_section)),
+            )
+
+    bullets = (
+        _generate_readme_bullets(args, cl_version, diff_label, changelog_section or raw_context, gh_token, gemini_key)
+        if args.mode != "beta"
+        else []
+    )
+
+    if args.dry_run:
+        print("\n=== CHANGELOG GERADO ===\n" + changelog_section)
+        if bullets:
+            print("\n=== README NOVIDADES ===\n" + "\n".join(bullets))
+        return 0
+
+    _write_final_outputs(args, readme_path, cl_version, diff_label, changelog_section, bullets)
     return 0
 
 

@@ -267,7 +267,7 @@ static void print_help(void) {
 // ── gerador procedural de espectro ─────────────────────────────────────────
 
 static int32_t calc_sine_offset(int color_val) {
-    float normalized = (color_val - 128.0f) / 127.0f;
+    float normalized = ((float)color_val - 128.0f) / 127.0f;
     if (normalized > 1.0f) normalized = 1.0f;
     if (normalized < -1.0f) normalized = -1.0f;
     float rads = acosf(normalized);
@@ -307,28 +307,21 @@ static int cmp_luma(const void *a, const void *b) {
     return 0;
 }
 
-static void generate_spectrum(const char *family, int count) {
-    float base_hue = 0.0f;
-
-    if      (strcmp(family, "red")    == 0) base_hue =   0.0f;
-    else if (strcmp(family, "orange") == 0) base_hue =  30.0f;
-    else if (strcmp(family, "yellow") == 0) base_hue =  60.0f;
-    else if (strcmp(family, "green")  == 0) base_hue = 120.0f;
-    else if (strcmp(family, "cyan")   == 0) base_hue = 180.0f;
-    else if (strcmp(family, "blue")   == 0) base_hue = 240.0f;
-    else if (strcmp(family, "purple") == 0) base_hue = 280.0f;
-    else if (strcmp(family, "pink")   == 0) base_hue = 320.0f;
-    else {
-        printf("\n  Família não suportada. Use: red, orange, yellow, green, cyan, blue, purple, pink.\n\n");
-        return;
+static bool lookup_spectrum_hue(const char *family, float *out_hue) {
+    static const struct { const char *name; float hue; } map[] = {
+        {"red", 0.0f}, {"orange", 30.0f}, {"yellow", 60.0f}, {"green", 120.0f},
+        {"cyan", 180.0f}, {"blue", 240.0f}, {"purple", 280.0f}, {"pink", 320.0f}
+    };
+    for (size_t i = 0; i < sizeof(map) / sizeof(map[0]); i++) {
+        if (strcmp(family, map[i].name) == 0) {
+            *out_hue = map[i].hue;
+            return true;
+        }
     }
+    return false;
+}
 
-    if (count < 1) count = 1;
-    if (count > 1000) count = 1000;
-
-    GenEntry *entries = (GenEntry *)malloc((size_t)count * sizeof(GenEntry));
-    if (!entries) { printf("\n  Erro de memória.\n\n"); return; }
-
+static void populate_spectrum_entries(GenEntry *entries, int count, float base_hue) {
     for (int i = 0; i < count; i++) {
         /* hue FIXO — só lightness varia de 0.08 (preto) a 0.88 (branco) */
         float l = 0.08f + 0.80f * (float)i / (float)(count > 1 ? count - 1 : 1);
@@ -352,9 +345,24 @@ static void generate_spectrum(const char *family, int count) {
         /* lightness HSL: (max+min)/2 */
         int mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
         int mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
-        entries[i].luma = (mx + mn) / (2.0f * 255.0f);
+        entries[i].luma = (float)(mx + mn) / (2.0f * 255.0f);
+    }
+}
+
+static void generate_spectrum(const char *family, int count) {
+    float base_hue = 0.0f;
+    if (!lookup_spectrum_hue(family, &base_hue)) {
+        printf("\n  Família não suportada. Use: red, orange, yellow, green, cyan, blue, purple, pink.\n\n");
+        return;
     }
 
+    if (count < 1) count = 1;
+    if (count > 1000) count = 1000;
+
+    GenEntry *entries = (GenEntry *)malloc((size_t)count * sizeof(GenEntry));
+    if (!entries) { printf("\n  Erro de memória.\n\n"); return; }
+
+    populate_spectrum_entries(entries, count, base_hue);
     /* ordena do mais escuro ao mais claro (já deve estar em ordem, mas garante) */
     qsort(entries, (size_t)count, sizeof(GenEntry), cmp_luma);
 
