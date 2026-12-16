@@ -63,7 +63,7 @@ if command -v git >/dev/null 2>&1 && git -C "$REPO_DIR" rev-parse --is-inside-wo
     fi
 
     SHORT_SHA="$(git -C "$REPO_DIR" rev-parse --short=7 HEAD 2>/dev/null || echo "nogit")"
-    DIRTY="$(git -C "$REPO_DIR" status --porcelain --untracked-files=no -- ':!version.txt' 2>/dev/null || true)"
+    DIRTY="$(git -C "$REPO_DIR" -c core.fileMode=false status --porcelain --untracked-files=no -- ':!version.txt' 2>/dev/null || true)"
 fi
 
 MAJ="${BASE_VER%%.*}"
@@ -130,7 +130,7 @@ else
     STAMP="$(date -u +%Y%m%d%H%M%S 2>/dev/null || echo dev)"
     BETA_TAG="v${TARGET_BASE}-beta.${COMMITS}"
     if [ "$IN_GIT" = "1" ]; then
-        if [ -n "${CI:-}" ] && [ -z "$DIRTY" ]; then
+        if [ -n "${CI:-}" ]; then
             BETA_VER="${TARGET_BASE}-beta.${COMMITS}+${SHORT_SHA}"
         else
             BETA_VER="${TARGET_BASE}-beta.${COMMITS}+${SHORT_SHA}.${STAMP}"

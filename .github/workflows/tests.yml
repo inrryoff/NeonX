@@ -69,8 +69,11 @@ jobs:
           if [ "${{ runner.os }}" = "Windows" ]; then BIN="./build/neonx.exe"; fi
 
           EXPECTED_VER="$(sh scripts/resolve_version.sh --mode=beta)"
-          $BIN -v --no-ansi | grep -Fq "$EXPECTED_VER"
-          test "$(tr -d '[:space:]' < version.txt)" = "$EXPECTED_VER"
+          ACTUAL_VER="$($BIN -v --no-ansi)"
+          FILE_VER="$(tr -d '[:space:]' < version.txt)"
+          echo "Esperada: $EXPECTED_VER | Binário: $ACTUAL_VER | version.txt: $FILE_VER"
+          printf '%s\n' "$ACTUAL_VER" | grep -Fq "$EXPECTED_VER"
+          test "$FILE_VER" = "$EXPECTED_VER"
 
           export LC_ALL=en_US.UTF-8 || export LC_ALL=C.UTF-8 || true
           export LANG=en_US.UTF-8 || export LANG=C.UTF-8 || true
@@ -82,11 +85,15 @@ jobs:
           echo "Visual Test" | $BIN -j 4 -m 5 -o 1.0 -A 359 -s 0.25 -f 1.5 -S
 
           # Multithreading e renderização multiline modo 2
-          seq 1 200 | $BIN -j 4 -m 2 -S | grep -q "200"
+          MULTILINE_OUT="$(seq 1 200 | $BIN -j 4 -m 2 -S)"
+          printf '%s\n' "$MULTILINE_OUT" | grep -q "200"
 
           # Spin redirection
-          $BIN --spin | grep -q "38;2;"
+          SPIN_OUT="$($BIN --spin)"
+          printf '%s\n' "$SPIN_OUT" | grep -q "38;2;"
 
           # Internacionalização (pt / en)
-          $BIN --lang pt --help | grep -qi "uso:"
-          $BIN --lang en --help | grep -qi "usage:"
+          HELP_PT="$($BIN --lang pt --help)"
+          HELP_EN="$($BIN --lang en --help)"
+          printf '%s\n' "$HELP_PT" | grep -qi "uso:"
+          printf '%s\n' "$HELP_EN" | grep -qi "usage:"
