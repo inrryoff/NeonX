@@ -319,13 +319,14 @@ echo "NeonX Engine" | neonx --preset synthwave -S
 | `-o [0-1]` | Opacidade horizontal / suavidade | `0.0` |
 | `-O [0-1]` | Opacidade vertical (fading topo/base) | `0.0` |
 | `-F [fps]` | Taxa de quadros por segundo (até 360) | `60` |
+| `-j [threads]` | Força nº de threads (`1–64`), ignorando trava de texto curto | automático |
 | `-L` | Modo stream (linha a linha, ideal para `tail -f`) | desligado |
 | `--fo [0-1]` | Modo fosco (reduz vivacidade) | `0` |
 | `--preset [nome]` | Aplica um preset temático (ver tabela abaixo) | — |
 | `--color1 [hex]` | Cor inicial do gradiente (ex: `#FF0000`) | — |
 | `--color2 [hex]` | Cor final do gradiente (ex: `#FFA500`) | — |
 | `-c1 [hex]`, `-c2 [hex]` | Atalhos para `--color1` e `--color2` | — |
-| `--quantized, -q` | Quantização de cores (maior performance) | desligado |
+| `--quantized, -q [1-5]` | Quantização de cores (`1`=suave até `5`=agressivo; sem arg=`2`) | desligado (24-bit) |
 | `--no-ansi` | Desativa cores ANSI na saída | desligado |
 | `--spin` | Gera apenas códigos ANSI puros (para scripts) | desligado |
 | `--lang [código]` | Força o idioma (`pt`, `en`) | automático |
@@ -351,35 +352,35 @@ Presets marcados com ★ usam gradiente fixo entre duas cores exatas (sem paleta
 |---|---|---|---|
 | cyberpunk | 0 (horizontal) | Arco-íris tradicional | 45° |
 | retro | 4 (ondas) | Tons quentes vermelho/laranja | — |
-| matrix | 10 (matrix) | Verde com scanlines | 90° |
-| sunset | 1 (sunset) | Tons quentes pôr-do-sol | 30° |
+| matrix ★ | 10 (matrix) | Verde com scanlines | 90° |
+| sunset ★ | 1 (sunset) | Tons quentes pôr-do-sol | — |
 | vaporwave | 3 (vertical) | Rosa/roxo suave | — |
 | ocean | 6 (plasma) | Azul/verde oceânico | 50° |
-| forest | 2 (fase) | Verde floresta | — |
-| blood | 8 (vinheta V) | Vermelho intenso | — |
-| hacker | 0 (horizontal) | Verde terminal clássico | — |
+| forest ★ | 2 (fase) | Verde floresta | — |
+| blood ★ | 8 (vinheta V) | Vermelho intenso | — |
+| hacker ★ | 0 (horizontal) | Verde terminal clássico | — |
 | synthwave | 3 (vertical) | Roxo/rosa neon | — |
-| dracula | 1 (sunset) | Roxo escuro/tons sombrios | 45° |
+| dracula ★ | 1 (sunset) | Roxo escuro / rosa neon | — |
 | aurora | 5 (radial) | Verde e azul claro | — |
 | neon_tokyo | 4 (ondas) | Rosa e roxo vibrante | — |
 | lava ★ | 8 (vinheta V) | Vermelho escuro → laranja | — |
-| ice | 11 (pulse) | Azul e ciano gelado | — |
+| ice ★ | 11 (pulse) | Azul e ciano gelado | — |
 | fire ★ | 3 (vertical) | Vermelho → laranja | 120° |
 | galaxy | 5 (radial) | Roxo e azul espacial | — |
-| toxic | 10 (matrix) | Verde radioativo | 90° |
-| midnight | 0 (horizontal) | Azul noturno escuro | 40° |
-| rose | 1 (sunset) | Tons de rosa e avermelhado | — |
+| toxic ★ | 10 (matrix) | Verde radioativo | 90° |
+| midnight ★ | 0 (horizontal) | Azul noturno escuro | 40° |
+| rose ★ | 1 (sunset) | Tons de rosa e avermelhado | — |
 | vapor2 | 6 (plasma) | Pastéis de azul e rosa | 50° |
-| wormhole | 12 (tunnel) | Azul/roxo em profundidade | 45° |
+| wormhole | 12 (tunnel) | Azul/roxo em profundidade | — |
 | vortex | 12 (tunnel) | Rosa/roxo girando | — |
 | diamond | 13 (diamante) | Ciano/verde em losango | — |
-| prism | 13 (diamante) | Losangos com ângulo | 30° |
-| chaos | 14 (turbulência) | Turbulência fria | — |
-| acid | 14 (turbulência) | Verde tóxico rápido | — |
-| nebula | 14 (turbulência) | Turbulência galáctica lenta | 25° |
-| radar | 15 (scan line) | Verde tipo radar | — |
-| scanner | 15 (scan line) | Azul com ângulo | 45° |
-| crt | 15 (scan line) | Amarelo/retro CRT | — |
+| prism | 13 (diamante) | Losangos simétricos | — |
+| chaos ★ | 14 (turbulência) | Turbulência fria (azul/ciano) | — |
+| acid ★ | 14 (turbulência) | Verde tóxico rápido | — |
+| nebula ★ | 14 (turbulência) | Turbulência galáctica (violeta/ciano) | — |
+| radar ★ | 15 (scan line) | Verde tipo radar | — |
+| scanner ★ | 15 (scan line) | Azul com ângulo | 45° |
+| crt ★ | 15 (scan line) | Amarelo/âmbar retro CRT | — |
 </details>
 
 <div align="center">

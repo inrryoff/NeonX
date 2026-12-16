@@ -196,10 +196,17 @@ void test_shaders() {
     int32_t intensity = 0;
     int32_t phase = 0;
 
-    // Pulse shader logic
+    // Pulse shader logic (feixes de arco escuros em [0.20, 1.00], centro em 0.60)
     shader_pulse_fixed(100 << FIXED_SHIFT, 100 << FIXED_SHIFT, 100 << FIXED_SHIFT, 100 << FIXED_SHIFT, phase, &intensity);
-    // No centro, dist=0. sin(0)=0. intensity = (0+1)/2 = 0.5. scaled = 0.5 * 0.8 + 0.2 = 0.6.
     assert_fixed_near("Pulse Intensity Center", intensity, FLOAT_TO_FIXED(0.6), 500, "Pulse at center");
+    int32_t min_pulse_inten = FIXED_ONE;
+    for (int step = 0; step < 32; step++) {
+        int32_t p_inten = 0;
+        shader_pulse_fixed(100 << FIXED_SHIFT, 100 << FIXED_SHIFT, 100 << FIXED_SHIFT, 100 << FIXED_SHIFT, step * 50000, &p_inten);
+        if (p_inten < min_pulse_inten) min_pulse_inten = p_inten;
+    }
+    assert_int_equal("Pulse Floor >= 0.20", min_pulse_inten >= 13107 ? 1 : 0, 1, "Mode 11 keeps >= 20% floor");
+    assert_int_equal("Pulse Dark Beams < 0.30", min_pulse_inten < 20000 ? 1 : 0, 1, "Mode 11 preserves dark arc troughs");
 }
 
 // 4. Testes de CLI (src/core/cli.c)
@@ -269,6 +276,111 @@ void test_fps_decoupled_phase() {
     assert_int_equal("Phase Wrap Non-Negative", p_wrap >= 0 ? 1 : 0, 1, "Wrapped phase stays in [0, 0x7FFFFFFF]");
 }
 
+// 6. Testes de -j, Quantização (niveis 0-5), Scanline Wrap e Presets
+void test_threads_quant_and_presets() {
+    printf(CLR_B "=== Testando -j, Quantização (0-5), Scanline & Presets ===\n" CLR_N);
+
+    struct neonx_options opts;
+    /* -j valid / invalid */
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_j[] = {"neonx", "-j", "8", "-S"};
+    int rc = neonx_cli_parse_arguments(4, argv_j, &opts);
+    assert_int_equal("CLI -j 8 RC", rc, 0, "-j 8 succeeds");
+    assert_int_equal("CLI -j 8 value", opts.thread_count, 8, "thread_count == 8");
+
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_j0[] = {"neonx", "-j", "0"};
+    assert_int_equal("CLI -j 0 Reject", neonx_cli_parse_arguments(3, argv_j0, &opts), 3, "-j 0 rejected");
+
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_jhi[] = {"neonx", "-j", "65"};
+    assert_int_equal("CLI -j 65 Reject", neonx_cli_parse_arguments(3, argv_jhi, &opts), 3, "-j 65 rejected");
+
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_jf[] = {"neonx", "-j", "2.5"};
+    assert_int_equal("CLI -j 2.5 Reject", neonx_cli_parse_arguments(3, argv_jf, &opts), 3, "-j 2.5 rejected");
+
+    /* Quantization default, explicit levels 1..5, and out-of-range rejection */
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    assert_int_equal("Default Quant Level", opts.quantization_level, 0, "Default quantization is 0 (24-bit)");
+
+    char *argv_qdef[] = {"neonx", "--quantized", "-S"};
+    assert_int_equal("CLI --quantized default RC", neonx_cli_parse_arguments(3, argv_qdef, &opts), 0, "--quantized -S succeeds");
+    assert_int_equal("CLI --quantized default level", opts.quantization_level, 2, "Default --quantized level is 2");
+    assert_int_equal("CLI --quantized static flag", opts.static_mode ? 1 : 0, 1, "-S not eaten by --quantized");
+
+    for (int lvl = 1; lvl <= 5; lvl++) {
+        char num[4];
+        snprintf(num, sizeof(num), "%d", lvl);
+        neonx_cli_init_options(&opts, COLOR_TRUE);
+        char *argv_ql[] = {"neonx", "-q", num};
+        assert_int_equal("CLI -q level RC", neonx_cli_parse_arguments(3, argv_ql, &opts), 0, "-q 1..5 succeeds");
+        assert_int_equal("CLI -q level val", opts.quantization_level, lvl, "quantization_level matches arg");
+    }
+
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_q0[] = {"neonx", "-q", "0"};
+    assert_int_equal("CLI -q 0 Reject", neonx_cli_parse_arguments(3, argv_q0, &opts), 3, "-q 0 rejected");
+
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_q6[] = {"neonx", "-q", "6"};
+    assert_int_equal("CLI -q 6 Reject", neonx_cli_parse_arguments(3, argv_q6, &opts), 3, "-q 6 rejected");
+
+    /* Verify faithful 24-bit colors when quantization=0 vs distinct levels 1..5 */
+    neonx_set_frequency(19660);
+    neonx_set_gradient_angle(-65536);
+    neonx_reset_palette();
+    neonx_set_quantization_level(0);
+    int r0, g0, b0;
+    neonx_get_color(3 << FIXED_SHIFT, 2 << FIXED_SHIFT, 0, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 12345, &r0, &g0, &b0);
+
+    /* Level 5 only outputs 4 values per channel: {0, 85, 170, 255} */
+    neonx_set_quantization_level(5);
+    for (int x = 0; x < 40; x++) {
+        int rq, gq, bq;
+        neonx_get_color(x << FIXED_SHIFT, 2 << FIXED_SHIFT, 0, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 12345, &rq, &gq, &bq);
+        if ((rq % 85) != 0 || (gq % 85) != 0 || (bq % 85) != 0) {
+            printf(CLR_R "FAIL: Quant level 5 non-multiple of 85 (%d, %d, %d)\n" CLR_N, rq, gq, bq);
+            total_errors++;
+            break;
+        }
+    }
+    neonx_set_quantization_level(0);
+    int r0_after, g0_after, b0_after;
+    neonx_get_color(3 << FIXED_SHIFT, 2 << FIXED_SHIFT, 0, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 12345, &r0_after, &g0_after, &b0_after);
+    assert_int_equal("Quant 0 faithful R", r0_after, r0, "Restoring level 0 matches exact 24-bit R");
+    assert_int_equal("Quant 0 faithful G", g0_after, g0, "Restoring level 0 matches exact 24-bit G");
+    assert_int_equal("Quant 0 faithful B", b0_after, b0, "Restoring level 0 matches exact 24-bit B");
+
+    /* Mode 15 scanline wraps cyclically after 32 lines and stays >= 32768 */
+    int32_t inten = 0;
+    shader_scanline_fixed(0, 10 << FIXED_SHIFT, (32 + 10) << FIXED_SHIFT, &inten);
+    assert_int_equal("Scanline Wrap Center", inten, FIXED_ONE, "phase=42 wraps onto y=10 with full intensity");
+    int32_t inten_edge = 0;
+    shader_scanline_fixed(0, 7 << FIXED_SHIFT, 0, &inten_edge);
+    assert_int_equal("Scanline Smooth Edge >= 0.5", inten_edge >= 32768 ? 1 : 0, 1, "No dark trench below background 32768");
+
+    /* Preset invariants: matrix & blood stay pure green / crimson, prism stays symmetric */
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    shaders_set_preset("matrix", &opts);
+    neonx_set_frequency(opts.freq_fixed);
+    neonx_set_gradient_angle(opts.angle_fixed);
+    int mr, mg, mb;
+    neonx_get_color(10 << FIXED_SHIFT, 5 << FIXED_SHIFT, opts.anim_mode, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 65536, &mr, &mg, &mb);
+    assert_int_equal("Preset Matrix Green Dominant", (mg > mr && mg > mb) ? 1 : 0, 1, "matrix green dominates without magenta");
+
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    shaders_set_preset("prism", &opts);
+    neonx_set_frequency(opts.freq_fixed);
+    neonx_set_gradient_angle(opts.angle_fixed);
+    int pr1, pg1, pb1, pr2, pg2, pb2;
+    neonx_get_color(25 << FIXED_SHIFT, 12 << FIXED_SHIFT, opts.anim_mode, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 0, &pr1, &pg1, &pb1);
+    neonx_get_color(55 << FIXED_SHIFT, 12 << FIXED_SHIFT, opts.anim_mode, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 0, &pr2, &pg2, &pb2);
+    assert_int_equal("Preset Prism X Symmetry R", pr1, pr2, "prism symmetric left/right");
+    assert_int_equal("Preset Prism X Symmetry G", pg1, pg2, "prism symmetric left/right");
+    assert_int_equal("Preset Prism X Symmetry B", pb1, pb2, "prism symmetric left/right");
+}
+
 int main(int argc, char** argv) {
     (void)argc;
     (void)argv;
@@ -279,6 +391,7 @@ int main(int argc, char** argv) {
     test_shaders();
     test_cli_parser();
     test_fps_decoupled_phase();
+    test_threads_quant_and_presets();
 
     if (total_errors > 0) {
         printf(CLR_R "\nRelatório: %d erros detectados.\n" CLR_N, total_errors);

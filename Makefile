@@ -127,7 +127,7 @@ $(CALC_BIN): $(TOOLS_DIR)/calc.c $(CORE_DIR)/math_fixed.c $(HDRS)
 
 wasm: | $(BUILD_DIR)
 	emcc -O2 -s WASM=1 \
-	  -s EXPORTED_FUNCTIONS='["_neonx_wasm_init","_neonx_wasm_get_color","_neonx_wasm_set_frequency","_neonx_wasm_set_gradient_angle","_neonx_wasm_set_opacity","_neonx_wasm_set_quantization","_neonx_wasm_set_custom_gradient","_neonx_wasm_reset_palette","_neonx_wasm_set_palette_offsets","_neonx_wasm_set_preset","_neonx_apply_colors","_neonx_wasm_render_canvas","_neonx_wasm_set_vertical_opacity","_neonx_wasm_set_matte_mode","_neonx_wasm_set_matte_intensity","_malloc","_free"]' \
+	  -s EXPORTED_FUNCTIONS='["_neonx_wasm_init","_neonx_wasm_get_color","_neonx_wasm_set_frequency","_neonx_wasm_set_gradient_angle","_neonx_wasm_set_opacity","_neonx_wasm_set_quantization","_neonx_wasm_set_quantization_level","_neonx_wasm_set_custom_gradient","_neonx_wasm_reset_palette","_neonx_wasm_set_palette_offsets","_neonx_wasm_set_preset","_neonx_apply_colors","_neonx_wasm_render_canvas","_neonx_wasm_set_vertical_opacity","_neonx_wasm_set_matte_mode","_neonx_wasm_set_matte_intensity","_malloc","_free"]' \
 	  -s EXPORTED_RUNTIME_METHODS='["ccall","UTF8ToString"]' \
 	  -s ALLOW_MEMORY_GROWTH=1 \
 	  -s NO_EXIT_RUNTIME=1 \

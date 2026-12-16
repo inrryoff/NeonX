@@ -33,6 +33,7 @@ void neonx_set_palette_offsets(int32_t off_r, int32_t off_g, int32_t off_b);
 void neonx_reset_palette(void);
 void neonx_set_custom_gradient(int r1, int g1, int b1, int r2, int g2, int b2);
 void neonx_set_quantization(bool enable);
+void neonx_set_quantization_level(int level);
 void neonx_set_vertical_opacity(bool enable);
 void neonx_set_matte_mode(bool enabled);
 void neonx_set_matte_intensity(int32_t intensity);

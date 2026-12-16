@@ -193,6 +193,7 @@ compile_wasm() {
         "_neonx_wasm_set_gradient_angle",
         "_neonx_wasm_set_opacity",
         "_neonx_wasm_set_quantization",
+        "_neonx_wasm_set_quantization_level",
         "_neonx_wasm_set_custom_gradient",
         "_neonx_wasm_reset_palette",
         "_neonx_wasm_set_palette_offsets",

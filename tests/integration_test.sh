@@ -69,12 +69,19 @@ test_cmd "Static mode with mode 10" "echo 'TEST' | $BIN -m 10 -S"
 test_cmd "Static mode with mode 12 (Tunnel)" "echo 'TEST' | $BIN -m 12 -S"
 test_cmd "Static mode with mode 15 (Scanline)" "echo 'TEST' | $BIN -m 15 -S"
 test_cmd "Quantized mode" "echo 'TEST' | $BIN --quantized -S"
+test_cmd "Quantized levels (-q 1..5)" "echo 'TEST' | $BIN -q 1 -S && echo 'TEST' | $BIN -q 5 -S"
+test_cmd "Quantized level > 5 returns error" "! bash -c \"echo 'TEST' | $BIN -q 6 -S\""
 test_cmd "Angle and Opacity" "echo 'TEST' | $BIN -A 45 -o 0.5 -S"
 test_cmd "No ANSI disables escape codes" "test \"\$(printf 'PLAIN_TEXT\n' | $BIN --no-ansi -S | tr -d '\r\n')\" = 'PLAIN_TEXT'"
 
-# 3. Multithreading / Stress com múltiplas linhas
-test_cmd "Multithreaded 250-line render" "seq 1 250 | $BIN -S | grep -q '250'"
+# 3. Multithreading / Stress com múltiplas linhas e -j forçado
+test_cmd "Multithreaded 250-line render" "seq 1 250 | $BIN -S | sed \$'s/\033\\\\[[0-9;?]*[a-zA-Z]//g' | grep -q '250'"
+test_cmd "Forced -j 8 on 1-line short text" "echo 'SHORT' | $BIN -j 8 -S | sed \$'s/\033\\\\[[0-9;?]*[a-zA-Z]//g' | grep -q 'SHORT'"
+test_cmd "Forced -j 4 on multiline text" "seq 1 10 | $BIN -j 4 -S | sed \$'s/\033\\\\[[0-9;?]*[a-zA-Z]//g' | grep -q '10'"
+test_cmd "Invalid -j 0 returns error" "! bash -c \"echo 'TEST' | $BIN -j 0 -S\""
 test_cmd "Max lines > 32767 accepted" "seq 1 5 | $BIN -max-lines 50000 -S"
+test_cmd "Stream mode (-L) UTF-8 -j 1 vs -j 4 parity" "diff <(seq 1 400 | sed 's/^/█▓▒░ /' | $BIN -L -j 1 -P 0 --preset ice) <(seq 1 400 | sed 's/^/█▓▒░ /' | $BIN -L -j 4 -P 0 --preset ice)"
+test_cmd "Stream mode (-L) partial-line carry across reads" "bash -c '(printf \"parte1_\"; sleep 0.02; printf \"█parte2\\n\") | $BIN -L -P 0 --no-ansi' | grep -qx 'parte1_█parte2'"
 
 # 4. Presets
 test_cmd "Preset Cyberpunk" "echo 'TEST' | $BIN --preset cyberpunk -S"

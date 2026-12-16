@@ -72,14 +72,14 @@ jobs:
           export LC_ALL=en_US.UTF-8 || export LC_ALL=C.UTF-8 || true
           export LANG=en_US.UTF-8 || export LANG=C.UTF-8 || true
 
-          # Stream + Preset + Quantização
-          echo "Stream Test" | $BIN -L --preset matrix --quantized -d 0.1
+          # Stream + Preset + Quantização nível 5
+          echo "Stream Test" | $BIN -L --preset matrix --quantized 5 -d 0.1
 
-          # Opacidade extrema + Ângulo + Modo Radial + Escala 0.001..10.0
-          echo "Visual Test" | $BIN -m 5 -o 1.0 -A 359 -s 0.25 -f 1.5 -S
+          # Opacidade extrema + Ângulo + Modo Radial + Escala 0.001..10.0 + -j forçado
+          echo "Visual Test" | $BIN -j 4 -m 5 -o 1.0 -A 359 -s 0.25 -f 1.5 -S
 
           # Multithreading e renderização multiline modo 2
-          seq 1 200 | $BIN -m 2 -S | grep -q "200"
+          seq 1 200 | $BIN -j 4 -m 2 -S | grep -q "200"
 
           # Spin redirection
           $BIN --spin | grep -q "38;2;"

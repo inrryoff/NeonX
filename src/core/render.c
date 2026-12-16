@@ -45,6 +45,7 @@
 #define WRITE_SIZE unsigned int
 #else
 #include <unistd.h>
+#include <poll.h>
 #include <pthread.h>
 #include <sys/uio.h>
 #include <sys/stat.h>
@@ -55,12 +56,16 @@
 #define WRITE_SIZE size_t
 #endif
 
-#define MAX_RENDER_THREADS 8
+#define AUTO_MAX_RENDER_THREADS 8
 #define MT_LINE_THRESHOLD 16
 #define MIN_LINES_PER_THREAD 8
+#define STREAM_MT_LINE_THRESHOLD 16
+#define STREAM_MT_CHAR_THRESHOLD 512
+#define STREAM_MIN_LINES_PER_THREAD 8
 
 extern int g_max_lines_limit;
 static bool g_tty_escapes_active = true;
+static bool g_utf8_fast = false;
 
 static uint64_t get_time_us(void) {
 #ifdef _WIN32
@@ -133,14 +138,6 @@ void cleanup_and_exit(Content *content_ptr, int exit_code) {
     }
     free_content(content_ptr);
     exit(exit_code);
-}
-
-static void sanitize_ansi_escapes_w(wchar_t *buf) {
-    if (!buf) return;
-    size_t len = wcslen(buf);
-    for (size_t i = 0; i < len; i++) {
-        if (buf[i] == 0x1B) buf[i] = L'?';
-    }
 }
 
 static bool ensure_input_pool(Content *content_ptr, size_t *pool_cap, size_t pool_used, size_t extra) {
@@ -261,6 +258,7 @@ void load_input_data(struct neonx_options *opts, Content *content_ptr) {
     }
 
     bool utf8_fast = detect_utf8_locale();
+    g_utf8_fast = utf8_fast;
     mbstate_t mbs;
     memset(&mbs, 0, sizeof(mbs));
 
@@ -637,9 +635,38 @@ static void cli_reset_color(RenderDriver *self) {
 
 static void cli_put_char(RenderDriver *self, wchar_t c) {
     CliDriverCtx *ctx = (CliDriverCtx *)self->ctx;
-    if (c >= 0 && (uint32_t)c < 0x80U) {
-        char ch = (char)c;
+    uint32_t cp = (uint32_t)c;
+    if (cp < 0x80U) {
+        char ch = (char)cp;
         slice_append_bytes(ctx->sb, &ch, 1);
+        return;
+    }
+
+    if (g_utf8_fast && sizeof(wchar_t) >= 4 && cp <= 0x10FFFFU) {
+        char mb[4];
+        size_t n;
+        if (cp < 0x800U) {
+            mb[0] = (char)(0xC0U | (cp >> 6));
+            mb[1] = (char)(0x80U | (cp & 0x3FU));
+            n = 2;
+        } else if (cp < 0x10000U) {
+            if (cp >= 0xD800U && cp <= 0xDFFFU) {
+                mb[0] = '?';
+                n = 1;
+            } else {
+                mb[0] = (char)(0xE0U | (cp >> 12));
+                mb[1] = (char)(0x80U | ((cp >> 6) & 0x3FU));
+                mb[2] = (char)(0x80U | (cp & 0x3FU));
+                n = 3;
+            }
+        } else {
+            mb[0] = (char)(0xF0U | (cp >> 18));
+            mb[1] = (char)(0x80U | ((cp >> 12) & 0x3FU));
+            mb[2] = (char)(0x80U | ((cp >> 6) & 0x3FU));
+            mb[3] = (char)(0x80U | (cp & 0x3FU));
+            n = 4;
+        }
+        slice_append_bytes(ctx->sb, mb, n);
         return;
     }
 
@@ -654,82 +681,6 @@ static void cli_put_char(RenderDriver *self, wchar_t c) {
     slice_append_bytes(ctx->sb, mb, n);
 }
 
-static void render_line_to_slice(wchar_t *line, size_t line_len, int32_t y_fixed, int32_t phase,
-                                 const struct neonx_options *opts, int32_t cx_fixed,
-                                 int32_t cy_fixed, int32_t max_dist_fixed, CliDriverCtx *ctx) {
-    RenderDriver driver = {cli_set_color, cli_reset_color, cli_put_char, ctx, opts->color_mode};
-    neonx_render_line(line, line_len, y_fixed, phase, opts->anim_mode, cx_fixed, cy_fixed, max_dist_fixed, &driver);
-}
-
-int run_stream_mode(struct neonx_options *opts, Content *content_ptr) {
-    int line_count = content_ptr->count;
-    bool use_ansi = (opts->color_mode != COLOR_NONE);
-    g_tty_escapes_active = use_ansi;
-
-    if (use_ansi) {
-        if (!write_all_fd(STDOUT_FILENO, "\033[?7l\033[?25l", 11)) return 1;
-    }
-
-    int exit_status = 0;
-    int32_t phase = opts->phase_fixed;
-    SliceBuf line_sb = {NULL, 0, 0, false};
-    if (!slice_ensure(&line_sb, 8192)) return 6;
-
-    for (int i = 0; i < line_count; i++) {
-        wchar_t *line_buf = content_ptr->lines[i];
-        size_t len = content_ptr->line_lens[i];
-        int32_t y_fixed = (int32_t)i << FIXED_SHIFT;
-        int32_t cy_fixed = FIXED_ONE >> 1;
-        int32_t cx_fixed = ((int32_t)len << FIXED_SHIFT) >> 1;
-        int32_t max_dist_fixed = neonx_fast_dist_fixed(cx_fixed, cy_fixed);
-
-        line_sb.len = 0;
-        CliDriverCtx ctx = {&line_sb, -1, -1, -1};
-        render_line_to_slice(line_buf, len, y_fixed, phase, opts, cx_fixed, cy_fixed, max_dist_fixed, &ctx);
-        slice_append_bytes(&line_sb, "\n", 1);
-
-        if (line_sb.oom || !write_all_fd(STDOUT_FILENO, line_sb.data, line_sb.len)) {
-            free(line_sb.data);
-            return line_sb.oom ? 6 : 1;
-        }
-        phase = (int32_t)(((uint32_t)phase + (uint32_t)opts->speed_fixed) & 0x7FFFFFFFU);
-    }
-    content_ptr->count = 0;
-
-    wchar_t buf[MAX_LINE_LEN];
-    while (fgetws(buf, MAX_LINE_LEN, stdin)) {
-        size_t len = wcsnlen(buf, MAX_LINE_LEN);
-        if (len > 0 && buf[len - 1] == L'\n') {
-            buf[len - 1] = L'\0';
-            len--;
-        }
-        sanitize_ansi_escapes_w(buf);
-        int32_t y_fixed = (int32_t)line_count << FIXED_SHIFT;
-        int32_t cy_fixed = FIXED_ONE >> 1;
-        int32_t cx_fixed = ((int32_t)len << FIXED_SHIFT) >> 1;
-        int32_t max_dist_fixed = neonx_fast_dist_fixed(cx_fixed, cy_fixed);
-
-        line_sb.len = 0;
-        CliDriverCtx ctx = {&line_sb, -1, -1, -1};
-        render_line_to_slice(buf, len, y_fixed, phase, opts, cx_fixed, cy_fixed, max_dist_fixed, &ctx);
-        slice_append_bytes(&line_sb, "\n", 1);
-
-        if (line_sb.oom || !write_all_fd(STDOUT_FILENO, line_sb.data, line_sb.len)) {
-            exit_status = line_sb.oom ? 6 : 1;
-            break;
-        }
-        phase = (int32_t)(((uint32_t)phase + (uint32_t)opts->speed_fixed) & 0x7FFFFFFFU);
-        line_count++;
-        if (ferror(stdin)) {
-            exit_status = 1;
-            break;
-        }
-    }
-
-    free(line_sb.data);
-    return exit_status;
-}
-
 /* ==================== Multithreaded Frame Slice Pool ==================== */
 
 typedef struct {
@@ -740,11 +691,15 @@ typedef struct {
 
 typedef struct {
     int num_threads;
+    int active_slices;
+    bool stream_mode;
     RenderSlice slices[MAX_RENDER_THREADS];
 
     const struct neonx_options *opts;
     const Content *content;
+    int line_base;
     int32_t phase;
+    int32_t speed_fixed;
     int32_t cx_fixed;
     int32_t cy_fixed;
     int32_t max_dist_fixed;
@@ -764,6 +719,7 @@ typedef struct {
     pthread_cond_t done_cv;
     pthread_t threads[MAX_RENDER_THREADS];
 #endif
+    bool sync_ready;
     int spawned_workers;
 } RenderPool;
 
@@ -798,6 +754,29 @@ static void render_slice_range(RenderSlice *slice, const struct neonx_options *o
     }
 }
 
+static void render_stream_slice_range(RenderSlice *slice, const struct neonx_options *opts,
+                                      const Content *content, int line_base,
+                                      int32_t base_phase, int32_t speed_fixed) {
+    slice->out.len = 0;
+    CliDriverCtx ctx = {&slice->out, -1, -1, -1};
+    RenderDriver driver = {cli_set_color, cli_reset_color, cli_put_char, &ctx, opts->color_mode};
+    const int32_t cy_fixed = FIXED_ONE >> 1;
+
+    for (int k = slice->start_y; k < slice->end_y; k++) {
+        wchar_t *line = content->lines[k];
+        size_t len = content->line_lens[k];
+        int32_t y_fixed = (int32_t)(line_base + k) << FIXED_SHIFT;
+        int32_t cx_fixed = ((int32_t)len << FIXED_SHIFT) >> 1;
+        int32_t max_dist_fixed = neonx_fast_dist_fixed(cx_fixed, cy_fixed);
+        int32_t phase_k = (int32_t)(((uint32_t)base_phase +
+                                     (uint32_t)k * (uint32_t)speed_fixed) & 0x7FFFFFFFU);
+
+        neonx_render_line(line, len, y_fixed, phase_k, opts->anim_mode,
+                          cx_fixed, cy_fixed, max_dist_fixed, &driver);
+        slice_append_bytes(&slice->out, "\n", 1);
+    }
+}
+
 #ifdef _WIN32
 static DWORD WINAPI render_worker_proc(LPVOID raw_arg)
 #else
@@ -820,9 +799,13 @@ static void *render_worker_proc(void *raw_arg)
             break;
         }
         seen_gen = pool->job_gen;
+        int active_slices = pool->active_slices;
+        bool stream_mode = pool->stream_mode;
         const struct neonx_options *opts = pool->opts;
         const Content *content = pool->content;
+        int line_base = pool->line_base;
         int32_t phase = pool->phase;
+        int32_t speed_fixed = pool->speed_fixed;
         int32_t cx_fixed = pool->cx_fixed;
         int32_t cy_fixed = pool->cy_fixed;
         int32_t max_dist_fixed = pool->max_dist_fixed;
@@ -837,16 +820,28 @@ static void *render_worker_proc(void *raw_arg)
             break;
         }
         seen_gen = pool->job_gen;
+        int active_slices = pool->active_slices;
+        bool stream_mode = pool->stream_mode;
         const struct neonx_options *opts = pool->opts;
         const Content *content = pool->content;
+        int line_base = pool->line_base;
         int32_t phase = pool->phase;
+        int32_t speed_fixed = pool->speed_fixed;
         int32_t cx_fixed = pool->cx_fixed;
         int32_t cy_fixed = pool->cy_fixed;
         int32_t max_dist_fixed = pool->max_dist_fixed;
         pthread_mutex_unlock(&pool->mu);
 #endif
 
-        render_slice_range(&pool->slices[idx], opts, content, phase, cx_fixed, cy_fixed, max_dist_fixed);
+        if (idx >= active_slices) {
+            continue;
+        }
+
+        if (stream_mode) {
+            render_stream_slice_range(&pool->slices[idx], opts, content, line_base, phase, speed_fixed);
+        } else {
+            render_slice_range(&pool->slices[idx], opts, content, phase, cx_fixed, cy_fixed, max_dist_fixed);
+        }
 
 #ifdef _WIN32
         EnterCriticalSection(&pool->mu);
@@ -872,14 +867,12 @@ static void *render_worker_proc(void *raw_arg)
 #endif
 }
 
-static int detect_worker_threads(int line_count) {
-    if (line_count < MT_LINE_THRESHOLD) return 1;
-
+static int detect_cpu_threads(void) {
     int cpus = 1;
     const char *env_threads = getenv("NEONX_THREADS");
     if (env_threads && *env_threads) {
         int64_t parsed = 0;
-        if (neonx_str_to_int(env_threads, 1, MAX_RENDER_THREADS, &parsed)) {
+        if (neonx_str_to_int(env_threads, 1, AUTO_MAX_RENDER_THREADS, &parsed)) {
             cpus = (int)parsed;
         }
     } else {
@@ -900,7 +893,20 @@ static int detect_worker_threads(int line_count) {
     }
 
     if (cpus < 1) cpus = 1;
-    if (cpus > MAX_RENDER_THREADS) cpus = MAX_RENDER_THREADS;
+    if (cpus > AUTO_MAX_RENDER_THREADS) cpus = AUTO_MAX_RENDER_THREADS;
+    return cpus;
+}
+
+static int detect_worker_threads(const struct neonx_options *opts, int line_count) {
+    if (opts && opts->thread_count > 0) {
+        int forced = opts->thread_count;
+        if (forced > MAX_RENDER_THREADS) forced = MAX_RENDER_THREADS;
+        return forced;
+    }
+
+    if (line_count < MT_LINE_THRESHOLD) return 1;
+
+    int cpus = detect_cpu_threads();
     int max_useful = line_count / MIN_LINES_PER_THREAD;
     if (max_useful < 1) max_useful = 1;
     return (cpus < max_useful) ? cpus : max_useful;
@@ -908,38 +914,618 @@ static int detect_worker_threads(int line_count) {
 
 static void destroy_render_pool(RenderPool *pool) {
     if (!pool) return;
-    if (pool->spawned_workers > 0) {
+    if (pool->sync_ready) {
 #ifdef _WIN32
-        EnterCriticalSection(&pool->mu);
-        pool->shutdown = true;
-        WakeAllConditionVariable(&pool->work_cv);
-        LeaveCriticalSection(&pool->mu);
-        WaitForMultipleObjects((DWORD)pool->spawned_workers, pool->threads, TRUE, INFINITE);
-        for (int i = 0; i < pool->spawned_workers; i++) {
-            CloseHandle(pool->threads[i]);
+        if (pool->spawned_workers > 0) {
+            EnterCriticalSection(&pool->mu);
+            pool->shutdown = true;
+            WakeAllConditionVariable(&pool->work_cv);
+            LeaveCriticalSection(&pool->mu);
+            WaitForMultipleObjects((DWORD)pool->spawned_workers, pool->threads, TRUE, INFINITE);
+            for (int i = 0; i < pool->spawned_workers; i++) {
+                CloseHandle(pool->threads[i]);
+            }
         }
         DeleteCriticalSection(&pool->mu);
 #else
-        pthread_mutex_lock(&pool->mu);
-        pool->shutdown = true;
-        pthread_cond_broadcast(&pool->work_cv);
-        pthread_mutex_unlock(&pool->mu);
-        for (int i = 0; i < pool->spawned_workers; i++) {
-            pthread_join(pool->threads[i], NULL);
+        if (pool->spawned_workers > 0) {
+            pthread_mutex_lock(&pool->mu);
+            pool->shutdown = true;
+            pthread_cond_broadcast(&pool->work_cv);
+            pthread_mutex_unlock(&pool->mu);
+            for (int i = 0; i < pool->spawned_workers; i++) {
+                pthread_join(pool->threads[i], NULL);
+            }
         }
         pthread_cond_destroy(&pool->work_cv);
         pthread_cond_destroy(&pool->done_cv);
         pthread_mutex_destroy(&pool->mu);
 #endif
+        pool->sync_ready = false;
+        pool->spawned_workers = 0;
     }
-    for (int i = 0; i < pool->num_threads; i++) {
+    for (int i = 0; i < MAX_RENDER_THREADS; i++) {
         free(pool->slices[i].out.data);
         pool->slices[i].out.data = NULL;
     }
 }
 
+static bool ensure_pool_workers(RenderPool *pool, WorkerArg args[MAX_RENDER_THREADS], int target_threads) {
+    if (target_threads <= 1) return true;
+    if (target_threads > MAX_RENDER_THREADS) target_threads = MAX_RENDER_THREADS;
+    int needed_workers = target_threads - 1;
+    if (pool->spawned_workers >= needed_workers) return true;
+
+#ifdef _WIN32
+    if (!pool->sync_ready) {
+        InitializeCriticalSection(&pool->mu);
+        InitializeConditionVariable(&pool->work_cv);
+        InitializeConditionVariable(&pool->done_cv);
+        pool->sync_ready = true;
+    }
+    for (int t = pool->spawned_workers + 1; t < target_threads; t++) {
+        args[t].pool = pool;
+        args[t].slice_idx = t;
+        HANDLE h = CreateThread(NULL, 0, render_worker_proc, &args[t], 0, NULL);
+        if (!h) {
+            return (pool->spawned_workers > 0);
+        }
+        pool->threads[pool->spawned_workers++] = h;
+    }
+#else
+    if (!pool->sync_ready) {
+        if (pthread_mutex_init(&pool->mu, NULL) != 0) return false;
+        if (pthread_cond_init(&pool->work_cv, NULL) != 0) {
+            pthread_mutex_destroy(&pool->mu);
+            return false;
+        }
+        if (pthread_cond_init(&pool->done_cv, NULL) != 0) {
+            pthread_cond_destroy(&pool->work_cv);
+            pthread_mutex_destroy(&pool->mu);
+            return false;
+        }
+        pool->sync_ready = true;
+    }
+    for (int t = pool->spawned_workers + 1; t < target_threads; t++) {
+        args[t].pool = pool;
+        args[t].slice_idx = t;
+        if (pthread_create(&pool->threads[pool->spawned_workers], NULL, render_worker_proc, &args[t]) != 0) {
+            return (pool->spawned_workers > 0);
+        }
+        pool->spawned_workers++;
+    }
+#endif
+    return true;
+}
+
+static void dispatch_pool_slices(RenderPool *pool, int active_slices) {
+    if (active_slices <= 1 || pool->spawned_workers <= 0) {
+        if (pool->stream_mode) {
+            render_stream_slice_range(&pool->slices[0], pool->opts, pool->content,
+                                      pool->line_base, pool->phase, pool->speed_fixed);
+        } else {
+            render_slice_range(&pool->slices[0], pool->opts, pool->content,
+                               pool->phase, pool->cx_fixed, pool->cy_fixed, pool->max_dist_fixed);
+        }
+        return;
+    }
+
+    int max_avail = pool->spawned_workers + 1;
+    if (active_slices > max_avail) active_slices = max_avail;
+    pool->active_slices = active_slices;
+
+#ifdef _WIN32
+    EnterCriticalSection(&pool->mu);
+    pool->active_workers = active_slices - 1;
+    pool->job_gen++;
+    WakeAllConditionVariable(&pool->work_cv);
+    LeaveCriticalSection(&pool->mu);
+
+    if (pool->stream_mode) {
+        render_stream_slice_range(&pool->slices[0], pool->opts, pool->content,
+                                  pool->line_base, pool->phase, pool->speed_fixed);
+    } else {
+        render_slice_range(&pool->slices[0], pool->opts, pool->content,
+                           pool->phase, pool->cx_fixed, pool->cy_fixed, pool->max_dist_fixed);
+    }
+
+    EnterCriticalSection(&pool->mu);
+    while (pool->active_workers > 0) {
+        SleepConditionVariableCS(&pool->done_cv, &pool->mu, INFINITE);
+    }
+    LeaveCriticalSection(&pool->mu);
+#else
+    pthread_mutex_lock(&pool->mu);
+    pool->active_workers = active_slices - 1;
+    pool->job_gen++;
+    pthread_cond_broadcast(&pool->work_cv);
+    pthread_mutex_unlock(&pool->mu);
+
+    if (pool->stream_mode) {
+        render_stream_slice_range(&pool->slices[0], pool->opts, pool->content,
+                                  pool->line_base, pool->phase, pool->speed_fixed);
+    } else {
+        render_slice_range(&pool->slices[0], pool->opts, pool->content,
+                           pool->phase, pool->cx_fixed, pool->cy_fixed, pool->max_dist_fixed);
+    }
+
+    pthread_mutex_lock(&pool->mu);
+    while (pool->active_workers > 0) {
+        pthread_cond_wait(&pool->done_cv, &pool->mu);
+    }
+    pthread_mutex_unlock(&pool->mu);
+#endif
+}
+
+static bool flush_pool_slices(RenderPool *pool, int active_slices,
+                              const char *header, size_t header_len,
+                              const char *footer, size_t footer_len,
+                              int *err_code) {
+    for (int t = 0; t < active_slices; t++) {
+        if (pool->slices[t].out.oom) {
+            *err_code = 6;
+            return false;
+        }
+    }
+
+#ifndef _WIN32
+    struct iovec iov[MAX_RENDER_THREADS + 2];
+    int iovcnt = 0;
+    if (header_len > 0) {
+        iov[iovcnt].iov_base = (void *)(uintptr_t)header;
+        iov[iovcnt].iov_len = header_len;
+        iovcnt++;
+    }
+    for (int t = 0; t < active_slices; t++) {
+        if (pool->slices[t].out.len > 0) {
+            iov[iovcnt].iov_base = pool->slices[t].out.data;
+            iov[iovcnt].iov_len = pool->slices[t].out.len;
+            iovcnt++;
+        }
+    }
+    if (footer_len > 0) {
+        iov[iovcnt].iov_base = (void *)(uintptr_t)footer;
+        iov[iovcnt].iov_len = footer_len;
+        iovcnt++;
+    }
+    if (iovcnt > 0 && !writev_all_fd(STDOUT_FILENO, iov, iovcnt)) {
+        *err_code = 1;
+        return false;
+    }
+#else
+    if (header_len > 0 && !write_all_fd(STDOUT_FILENO, header, header_len)) {
+        *err_code = 1;
+        return false;
+    }
+    for (int t = 0; t < active_slices; t++) {
+        if (pool->slices[t].out.len > 0 &&
+            !write_all_fd(STDOUT_FILENO, pool->slices[t].out.data, pool->slices[t].out.len)) {
+            *err_code = 1;
+            return false;
+        }
+    }
+    if (footer_len > 0 && !write_all_fd(STDOUT_FILENO, footer, footer_len)) {
+        *err_code = 1;
+        return false;
+    }
+#endif
+    return true;
+}
+
+static bool ensure_stream_line_slots(Content *c, int *cap, int needed) {
+    if (needed <= *cap) return true;
+    int new_cap = (*cap > 0) ? *cap : 256;
+    while (new_cap < needed) {
+        if (new_cap > INT32_MAX / 2) {
+            new_cap = needed;
+            break;
+        }
+        new_cap *= 2;
+    }
+    wchar_t **nl = realloc(c->lines, (size_t)new_cap * sizeof(wchar_t *));
+    if (!nl) return false;
+    c->lines = nl;
+    size_t *nlen = realloc(c->line_lens, (size_t)new_cap * sizeof(size_t));
+    if (!nlen) return false;
+    c->line_lens = nlen;
+    *cap = new_cap;
+    return true;
+}
+
+static int select_stream_threads(const struct neonx_options *opts, int cpu_cap, int batch_lines, size_t batch_chars) {
+    if (batch_lines <= 1) return 1;
+    if (opts->thread_count > 0) {
+        int forced = opts->thread_count;
+        if (forced > MAX_RENDER_THREADS) forced = MAX_RENDER_THREADS;
+        return (batch_lines < forced) ? batch_lines : forced;
+    }
+    if (cpu_cap <= 1) return 1;
+    if (batch_lines < STREAM_MT_LINE_THRESHOLD || batch_chars < STREAM_MT_CHAR_THRESHOLD) {
+        return 1;
+    }
+    int by_lines = batch_lines / STREAM_MIN_LINES_PER_THREAD;
+    int by_chars = (int)(batch_chars / 256U);
+    int useful = (by_lines < by_chars) ? by_lines : by_chars;
+    if (useful < 1) useful = 1;
+    if (useful > cpu_cap) useful = cpu_cap;
+    if (useful > batch_lines) useful = batch_lines;
+    return useful;
+}
+
+static int process_stream_batch(RenderPool *pool, WorkerArg args[MAX_RENDER_THREADS],
+                                const struct neonx_options *opts, Content *batch,
+                                int cpu_cap, int *line_count, int32_t *phase, size_t batch_chars) {
+    if (batch->count <= 0) return 0;
+
+    int active = select_stream_threads(opts, cpu_cap, batch->count, batch_chars);
+    if (active > 1 && pool->spawned_workers < active - 1) {
+        (void)ensure_pool_workers(pool, args, active);
+    }
+    if (active > pool->spawned_workers + 1) {
+        active = pool->spawned_workers + 1;
+    }
+    if (active > batch->count) active = batch->count;
+    if (active < 1) active = 1;
+
+    int base_rows = batch->count / active;
+    int extra_rows = batch->count % active;
+    int cur_y = 0;
+    for (int t = 0; t < active; t++) {
+        int rows = base_rows + (t < extra_rows ? 1 : 0);
+        pool->slices[t].start_y = cur_y;
+        pool->slices[t].end_y = cur_y + rows;
+        cur_y += rows;
+        size_t est = (size_t)rows * 192U + 512U;
+        if (!slice_ensure(&pool->slices[t].out, est)) return 6;
+    }
+
+    pool->num_threads = active;
+    pool->content = batch;
+    pool->line_base = *line_count;
+    pool->phase = *phase;
+    pool->speed_fixed = opts->speed_fixed;
+
+    dispatch_pool_slices(pool, active);
+
+    int err_code = 0;
+    if (!flush_pool_slices(pool, active, NULL, 0, NULL, 0, &err_code)) {
+        return err_code;
+    }
+
+    *phase = (int32_t)(((uint32_t)(*phase) +
+                        (uint32_t)batch->count * (uint32_t)opts->speed_fixed) & 0x7FFFFFFFU);
+    *line_count += batch->count;
+    return 0;
+}
+
+int run_stream_mode(struct neonx_options *opts, Content *content_ptr) {
+    bool use_ansi = (opts->color_mode != COLOR_NONE);
+    g_tty_escapes_active = use_ansi;
+    bool utf8_fast = detect_utf8_locale();
+    g_utf8_fast = utf8_fast;
+
+    if (use_ansi) {
+        if (!write_all_fd(STDOUT_FILENO, "\033[?7l\033[?25l", 11)) return 1;
+    }
+
+    int cpu_cap = detect_cpu_threads();
+    RenderPool pool;
+    memset(&pool, 0, sizeof(pool));
+    pool.stream_mode = true;
+    pool.opts = opts;
+    WorkerArg args[MAX_RENDER_THREADS];
+
+    int line_count = 0;
+    int32_t phase = opts->phase_fixed;
+    int exit_status = 0;
+
+    if (content_ptr->count > 0) {
+        size_t pre_chars = 0;
+        for (int i = 0; i < content_ptr->count; i++) {
+            pre_chars += content_ptr->line_lens[i];
+        }
+        exit_status = process_stream_batch(&pool, args, opts, content_ptr, cpu_cap, &line_count, &phase, pre_chars);
+        content_ptr->count = 0;
+        if (exit_status != 0) {
+            destroy_render_pool(&pool);
+            return exit_status;
+        }
+    }
+
+    const size_t raw_cap = 65536;
+    const size_t raw_pad = 16;
+    uint8_t *raw = malloc(raw_cap + raw_pad);
+    if (!raw) {
+        destroy_render_pool(&pool);
+        fprintf(stderr, "%s", MSG(MSG_ERR_MEMORY_ALLOC));
+        return 6;
+    }
+
+    Content batch = {0};
+    int batch_line_cap = 1024;
+    batch.lines = malloc((size_t)batch_line_cap * sizeof(wchar_t *));
+    batch.line_lens = malloc((size_t)batch_line_cap * sizeof(size_t));
+    size_t batch_pool_cap = 65536;
+    batch.pool = malloc(batch_pool_cap * sizeof(wchar_t));
+    if (!batch.lines || !batch.line_lens || !batch.pool) {
+        free(raw);
+        free(batch.lines);
+        free(batch.line_lens);
+        free(batch.pool);
+        destroy_render_pool(&pool);
+        fprintf(stderr, "%s", MSG(MSG_ERR_MEMORY_ALLOC));
+        return 6;
+    }
+
+    mbstate_t mbs;
+    memset(&mbs, 0, sizeof(mbs));
+    size_t carry = 0;
+    size_t pool_used = 0;
+    size_t line_start = 0;
+    size_t cur_len = 0;
+    bool eof = false;
+
+    while (!eof) {
+        size_t bytes_read = 0;
+        while (carry + bytes_read < raw_cap) {
+#ifdef _WIN32
+            int n = _read(_fileno(stdin), raw + carry + bytes_read,
+                          (unsigned int)(raw_cap - (carry + bytes_read)));
+#else
+            ssize_t n = read(STDIN_FILENO, raw + carry + bytes_read,
+                             raw_cap - (carry + bytes_read));
+#endif
+            if (n < 0) {
+                if (errno == EINTR) continue;
+                exit_status = 1;
+                eof = true;
+                break;
+            }
+            if (n == 0) {
+                eof = true;
+                break;
+            }
+            bytes_read += (size_t)n;
+#ifndef _WIN32
+            if (carry + bytes_read >= raw_cap) break;
+            struct pollfd pfd = {STDIN_FILENO, POLLIN, 0};
+            if (poll(&pfd, 1, 0) <= 0 || !(pfd.revents & POLLIN)) {
+                break;
+            }
+#else
+            break;
+#endif
+        }
+
+        if (exit_status != 0) break;
+
+        size_t total = carry + bytes_read;
+        carry = 0;
+        size_t decode_end = total;
+        bool has_trailing_partial = false;
+        if (!eof) {
+            size_t i = total;
+            while (i > 0 && raw[i - 1] != '\n') {
+                i--;
+            }
+            if (i > 0) {
+                decode_end = i;
+            } else if (total < raw_cap) {
+                carry = total;
+                continue;
+            } else {
+                has_trailing_partial = true;
+            }
+        }
+
+        size_t pos = 0;
+        size_t batch_chars = 0;
+        batch.count = 0;
+        pool_used = 0;
+        line_start = 0;
+        cur_len = 0;
+
+        while (pos < decode_end) {
+            uint8_t b0 = raw[pos];
+            if (b0 < 0x80) {
+                if (b0 == '\n') {
+                    if (!ensure_input_pool(&batch, &batch_pool_cap, pool_used, 1) ||
+                        !ensure_stream_line_slots(&batch, &batch_line_cap, batch.count + 1)) {
+                        exit_status = 6;
+                        break;
+                    }
+                    batch.pool[pool_used++] = L'\0';
+                    batch.line_lens[batch.count] = cur_len;
+                    batch.lines[batch.count++] = (wchar_t *)(uintptr_t)line_start;
+                    batch_chars += cur_len;
+                    pos++;
+                    line_start = pool_used;
+                    cur_len = 0;
+                    continue;
+                }
+
+                if (cur_len >= (size_t)(MAX_LINE_LEN - 1)) {
+                    if (!ensure_input_pool(&batch, &batch_pool_cap, pool_used, 1) ||
+                        !ensure_stream_line_slots(&batch, &batch_line_cap, batch.count + 1)) {
+                        exit_status = 6;
+                        break;
+                    }
+                    batch.pool[pool_used++] = L'\0';
+                    batch.line_lens[batch.count] = cur_len;
+                    batch.lines[batch.count++] = (wchar_t *)(uintptr_t)line_start;
+                    batch_chars += cur_len;
+                    line_start = pool_used;
+                    cur_len = 0;
+                }
+
+                size_t avail_pool = batch_pool_cap - pool_used;
+                if (avail_pool == 0) {
+                    size_t want = decode_end - pos;
+                    if (want > (size_t)(MAX_LINE_LEN - 1) - cur_len) want = (size_t)(MAX_LINE_LEN - 1) - cur_len;
+                    if (want == 0) want = 1;
+                    if (!ensure_input_pool(&batch, &batch_pool_cap, pool_used, want)) {
+                        exit_status = 6;
+                        break;
+                    }
+                    avail_pool = batch_pool_cap - pool_used;
+                }
+
+                size_t run_max = avail_pool;
+                size_t avail_line = (size_t)(MAX_LINE_LEN - 1) - cur_len;
+                size_t avail_raw = decode_end - pos;
+                if (avail_line < run_max) run_max = avail_line;
+                if (avail_raw < run_max) run_max = avail_raw;
+
+                const uint8_t *src = raw + pos;
+                wchar_t *dst = batch.pool + pool_used;
+                size_t k = 0;
+                for (; k < run_max; k++) {
+                    uint8_t c = src[k];
+                    if (c >= 0x80 || c == '\n') break;
+                    if (c == 0x1B) dst[k] = L'?';
+                    else if (c == 0) dst[k] = L' ';
+                    else dst[k] = (wchar_t)c;
+                }
+                pos += k;
+                pool_used += k;
+                cur_len += k;
+                continue;
+            }
+
+            if (has_trailing_partial && (decode_end - pos) < 8) {
+                break;
+            }
+
+            if (cur_len >= (size_t)(MAX_LINE_LEN - 1)) {
+                if (!ensure_input_pool(&batch, &batch_pool_cap, pool_used, 1) ||
+                    !ensure_stream_line_slots(&batch, &batch_line_cap, batch.count + 1)) {
+                    exit_status = 6;
+                    break;
+                }
+                batch.pool[pool_used++] = L'\0';
+                batch.line_lens[batch.count] = cur_len;
+                batch.lines[batch.count++] = (wchar_t *)(uintptr_t)line_start;
+                batch_chars += cur_len;
+                line_start = pool_used;
+                cur_len = 0;
+            }
+
+            if (utf8_fast) {
+                uint32_t cp = 0;
+                size_t seq = decode_utf8_seq(raw + pos, decode_end - pos, &cp);
+                if (seq == 0) {
+                    if (has_trailing_partial) break;
+                    pos = decode_end;
+                    break;
+                } else if (seq == (size_t)-1) {
+                    if (!ensure_input_pool(&batch, &batch_pool_cap, pool_used, 1)) {
+                        exit_status = 6;
+                        break;
+                    }
+                    batch.pool[pool_used++] = L'?';
+                    cur_len++;
+                    pos++;
+                } else if (sizeof(wchar_t) >= 4 || cp <= 0xFFFF) {
+                    if (!ensure_input_pool(&batch, &batch_pool_cap, pool_used, 1)) {
+                        exit_status = 6;
+                        break;
+                    }
+                    batch.pool[pool_used++] = (wchar_t)cp;
+                    cur_len++;
+                    pos += seq;
+                } else {
+                    if (cur_len + 2 > (size_t)(MAX_LINE_LEN - 1)) {
+                        if (!ensure_input_pool(&batch, &batch_pool_cap, pool_used, 1) ||
+                            !ensure_stream_line_slots(&batch, &batch_line_cap, batch.count + 1)) {
+                            exit_status = 6;
+                            break;
+                        }
+                        batch.pool[pool_used++] = L'\0';
+                        batch.line_lens[batch.count] = cur_len;
+                        batch.lines[batch.count++] = (wchar_t *)(uintptr_t)line_start;
+                        batch_chars += cur_len;
+                        line_start = pool_used;
+                        cur_len = 0;
+                    }
+                    if (!ensure_input_pool(&batch, &batch_pool_cap, pool_used, 2)) {
+                        exit_status = 6;
+                        break;
+                    }
+                    uint32_t u = cp - 0x10000U;
+                    batch.pool[pool_used++] = (wchar_t)(0xD800U + (u >> 10));
+                    batch.pool[pool_used++] = (wchar_t)(0xDC00U + (u & 0x3FFU));
+                    cur_len += 2;
+                    pos += seq;
+                }
+            } else {
+                wchar_t wc = 0;
+                size_t rc = mbrtowc(&wc, (const char *)(raw + pos), decode_end - pos, &mbs);
+                if (rc == (size_t)-2) {
+                    if (has_trailing_partial) break;
+                    pos = decode_end;
+                    break;
+                } else if (rc == (size_t)-1) {
+                    memset(&mbs, 0, sizeof(mbs));
+                    wc = L'?';
+                    rc = 1;
+                } else if (rc == 0) {
+                    wc = L' ';
+                    rc = 1;
+                } else if (wc == (wchar_t)0x1B) {
+                    wc = L'?';
+                }
+                if (!ensure_input_pool(&batch, &batch_pool_cap, pool_used, 1)) {
+                    exit_status = 6;
+                    break;
+                }
+                batch.pool[pool_used++] = wc;
+                cur_len++;
+                pos += rc;
+            }
+        }
+
+        if (exit_status != 0) break;
+
+        if (cur_len > 0) {
+            if (!ensure_input_pool(&batch, &batch_pool_cap, pool_used, 1) ||
+                !ensure_stream_line_slots(&batch, &batch_line_cap, batch.count + 1)) {
+                exit_status = 6;
+                break;
+            }
+            batch.pool[pool_used++] = L'\0';
+            batch.line_lens[batch.count] = cur_len;
+            batch.lines[batch.count++] = (wchar_t *)(uintptr_t)line_start;
+            batch_chars += cur_len;
+            line_start = pool_used;
+            cur_len = 0;
+        }
+
+        if (pos < total) {
+            carry = total - pos;
+            memmove(raw, raw + pos, carry);
+        }
+
+        if (batch.count > 0) {
+            for (int i = 0; i < batch.count; i++) {
+                batch.lines[i] = batch.pool + (uintptr_t)batch.lines[i];
+            }
+            exit_status = process_stream_batch(&pool, args, opts, &batch, cpu_cap, &line_count, &phase, batch_chars);
+            if (exit_status != 0) break;
+        }
+    }
+
+    free(raw);
+    free(batch.lines);
+    free(batch.line_lens);
+    free(batch.pool);
+    destroy_render_pool(&pool);
+    return exit_status;
+}
+
 int run_buffered_mode(struct neonx_options *opts, Content *content_ptr) {
     if (content_ptr->count <= 0) return 0;
+
+    g_utf8_fast = detect_utf8_locale();
 
     int max_w = 0;
     for (int i = 0; i < content_ptr->count; i++) {
@@ -959,20 +1545,25 @@ int run_buffered_mode(struct neonx_options *opts, Content *content_ptr) {
         }
     }
 
-    int num_threads = detect_worker_threads(content_ptr->count);
+    int num_threads = detect_worker_threads(opts, content_ptr->count);
+    int active_slices = (content_ptr->count < num_threads) ? content_ptr->count : num_threads;
+    if (active_slices < 1) active_slices = 1;
+
     RenderPool pool;
     memset(&pool, 0, sizeof(pool));
-    pool.num_threads = num_threads;
+    pool.stream_mode = false;
+    pool.num_threads = active_slices;
+    pool.active_slices = active_slices;
     pool.opts = opts;
     pool.content = content_ptr;
     pool.cx_fixed = ((int32_t)max_w << FIXED_SHIFT) >> 1;
     pool.cy_fixed = ((int32_t)content_ptr->count << FIXED_SHIFT) >> 1;
     pool.max_dist_fixed = neonx_fast_dist_fixed(pool.cx_fixed, pool.cy_fixed);
 
-    int base_rows = content_ptr->count / num_threads;
-    int extra_rows = content_ptr->count % num_threads;
+    int base_rows = content_ptr->count / active_slices;
+    int extra_rows = content_ptr->count % active_slices;
     int cur_y = 0;
-    for (int t = 0; t < num_threads; t++) {
+    for (int t = 0; t < active_slices; t++) {
         int rows = base_rows + (t < extra_rows ? 1 : 0);
         pool.slices[t].start_y = cur_y;
         pool.slices[t].end_y = cur_y + rows;
@@ -987,49 +1578,15 @@ int run_buffered_mode(struct neonx_options *opts, Content *content_ptr) {
     }
 
     WorkerArg args[MAX_RENDER_THREADS];
-    if (num_threads > 1) {
-#ifdef _WIN32
-        InitializeCriticalSection(&pool.mu);
-        InitializeConditionVariable(&pool.work_cv);
-        InitializeConditionVariable(&pool.done_cv);
-        for (int t = 1; t < num_threads; t++) {
-            args[t].pool = &pool;
-            args[t].slice_idx = t;
-            HANDLE h = CreateThread(NULL, 0, render_worker_proc, &args[t], 0, NULL);
-            if (!h) {
-                destroy_render_pool(&pool);
-                num_threads = 1;
-                pool.num_threads = 1;
-                pool.slices[0].start_y = 0;
-                pool.slices[0].end_y = content_ptr->count;
-                break;
-            }
-            pool.threads[pool.spawned_workers++] = h;
-        }
-#else
-        if (pthread_mutex_init(&pool.mu, NULL) != 0 ||
-            pthread_cond_init(&pool.work_cv, NULL) != 0 ||
-            pthread_cond_init(&pool.done_cv, NULL) != 0) {
-            num_threads = 1;
+    if (active_slices > 1) {
+        if (!ensure_pool_workers(&pool, args, active_slices)) {
+            destroy_render_pool(&pool);
+            active_slices = 1;
             pool.num_threads = 1;
+            pool.active_slices = 1;
             pool.slices[0].start_y = 0;
             pool.slices[0].end_y = content_ptr->count;
-        } else {
-            for (int t = 1; t < num_threads; t++) {
-                args[t].pool = &pool;
-                args[t].slice_idx = t;
-                if (pthread_create(&pool.threads[pool.spawned_workers], NULL, render_worker_proc, &args[t]) != 0) {
-                    destroy_render_pool(&pool);
-                    num_threads = 1;
-                    pool.num_threads = 1;
-                    pool.slices[0].start_y = 0;
-                    pool.slices[0].end_y = content_ptr->count;
-                    break;
-                }
-                pool.spawned_workers++;
-            }
         }
-#endif
     }
 
     bool first_frame = true;
@@ -1044,6 +1601,7 @@ int run_buffered_mode(struct neonx_options *opts, Content *content_ptr) {
             break;
         }
         int32_t phase = neonx_compute_elapsed_phase(opts->phase_fixed, opts->speed_fixed, elapsed_us);
+        pool.phase = phase;
 
         char header[64];
         size_t header_len = 0;
@@ -1063,98 +1621,14 @@ int run_buffered_mode(struct neonx_options *opts, Content *content_ptr) {
         }
         first_frame = false;
 
-        if (pool.num_threads > 1 && pool.spawned_workers > 0) {
-#ifdef _WIN32
-            EnterCriticalSection(&pool.mu);
-            pool.phase = phase;
-            pool.active_workers = pool.spawned_workers;
-            pool.job_gen++;
-            WakeAllConditionVariable(&pool.work_cv);
-            LeaveCriticalSection(&pool.mu);
-
-            render_slice_range(&pool.slices[0], opts, content_ptr, phase,
-                               pool.cx_fixed, pool.cy_fixed, pool.max_dist_fixed);
-
-            EnterCriticalSection(&pool.mu);
-            while (pool.active_workers > 0) {
-                SleepConditionVariableCS(&pool.done_cv, &pool.mu, INFINITE);
-            }
-            LeaveCriticalSection(&pool.mu);
-#else
-            pthread_mutex_lock(&pool.mu);
-            pool.phase = phase;
-            pool.active_workers = pool.spawned_workers;
-            pool.job_gen++;
-            pthread_cond_broadcast(&pool.work_cv);
-            pthread_mutex_unlock(&pool.mu);
-
-            render_slice_range(&pool.slices[0], opts, content_ptr, phase,
-                               pool.cx_fixed, pool.cy_fixed, pool.max_dist_fixed);
-
-            pthread_mutex_lock(&pool.mu);
-            while (pool.active_workers > 0) {
-                pthread_cond_wait(&pool.done_cv, &pool.mu);
-            }
-            pthread_mutex_unlock(&pool.mu);
-#endif
-        } else {
-            render_slice_range(&pool.slices[0], opts, content_ptr, phase,
-                               pool.cx_fixed, pool.cy_fixed, pool.max_dist_fixed);
-        }
-
-        for (int t = 0; t < pool.num_threads; t++) {
-            if (pool.slices[t].out.oom) {
-                destroy_render_pool(&pool);
-                fprintf(stderr, "%s", MSG(MSG_ERR_MEMORY_ALLOC));
-                return 6;
-            }
-        }
+        dispatch_pool_slices(&pool, active_slices);
 
         static const char footer[] = "\033[?2026l";
         size_t footer_len = use_ansi ? 8U : 0U;
 
-#ifndef _WIN32
-        struct iovec iov[MAX_RENDER_THREADS + 2];
-        int iovcnt = 0;
-        if (header_len > 0) {
-            iov[iovcnt].iov_base = header;
-            iov[iovcnt].iov_len = header_len;
-            iovcnt++;
-        }
-        for (int t = 0; t < pool.num_threads; t++) {
-            if (pool.slices[t].out.len > 0) {
-                iov[iovcnt].iov_base = pool.slices[t].out.data;
-                iov[iovcnt].iov_len = pool.slices[t].out.len;
-                iovcnt++;
-            }
-        }
-        if (footer_len > 0) {
-            iov[iovcnt].iov_base = (void *)(uintptr_t)footer;
-            iov[iovcnt].iov_len = footer_len;
-            iovcnt++;
-        }
-        if (iovcnt > 0 && !writev_all_fd(STDOUT_FILENO, iov, iovcnt)) {
-            exit_code = 1;
+        if (!flush_pool_slices(&pool, active_slices, header, header_len, footer, footer_len, &exit_code)) {
             break;
         }
-#else
-        if (header_len > 0 && !write_all_fd(STDOUT_FILENO, header, header_len)) {
-            exit_code = 1;
-            break;
-        }
-        for (int t = 0; t < pool.num_threads; t++) {
-            if (pool.slices[t].out.len > 0 &&
-                !write_all_fd(STDOUT_FILENO, pool.slices[t].out.data, pool.slices[t].out.len)) {
-                exit_code = 1;
-                break;
-            }
-        }
-        if (exit_code != 0) break;
-        if (footer_len > 0 && !write_all_fd(STDOUT_FILENO, footer, footer_len)) {
-            exit_code = 1;
-            break;
-        }
-#endif
 
         if (opts->static_mode) break;
 

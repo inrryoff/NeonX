@@ -142,6 +142,9 @@ EMSCRIPTEN_KEEPALIVE
 void neonx_wasm_set_quantization(bool enable) { neonx_set_quantization(enable); }
 
 EMSCRIPTEN_KEEPALIVE
+void neonx_wasm_set_quantization_level(int level) { neonx_set_quantization_level(level); }
+
+EMSCRIPTEN_KEEPALIVE
 void neonx_wasm_set_custom_gradient(int r1, int g1, int b1, int r2, int g2, int b2) {
     neonx_set_custom_gradient(r1, g1, b1, r2, g2, b2);
 }

@@ -82,6 +82,7 @@ int main(int argc, char *argv[]) {
 
     neonx_set_frequency(opts.freq_fixed);
     neonx_set_gradient_angle(opts.angle_fixed);
+    neonx_set_quantization_level(opts.quantization_level);
 
     if (opts.c1_set && opts.c2_set) {
         neonx_set_custom_gradient(opts.c1_r, opts.c1_g, opts.c1_b, opts.c2_r, opts.c2_g, opts.c2_b);

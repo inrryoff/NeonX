@@ -23,11 +23,15 @@
 #include <stdbool.h>
 #include "neonx.h"
 
+#define MAX_RENDER_THREADS 64
+
 struct neonx_options {
     ColorMode color_mode;
     bool static_mode;
     bool stream_mode;
     int anim_mode;
+    int thread_count;
+    int quantization_level;
     int32_t speed_fixed;
     bool speed_set;
     int32_t freq_fixed;

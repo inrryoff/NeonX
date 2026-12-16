@@ -54,8 +54,9 @@ int32_t shader_pulse_fixed(int32_t x, int32_t y, int32_t cx, int32_t cy, int32_t
     int32_t dx = x - cx;
     int32_t dy = y - cy;
     int32_t dist = neonx_fast_dist_fixed(dx, dy);
-    int32_t p = dist - phase;
-    int32_t sin_val = neonx_fast_sin_fixed((dist >> 1) - (phase << 1));
+    int64_t diff = (int64_t)dist - (int64_t)phase;
+    int32_t p = (int32_t)(uint32_t)diff;
+    int32_t sin_val = neonx_fast_sin_fixed((int32_t)(diff >> 1));
     *intensity = (sin_val + FIXED_ONE) >> 1;
     *intensity = FIXED_MUL(*intensity, 52428) + 13107;
     return p;
@@ -96,12 +97,16 @@ int32_t shader_turbulence_fixed(int32_t x, int32_t y, int32_t phase) {
 }
 
 int32_t shader_scanline_fixed(int32_t x, int32_t y, int32_t phase, int32_t *intensity) {
-    int32_t scan_pos = (int32_t)((uint32_t)phase & 0x7FFFFFFFU);
-    int32_t dist_scan = y - scan_pos;
+    const int32_t period = FIXED_ONE * 32;
+    const uint32_t period_mask = (uint32_t)period - 1U;
+    int32_t scan_pos = (int32_t)((uint32_t)phase & period_mask);
+    int32_t y_wrap = (int32_t)((uint32_t)y & period_mask);
+    int32_t dist_scan = y_wrap - scan_pos;
     if (dist_scan < 0) dist_scan = -dist_scan;
+    if (dist_scan > (period >> 1)) dist_scan = period - dist_scan;
     int32_t width = FIXED_ONE * 8;
     if (dist_scan < width) {
-        *intensity = FIXED_ONE - FIXED_MUL(dist_scan, FIXED_ONE / 8);
+        *intensity = FIXED_ONE - FIXED_MUL(dist_scan, FIXED_ONE / 16);
     } else {
         *intensity = 32768;
     }

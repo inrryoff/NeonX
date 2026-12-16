@@ -135,6 +135,20 @@ static int handle_numeric_argument(const char *arg, const char *val, struct neon
         return 0;
     }
 
+    if (!strcmp(arg, "-j")) {
+        int64_t threads = 0;
+        if (!neonx_str_to_int(val, INT64_MIN, INT64_MAX, &threads)) {
+            print_error_msg(MSG(MSG_ERR_MUST_BE_INTEGER), "-j", NULL);
+            return 3;
+        }
+        if (threads <= 0 || threads > MAX_RENDER_THREADS) {
+            print_error_msg(MSG(MSG_ERR_INVALID_NUMBER), "-j", val);
+            return 3;
+        }
+        opts->thread_count = (int)threads;
+        return 0;
+    }
+
     if (!strcmp(arg, "-s")) {
         bool rate_ok = false;
         int32_t scaled = neonx_parse_scaled_rate(val, &rate_ok);
@@ -169,6 +183,7 @@ void neonx_cli_init_options(struct neonx_options *opts, ColorMode color_mode) {
     opts->freq_fixed = 19660;
     opts->angle_fixed = -65536;
     opts->frame_time_us = 16666;
+    neonx_set_quantization_level(0);
 }
 
 int neonx_cli_parse_arguments(int argc, char *argv[], struct neonx_options *opts) {
@@ -214,7 +229,22 @@ int neonx_cli_parse_arguments(int argc, char *argv[], struct neonx_options *opts
         if (!strcmp(arg, "--spin")) { opts->spin_flag = true; continue; }
         if (!strcmp(arg, "-S") || !strcmp(arg, "--static")) { opts->static_mode = true; continue; }
         if (!strcmp(arg, "-L")) { opts->stream_mode = true; continue; }
-        if (!strcmp(arg, "--quantized") || !strcmp(arg, "-q")) { neonx_set_quantization(true); continue; }
+        if (!strcmp(arg, "--quantized") || !strcmp(arg, "-q")) {
+            int qlevel = 2;
+            if (i + 1 < argc && looks_like_numeric_token(argv[i + 1])) {
+                int64_t parsed_q = 0;
+                const char *qtok = argv[++i];
+                if (!neonx_str_to_int(qtok, INT64_MIN, INT64_MAX, &parsed_q) ||
+                    parsed_q < 1 || parsed_q > 5) {
+                    print_error_msg(MSG(MSG_ERR_INVALID_NUMBER), arg, qtok);
+                    return 3;
+                }
+                qlevel = (int)parsed_q;
+            }
+            opts->quantization_level = qlevel;
+            neonx_set_quantization_level(qlevel);
+            continue;
+        }
         if (!strcmp(arg, "--no-ansi") || !strcmp(arg, "-no")) {
             opts->disable_ansi = true;
             opts->color_mode = COLOR_NONE;
@@ -288,7 +318,7 @@ int neonx_cli_parse_arguments(int argc, char *argv[], struct neonx_options *opts
             continue;
         }
 
-        const char *numeric_flags[] = {"-d", "-s", "-f", "-m", "-A", "-c", "-o", "-F", "-O", NULL};
+        const char *numeric_flags[] = {"-d", "-s", "-f", "-m", "-A", "-c", "-o", "-F", "-O", "-j", NULL};
         bool found_numeric = false;
         for (int k = 0; numeric_flags[k]; k++) {
             if (!strcmp(arg, numeric_flags[k])) {

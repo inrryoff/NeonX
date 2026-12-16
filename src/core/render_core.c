@@ -24,7 +24,7 @@
 static int32_t freq_fixed = 19660;
 static int32_t opacity_fixed = 0;
 static int32_t gradient_angle_fixed = -65536;
-static bool use_quantization = false;
+static int quantization_level = 0;
 static bool vertical_opacity_enabled = false;
 static bool matte_mode_enabled = false;
 static int32_t matte_intensity_fixed = 32768;
@@ -82,6 +82,20 @@ void apply_border_opacity_fixed(int32_t x, int32_t y, int32_t cx, int32_t cy, in
     *b = (int)(((int64_t)(*b) * factor) >> FIXED_SHIFT);
 
     clamp_rgb(r, g, b);
+}
+
+static inline int quantize_channel(int v, int level) {
+    switch (level) {
+    case 1: return (v & 0xFC) | (v >> 6); /* 6-bit (64 steps) */
+    case 2: return (v & 0xF8) | (v >> 5); /* 5-bit (32 steps) */
+    case 3: return (v >> 4) * 17;         /* 4-bit (16 steps) */
+    case 4: {
+        int q = v >> 5;
+        return (q << 5) | (q << 2) | (q >> 1); /* 3-bit (8 steps) */
+    }
+    case 5: return (v >> 6) * 85;         /* 2-bit (4 steps) */
+    default: return v;
+    }
 }
 
 void neonx_get_color(int32_t x, int32_t y, int mode, int32_t cx, int32_t cy, int32_t phase, int *r, int *g, int *b) {
@@ -158,11 +172,13 @@ void neonx_get_color(int32_t x, int32_t y, int mode, int32_t cx, int32_t cy, int
         *b = (int)(((int64_t)raw_b * intensity) >> FIXED_SHIFT);
     }
 
-    if (use_quantization) {
-        *r &= 0xF8; *g &= 0xF8; *b &= 0xF8;
-    }
-
     clamp_rgb(r, g, b);
+
+    if (quantization_level > 0) {
+        *r = quantize_channel(*r, quantization_level);
+        *g = quantize_channel(*g, quantization_level);
+        *b = quantize_channel(*b, quantization_level);
+    }
 }
 
 void neonx_set_frequency(int32_t freq) {
@@ -180,8 +196,14 @@ void neonx_set_opacity(int32_t op) {
     opacity_fixed = op;
 }
 
+void neonx_set_quantization_level(int level) {
+    if (level < 0) level = 0;
+    if (level > 5) level = 5;
+    quantization_level = level;
+}
+
 void neonx_set_quantization(bool enable) {
-    use_quantization = enable;
+    neonx_set_quantization_level(enable ? 2 : 0);
 }
 
 void neonx_set_palette_offsets(int32_t off_r, int32_t off_g, int32_t off_b) {
