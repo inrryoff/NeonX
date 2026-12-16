@@ -6,11 +6,16 @@ Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) e
 
 > Comparação base: `v2.4.7..v2.4.8`
 
+### Adicionado
+- **Workflows / NeonX Bot:** criado o workflow `.github/workflows/bot.yml` para desacoplar a geração automatizada de `CHANGELOG.md`, `README.md` e notas de release por IA dos workflows de build e publicação, com suporte a `push`, `workflow_dispatch` e `workflow_call` nos modos `update-current`, `release` e `beta`.
+
 ### Corrigido
 - **Workflows / Cross-Compile Zig:** corrigida a compilação cruzada para Linux ARM nos workflows `.github/workflows/release.yml` e `.github/workflows/beta-release.yml` ao substituir a action `goto-bus-stop/setup-zig@v2` (Zig `0.13.0`) por `mlugg/setup-zig@v2` com Zig `0.14.1`.
 
 ### Alterado
+- **Workflows / Beta Release:** reestruturado `.github/workflows/beta-release.yml` nos jobs `build`, `bot` e `publish`, integrando a chamada ao `.github/workflows/bot.yml`, adicionando os inputs `diff_range` e `skip_bot`, suporte às diretivas `[skip bot]` e `diff:[...]` na mensagem de commit, além de fallback de notas (`release_notes.md`) e criação da tag beta antes da publicação.
 - **Workflows / CI-CD:** habilitada a variável de ambiente `WERROR: '1'` nos passos `./build.sh --test` e `./build.sh --zig-all --wasm` dos workflows `.github/workflows/release.yml` e `.github/workflows/beta-release.yml`. Em `.github/workflows/tests.yml`, `WERROR` passou a ser configurado condicionalmente no passo `./build.sh --test` (`1` em runners Linux e `0` nos demais sistemas).
+- **Scripts & Documentação:** atualizados `scripts/update_readme_release.py`, `.github/workflows/release.yml` e `README.md` para suportar o fluxo desacoplado de geração de changelog e notas em múltiplos modos de execução automatizada.
 
 # [2.4.7-STABLE] – 2026
 

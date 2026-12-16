@@ -121,8 +121,11 @@ Associam automaticamente modo de shader + paleta RGB + ângulo. Exemplos: `cyber
 
 ## 🆕 Novidades da v2.4.8-STABLE
 
-- **Compilação cruzada com Zig 0.14.1** — corrigido o build para Linux ARM nos workflows de release ao atualizar a action de setup do Zig para `mlugg/setup-zig@v2`.
-- **Rigor de compilação no CI/CD** — ativado `WERROR` nos workflows de release e configurado de forma condicional para runners Linux na suíte de testes.
+- **Automação desacoplada com NeonX Bot** — criado o workflow `bot.yml` para isolar a geração por IA de `CHANGELOG.md`, `README.md` e notas de release dos pipelines de build e publicação.
+- **Correção de cross-compile Linux ARM** — atualizada a action de setup do Zig para `mlugg/setup-zig@v2` (Zig `0.14.1`) nos workflows de release e beta-release.
+- **Novo fluxo de Beta Release** — reestruturado o `beta-release.yml` em jobs `build`, `bot` e `publish`, com suporte a `diff_range`, `skip_bot`, diretivas de commit e fallback de notas.
+- **Compilação mais rigorosa no CI/CD** — habilitado `WERROR=1` nos builds de release e beta-release, além de aplicação condicional para runners Linux em `tests.yml`.
+- **Scripts e documentação atualizados** — adaptados `update_readme_release.py`, `release.yml` e `README.md` para suportar os novos modos de execução automatizada.
 
 ---
 
