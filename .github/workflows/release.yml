@@ -26,6 +26,7 @@ on:
 
 permissions:
   contents: write
+  models: read
 
 concurrency:
   group: neonx-release
@@ -190,17 +191,26 @@ jobs:
             bzip/*.zip
             bzip/SHA256SUMS.txt
 
-      - name: 🔖 Atualizar version.txt no Repositório e Criar Tag
+      - name: 🔖 Atualizar version.txt e README.md no Repositório e Criar Tag
         if: github.event_name == 'push' || inputs.create_release
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          REL_VERSION: ${{ steps.meta.outputs.version }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          TAG="${{ steps.meta.outputs.tag }}"
-          REL_VERSION="${{ steps.meta.outputs.version }}"
-
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           printf '%s\n' "$REL_VERSION" > version.txt
-          git add -f version.txt
+          python3 scripts/update_readme_release.py \
+            --readme README.md \
+            --version "$REL_VERSION" \
+            --tag "$TAG" \
+            --changelog CHANGELOG.md \
+            --notes release_notes.md
+
+          git add -f version.txt README.md
           if ! git diff --cached --quiet; then
             git commit -m "chore(release): ${TAG} [skip ci]"
             git push origin "HEAD:${GITHUB_REF_NAME:-main}"

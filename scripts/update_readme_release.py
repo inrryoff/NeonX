@@ -1,0 +1,303 @@
+#!/usr/bin/env python3
+"""Update README.md version markers, Shields.io badge, and summarized changelog for NeonX releases."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+
+def extract_changelog_section(changelog_text: str, version: str, tag: str) -> str:
+    base = tag.lstrip("v")
+    targets = {f"[{version}]", f"[{base}]", f"[{tag}]"}
+    lines = changelog_text.splitlines()
+    captured: list[str] = []
+    capturing = False
+    for line in lines:
+        if re.match(r"^#\s+\[", line):
+            if capturing:
+                break
+            if any(t in line for t in targets):
+                capturing = True
+                continue
+        if capturing:
+            captured.append(line)
+    return "\n".join(captured).strip()
+
+
+def clean_bullet_line(raw: str) -> str | None:
+    s = raw.strip()
+    if not s.startswith("- "):
+        return None
+    s = re.sub(r"^-\s+", "- ", s)
+    # Remove trailing code-fence artifacts if any
+    s = s.strip("`").strip()
+    if len(s) < 6:
+        return None
+    return s
+
+
+def validate_ai_bullets(text: str) -> list[str] | None:
+    if not text:
+        return None
+    bullets: list[str] = []
+    for line in text.splitlines():
+        s = line.strip()
+        if not s or s.startswith("```"):
+            continue
+        if s.startswith("* "):
+            s = "- " + s[2:].strip()
+        if s.startswith("- "):
+            cleaned = clean_bullet_line(s)
+            if cleaned:
+                bullets.append(cleaned)
+    if 3 <= len(bullets) <= 7:
+        return bullets[:6]
+    return None
+
+
+def build_ai_prompt(version: str, source_text: str) -> str:
+    return (
+        f"Você é o bot de release do projeto NeonX (engine de shaders de terminal em C).\n"
+        f"Leia as notas/changelog da versão {version} abaixo e gere EXATAMENTE entre 4 e 6 tópicos "
+        f"curtos em Português (pt-BR) para a seção de novidades do README.md.\n\n"
+        f"Regras obrigatórias:\n"
+        f"- Use SOMENTE linhas no formato: - **Título curto** — resumo direto em até 1 linha\n"
+        f"- Agrupe mudanças técnicas relacionadas em tópicos de alto impacto (não copie frases gigantes)\n"
+        f"- NÃO invente recursos que não estejam no texto\n"
+        f"- NÃO escreva título, introdução, conclusão ou blocos de código (```)\n\n"
+        f"Texto-fonte:\n{source_text[:12000]}"
+    )
+
+
+def summarize_with_gemini(version: str, source_text: str, api_key: str) -> list[str] | None:
+    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+    payload = {
+        "contents": [{"parts": [{"text": build_ai_prompt(version, source_text)}]}],
+        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 600},
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "x-goog-api-key": api_key,
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+        text = "\n".join(p.get("text", "") for p in parts if isinstance(p, dict))
+        return validate_ai_bullets(text)
+    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, KeyError, IndexError) as exc:
+        print(f"[readme-bot] Gemini indisponível ({type(exc).__name__}); tentando próximo método.", file=sys.stderr)
+        return None
+
+
+def summarize_with_github_models(version: str, source_text: str, token: str) -> list[str] | None:
+    endpoints = [
+        ("https://models.github.ai/inference/chat/completions", "openai/gpt-4o-mini"),
+        ("https://models.inference.ai.azure.com/chat/completions", "gpt-4o-mini"),
+    ]
+    prompt = build_ai_prompt(version, source_text)
+    for url, model in endpoints:
+        payload = {
+            "model": model,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.2,
+            "max_tokens": 600,
+        }
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {token}",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            text = data.get("choices", [{}])[0].get("message", {}).get("content", "")
+            bullets = validate_ai_bullets(text)
+            if bullets:
+                return bullets
+        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, KeyError, IndexError) as exc:
+            print(f"[readme-bot] GitHub Models indisponível em {url} ({type(exc).__name__}).", file=sys.stderr)
+    return None
+
+
+def trim_sentence(text: str, max_len: int = 135) -> str:
+    text = re.sub(r"\s+", " ", text).strip()
+    if len(text) <= max_len:
+        return text
+    # Prefer cutting at sentence / semicolon boundary if long enough
+    for sep in (". ", "; "):
+        idx = text.rfind(sep, 40, max_len)
+        if idx != -1:
+            return text[:idx].rstrip(".,;: ")
+    cut = text[:max_len].rsplit(" ", 1)[0].rstrip(".,;:—–- ")
+    if cut.count("`") % 2 == 1:
+        cut = cut[: cut.rfind("`")].rstrip(".,;:—–-( ")
+    if cut.count("(") > cut.count(")"):
+        cut = cut[: cut.rfind("(")].rstrip(".,;:—–- ")
+    return f"{cut}…"
+
+
+def summarize_fallback(version: str, source_text: str) -> list[str]:
+    sections: dict[str, list[tuple[str, str]]] = {}
+    current_sec = "Geral"
+    for raw in source_text.splitlines():
+        sec_m = re.match(r"^###\s+(.+)$", raw.strip())
+        if sec_m:
+            current_sec = sec_m.group(1).strip()
+            continue
+        m = re.match(r"^-\s+\*\*(.+?)\*\*\s*(?:[:—–-]\s*)?(.*)$", raw.strip())
+        if m:
+            title = m.group(1).rstrip(":").strip()
+            desc = trim_sentence(m.group(2).strip()) if m.group(2).strip() else ""
+            sections.setdefault(current_sec, []).append((title, desc))
+            continue
+        # Commit-log line fallback: "- feat: something (abc1234)"
+        cm = re.match(r"^-\s+(.+?)(?:\s+\([0-9a-f]{7,}\))?$", raw.strip())
+        if cm and not raw.strip().startswith("- **"):
+            msg = cm.group(1).strip()
+            if msg.lower().startswith("chore(release):"):
+                continue
+            if ":" in msg and len(msg.split(":", 1)[0]) <= 24:
+                prefix, rest = msg.split(":", 1)
+                sections.setdefault(current_sec, []).append((prefix.strip(), trim_sentence(rest.strip())))
+            else:
+                sections.setdefault(current_sec, []).append((trim_sentence(msg, 64), ""))
+
+    picked: list[tuple[str, str]] = []
+    # Round-robin across sections so Added / Optimized / Fixed are all represented
+    sec_lists = [items[:] for items in sections.values() if items]
+    while len(picked) < 5 and any(sec_lists):
+        for lst in sec_lists:
+            if lst and len(picked) < 5:
+                picked.append(lst.pop(0))
+
+    if not picked:
+        return [f"- **Versão {version}** — atualizações de estabilidade, desempenho e correções gerais"]
+
+    result: list[str] = []
+    for title, desc in picked:
+        if desc:
+            result.append(f"- **{title}** — {desc}")
+        else:
+            result.append(f"- **{title}**")
+    return result
+
+
+def update_readme_content(readme_text: str, version: str, bullets: list[str]) -> str:
+    badge_ver = version.replace("-", "--")
+    bullets_block = "\n".join(bullets)
+
+    # 1. Header comment: README vX.Y.Z-STABLE
+    updated = re.sub(
+        r"(README v)[0-9]+\.[0-9]+\.[0-9]+[^\s]*",
+        rf"\g<1>{version}",
+        readme_text,
+        count=1,
+    )
+
+    # 2. Shields.io version badge
+    updated = re.sub(
+        r"(https://img\.shields\.io/badge/version-)[^)\s]+(-blue)",
+        rf"\g<1>{badge_ver}\g<2>",
+        updated,
+        count=1,
+    )
+
+    # 3. Section "## 🆕 Novidades da v..." up to the next "---" separator
+    section_pattern = re.compile(
+        r"^## 🆕 Novidades da v[^\n]*\n[\s\S]*?(?=\n---)",
+        re.MULTILINE,
+    )
+    replacement = f"## 🆕 Novidades da v{version}\n\n{bullets_block}\n"
+    if section_pattern.search(updated):
+        updated = section_pattern.sub(lambda _m: replacement, updated, count=1)
+
+    return updated
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Update README.md version, badge, and changelog summary.")
+    parser.add_argument("--readme", default="README.md", help="Path to README.md")
+    parser.add_argument("--version", required=True, help="Release version string (e.g. 2.3.1-STABLE)")
+    parser.add_argument("--tag", required=True, help="Git tag (e.g. v2.3.1)")
+    parser.add_argument("--changelog", default="CHANGELOG.md", help="Path to CHANGELOG.md")
+    parser.add_argument("--notes", default="release_notes.md", help="Fallback notes file")
+    parser.add_argument("--no-ai", action="store_true", help="Skip remote AI APIs and use local summarizer")
+    parser.add_argument("--dry-run", action="store_true", help="Print updated section without writing README.md")
+    args = parser.parse_args()
+
+    readme_path = Path(args.readme)
+    if not readme_path.is_file():
+        print(f"Erro: {readme_path} não encontrado.", file=sys.stderr)
+        return 1
+
+    source_text = ""
+    changelog_path = Path(args.changelog)
+    if changelog_path.is_file():
+        source_text = extract_changelog_section(
+            changelog_path.read_text(encoding="utf-8"), args.version, args.tag
+        )
+
+    if not source_text:
+        notes_path = Path(args.notes)
+        if notes_path.is_file():
+            source_text = notes_path.read_text(encoding="utf-8").strip()
+
+    if not source_text and changelog_path.is_file():
+        # Final fallback: latest section at top of CHANGELOG.md
+        text = changelog_path.read_text(encoding="utf-8")
+        m = re.search(r"^#\s+\[([^\]]+)\]", text, re.MULTILINE)
+        if m:
+            source_text = extract_changelog_section(text, m.group(1), m.group(1))
+
+    bullets: list[str] | None = None
+    method = "fallback-local"
+    if not args.no_ai and source_text:
+        gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
+        gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
+        if gemini_key:
+            bullets = summarize_with_gemini(args.version, source_text, gemini_key)
+            if bullets:
+                method = "gemini-api"
+        if not bullets and gh_token:
+            bullets = summarize_with_github_models(args.version, source_text, gh_token)
+            if bullets:
+                method = "github-models"
+
+    if not bullets:
+        bullets = summarize_fallback(args.version, source_text)
+
+    print(f"[readme-bot] Resumo gerado via: {method} ({len(bullets)} itens)")
+    original = readme_path.read_text(encoding="utf-8")
+    updated = update_readme_content(original, args.version, bullets)
+
+    if args.dry_run:
+        print("\n".join(bullets))
+        return 0
+
+    if updated != original:
+        readme_path.write_text(updated, encoding="utf-8")
+        print(f"[readme-bot] {readme_path} atualizado para {args.version}")
+    else:
+        print(f"[readme-bot] {readme_path} já estava atualizado.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
