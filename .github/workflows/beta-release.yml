@@ -10,16 +10,25 @@ on:
         description: 'Publicar pre-release beta no GitHub Releases'
         type: boolean
         default: true
+      diff_range:
+        description: 'Comparação opcional de diff para CHANGELOG/IA (ex.: 2.4.6..HEAD)'
+        required: false
+        default: ''
+      skip_bot:
+        description: 'Pular atualização de CHANGELOG.md pelo bot (apenas compilar beta)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
+  models: read
 
 concurrency:
   group: neonx-beta-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build-and-prerelease:
+  build:
     name: Build Beta Multiplataforma & WASM
     if: >-
       github.event_name == 'workflow_dispatch' ||
@@ -27,8 +36,14 @@ jobs:
        !contains(github.event.head_commit.message, '[release ') &&
        !contains(github.event.head_commit.message, '[skip beta]') &&
        !contains(github.event.head_commit.message, '[skip ci]') &&
-       !startsWith(github.event.head_commit.message, 'chore(release):'))
+       !startsWith(github.event.head_commit.message, 'chore(release):') &&
+       !startsWith(github.event.head_commit.message, 'chore(bot):'))
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      diff_range: ${{ steps.meta.outputs.diff_range }}
+      skip_bot: ${{ steps.meta.outputs.skip_bot }}
 
     steps:
       - name: 📥 Checkout do Repositório
@@ -54,15 +69,31 @@ jobs:
 
       - name: 🏷️ Calcular Versão Beta Dinâmica
         id: meta
+        env:
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+          INPUT_DIFF_RANGE: ${{ inputs.diff_range }}
+          INPUT_SKIP_BOT: ${{ inputs.skip_bot }}
         run: |
           git fetch --tags --force
+
+          SKIP_BOT="false"
+          if [ "$INPUT_SKIP_BOT" = "true" ] || printf '%s' "$HEAD_MSG" | grep -qiF '[skip bot]'; then
+            SKIP_BOT="true"
+          fi
+
+          DIFF_RANGE="$(printf '%s' "$INPUT_DIFF_RANGE" | tr -d '[:space:]')"
+          if [ -z "$DIFF_RANGE" ] && [ -n "$HEAD_MSG" ]; then
+            DIFF_RANGE="$(printf '%s\n' "$HEAD_MSG" | sed -nE 's/.*[Dd][Ii][Ff][Ff][[:space:]]*:[[:space:]]*\[([^]]+)\].*/\1/p' | head -n1 | tr -d '[:space:]')"
+          fi
 
           BETA_VER="$(sh scripts/resolve_version.sh --mode=beta --run-id="${{ github.run_number }}")"
           BETA_TAG="$(sh scripts/resolve_version.sh --mode=beta --run-id="${{ github.run_number }}" --tag)"
 
           echo "tag=${BETA_TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${BETA_VER}" >> "$GITHUB_OUTPUT"
-          echo "Pre-release beta: ${BETA_TAG} (binário ${BETA_VER})"
+          echo "diff_range=${DIFF_RANGE}" >> "$GITHUB_OUTPUT"
+          echo "skip_bot=${SKIP_BOT}" >> "$GITHUB_OUTPUT"
+          echo "Pre-release beta: ${BETA_TAG} (binário ${BETA_VER}, diff=${DIFF_RANGE:-auto}, skip_bot=${SKIP_BOT})"
 
           LAST_STABLE="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | awk '
             BEGIN { bm=-1; bn=-1; bp=-1; best="" }
@@ -142,12 +173,87 @@ jobs:
             bzip/*.zip
             bzip/SHA256SUMS.txt
 
+      - name: 📝 Salvar Notas Fallback Beta
+        uses: actions/upload-artifact@v4
+        with:
+          name: neonx-beta-notes-${{ steps.meta.outputs.tag }}
+          path: release_notes.md
+          retention-days: 5
+
+  bot:
+    name: 🤖 NeonX Bot (Beta Changelog)
+    needs: build
+    if: >-
+      needs.build.result == 'success' &&
+      needs.build.outputs.skip_bot != 'true' &&
+      (github.event_name == 'push' || inputs.create_prerelease)
+    uses: ./.github/workflows/bot.yml
+    with:
+      mode: beta
+      version: ${{ needs.build.outputs.version }}
+      tag: ${{ needs.build.outputs.tag }}
+      diff_range: ${{ needs.build.outputs.diff_range }}
+      commit_changes: true
+    secrets: inherit
+
+  publish:
+    name: 🧪 Publicar Pre-Release Beta no GitHub
+    needs: [build, bot]
+    if: >-
+      always() &&
+      needs.build.result == 'success' &&
+      (needs.bot.result == 'success' || needs.bot.result == 'skipped') &&
+      (github.event_name == 'push' || inputs.create_prerelease)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 📥 Checkout Atualizado do Repositório
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.ref_name }}
+
+      - name: 📦 Baixar Pacotes Beta
+        uses: actions/download-artifact@v4
+        with:
+          name: neonx-beta-${{ needs.build.outputs.version }}
+          path: bzip
+
+      - name: 📝 Baixar Notas Beta do Bot
+        if: needs.bot.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.bot.outputs.notes_artifact }}
+          path: .
+
+      - name: 📝 Baixar Notas Fallback Beta
+        if: needs.bot.result != 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: neonx-beta-notes-${{ needs.build.outputs.tag }}
+          path: .
+
+      - name: 🏷️ Criar Tag Beta
+        env:
+          TAG: ${{ needs.build.outputs.tag }}
+          BETA_VER: ${{ needs.build.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin "${GITHUB_REF_NAME:-main}" --tags --force
+          git checkout -B "${GITHUB_REF_NAME:-main}" "origin/${GITHUB_REF_NAME:-main}"
+
+          if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
+            git tag -a "$TAG" -m "Beta ${TAG} (${BETA_VER})"
+            git push origin "refs/tags/${TAG}"
+          fi
+
       - name: 🧪 Publicar Pre-Release Beta no GitHub
-        if: github.event_name == 'push' || inputs.create_prerelease
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.meta.outputs.tag }}
-          name: NeonX ${{ steps.meta.outputs.tag }} (Beta)
+          tag_name: ${{ needs.build.outputs.tag }}
+          name: NeonX ${{ needs.build.outputs.tag }} (Beta)
           body_path: release_notes.md
           draft: false
           prerelease: true

@@ -1,0 +1,233 @@
+name: NeonX Bot
+
+on:
+  push:
+    branches:
+      - 'main'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Modo (update-current = atualiza versão atual; release; beta)'
+        required: true
+        default: 'update-current'
+        type: choice
+        options:
+          - update-current
+          - release
+          - beta
+      version:
+        description: 'Versão manual opcional (vazio = detecta automaticamente)'
+        required: false
+        default: ''
+      diff_range:
+        description: 'Comparação opcional de diff (ex.: 2.4.5..new)'
+        required: false
+        default: ''
+  workflow_call:
+    inputs:
+      mode:
+        required: true
+        type: string
+      version:
+        required: false
+        type: string
+        default: ''
+      tag:
+        required: false
+        type: string
+        default: ''
+      diff_range:
+        required: false
+        type: string
+        default: ''
+      commit_changes:
+        required: false
+        type: boolean
+        default: true
+    outputs:
+      version:
+        description: 'Versão processada pelo bot'
+        value: ${{ jobs.run-bot.outputs.version }}
+      tag:
+        description: 'Tag associada ao processamento'
+        value: ${{ jobs.run-bot.outputs.tag }}
+      notes_artifact:
+        description: 'Nome do artefato com release_notes.md'
+        value: ${{ jobs.run-bot.outputs.notes_artifact }}
+      changed:
+        description: 'Se houve alterações commitadas pelo bot'
+        value: ${{ jobs.run-bot.outputs.changed }}
+
+permissions:
+  contents: write
+  models: read
+
+concurrency:
+  group: neonx-bot-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  run-bot:
+    name: 🤖 NeonX AI Bot
+    if: >-
+      github.event_name == 'workflow_call' ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' &&
+       contains(github.event.head_commit.message, '[skip beta]') &&
+       !contains(github.event.head_commit.message, '[release]') &&
+       !contains(github.event.head_commit.message, '[release ') &&
+       !contains(github.event.head_commit.message, '[skip bot]') &&
+       !contains(github.event.head_commit.message, '[skip ci]') &&
+       !startsWith(github.event.head_commit.message, 'chore(release):') &&
+       !startsWith(github.event.head_commit.message, 'chore(bot):'))
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      notes_artifact: ${{ steps.meta.outputs.notes_artifact }}
+      changed: ${{ steps.commit.outputs.changed }}
+
+    steps:
+      - name: 📥 Checkout do Repositório
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.ref_name }}
+
+      - name: 🧭 Resolver Modo, Versão e Diff
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+          CALL_MODE: ${{ inputs.mode }}
+          CALL_VERSION: ${{ inputs.version }}
+          CALL_TAG: ${{ inputs.tag }}
+          CALL_DIFF: ${{ inputs.diff_range }}
+        run: |
+          git fetch --tags --force
+
+          MODE="$CALL_MODE"
+          if [ -z "$MODE" ]; then
+            MODE="update-current"
+          fi
+
+          DIFF_RANGE="$(printf '%s' "$CALL_DIFF" | tr -d '[:space:]')"
+          if [ -z "$DIFF_RANGE" ] && [ -n "$HEAD_MSG" ]; then
+            DIFF_RANGE="$(printf '%s\n' "$HEAD_MSG" | sed -nE 's/.*[Dd][Ii][Ff][Ff][[:space:]]*:[[:space:]]*\[([^]]+)\].*/\1/p' | head -n1 | tr -d '[:space:]')"
+          fi
+
+          VER="$CALL_VERSION"
+          TAG="$CALL_TAG"
+
+          if [ "$MODE" = "update-current" ]; then
+            if [ -z "$VER" ] && [ -f version.txt ]; then
+              VFILE="$(tr -d '[:space:]' < version.txt)"
+              case "$VFILE" in
+                *-STABLE) VER="$VFILE" ;;
+              esac
+            fi
+            if [ -z "$VER" ]; then
+              BASE="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | awk '
+                BEGIN { bm=-1; bn=-1; bp=-1; best="" }
+                /^v[0-9]+\.[0-9]+\.[0-9]+(-STABLE)?$/ {
+                  s=$0; sub(/^v/, "", s); sub(/-STABLE$/, "", s); split(s, a, ".")
+                  m=a[1]+0; n=a[2]+0; p=a[3]+0
+                  if (m>bm || (m==bm && n>bn) || (m==bm && n==bn && p>bp)) { bm=m; bn=n; bp=p; best=s }
+                }
+                END { if (best != "") print best }
+              ')"
+              [ -n "$BASE" ] || BASE="2.4.6"
+              VER="${BASE}-STABLE"
+            fi
+            CLEAN="${VER#v}"
+            BASE="${CLEAN%-STABLE}"
+            [ -n "$TAG" ] || TAG="v${BASE}"
+          elif [ "$MODE" = "beta" ]; then
+            if [ -z "$VER" ]; then
+              VER="$(sh scripts/resolve_version.sh --mode=beta --run-id="${{ github.run_number }}")"
+            fi
+            if [ -z "$TAG" ]; then
+              TAG="$(sh scripts/resolve_version.sh --mode=beta --run-id="${{ github.run_number }}" --tag)"
+            fi
+          else
+            if [ -z "$VER" ]; then
+              BASE="$(sh scripts/resolve_version.sh --mode=release --bump=patch --always-bump --base)"
+              VER="${BASE}-STABLE"
+              [ -n "$TAG" ] || TAG="v${BASE}"
+            else
+              CLEAN="${VER#v}"
+              BASE="${CLEAN%-STABLE}"
+              VER="${BASE}-STABLE"
+              [ -n "$TAG" ] || TAG="v${BASE}"
+            fi
+          fi
+
+          NOTES_ARTIFACT="neonx-bot-notes-${TAG}"
+          echo "mode=${MODE}" >> "$GITHUB_OUTPUT"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "diff_range=${DIFF_RANGE}" >> "$GITHUB_OUTPUT"
+          echo "notes_artifact=${NOTES_ARTIFACT}" >> "$GITHUB_OUTPUT"
+          echo "NeonX Bot -> mode=${MODE}, version=${VER}, tag=${TAG}, diff=${DIFF_RANGE:-auto}"
+
+      - name: 🤖 Executar Análise IA (CHANGELOG & README)
+        env:
+          BOT_MODE: ${{ steps.meta.outputs.mode }}
+          BOT_VER: ${{ steps.meta.outputs.version }}
+          BOT_TAG: ${{ steps.meta.outputs.tag }}
+          DIFF_RANGE: ${{ steps.meta.outputs.diff_range }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ "$BOT_MODE" = "release" ]; then
+            printf '%s\n' "$BOT_VER" > version.txt
+          fi
+
+          python3 scripts/update_readme_release.py \
+            --mode "$BOT_MODE" \
+            --readme README.md \
+            --version "$BOT_VER" \
+            --tag "$BOT_TAG" \
+            --changelog CHANGELOG.md \
+            --write-notes release_notes.md \
+            --diff-range "$DIFF_RANGE"
+
+      - name: 📦 Exportar Notas Geradas
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.meta.outputs.notes_artifact }}
+          path: release_notes.md
+          retention-days: 5
+
+      - name: 💾 Commitar e Enviar Atualizações do Bot
+        id: commit
+        if: ${{ github.event_name != 'workflow_call' || inputs.commit_changes }}
+        env:
+          BOT_MODE: ${{ steps.meta.outputs.mode }}
+          BOT_VER: ${{ steps.meta.outputs.version }}
+          BOT_TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if [ "$BOT_MODE" = "release" ]; then
+            git add -f version.txt README.md CHANGELOG.md
+            COMMIT_MSG="chore(release): ${BOT_TAG} [skip ci]"
+          elif [ "$BOT_MODE" = "beta" ]; then
+            git add -f CHANGELOG.md
+            COMMIT_MSG="chore(bot): changelog beta ${BOT_TAG} [skip ci]"
+          else
+            git add -f README.md CHANGELOG.md
+            COMMIT_MSG="chore(bot): atualizar docs v${BOT_VER} [skip ci]"
+          fi
+
+          if ! git diff --cached --quiet; then
+            git commit -m "$COMMIT_MSG"
+            git pull --rebase origin "${GITHUB_REF_NAME:-main}"
+            git push origin "HEAD:${GITHUB_REF_NAME:-main}"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Nenhuma alteração pendente para commit."
+          fi
+

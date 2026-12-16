@@ -134,11 +134,49 @@ def _resolve_git_ref(repo_dir: Path, raw_ref: str, current_tag: str, current_bas
     return ""
 
 
+def _beta_semver_key(tag_name: str) -> tuple[int, int, int, int, int] | None:
+    m = re.match(r"^v?(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?(?:-STABLE)?$", tag_name.strip())
+    if not m:
+        return None
+    beta_num = int(m.group(4)) if m.group(4) is not None else -1
+    is_stable = 1 if beta_num == -1 else 0
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3)), is_stable, beta_num)
+
+
+def _find_previous_any_tag(repo_dir: Path, current_tag: str) -> str:
+    rc, out = _run_git(repo_dir, ["tag", "-l", "v[0-9]*.[0-9]*.[0-9]*"])
+    if rc != 0 or not out.strip():
+        return ""
+    cur_norm = current_tag.strip()
+    candidates: list[tuple[tuple[int, int, int, int, int], str]] = []
+    for raw in out.splitlines():
+        tag = raw.strip()
+        if not tag or tag == cur_norm:
+            continue
+        key = _beta_semver_key(tag)
+        if key:
+            candidates.append((key, tag))
+    if not candidates:
+        return ""
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    return candidates[0][1]
+
+
+def _has_meaningful_diff(repo_dir: Path, base_ref: str, head_ref: str) -> bool:
+    rc, out = _run_git(
+        repo_dir,
+        ["diff", "--name-only", base_ref, head_ref, "--", ".", ":(exclude)version.txt", ":(exclude)CHANGELOG.md"],
+    )
+    return rc == 0 and bool(out.strip())
+
+
 def resolve_diff_endpoints(
     repo_dir: Path,
     diff_range: str,
     current_tag: str,
     current_base: str,
+    mode: str = "release",
+    has_existing_section: bool = False,
 ) -> tuple[str, str, str]:
     """Return (git_base_ref, git_head_ref, human_label)."""
     if diff_range and ".." in diff_range:
@@ -148,12 +186,33 @@ def resolve_diff_endpoints(
         if base_ref:
             head_label = current_tag if head_ref == "HEAD" else head_ref
             return base_ref, head_ref, f"{base_ref}..{head_label}"
-        print(f"[diff] Aviso: referência base '{left}' não encontrada no Git; usando última tag estável.", file=sys.stderr)
+        print(f"[diff] Aviso: referência base '{left}' não encontrada no Git; usando última tag.", file=sys.stderr)
+
+    if mode == "beta":
+        prev_any = _find_previous_any_tag(repo_dir, current_tag)
+        if prev_any:
+            return prev_any, "HEAD", f"{prev_any}..{current_tag}"
+        return "", "HEAD", current_tag
+
+    if mode == "update-current" and has_existing_section:
+        cur_ref = _resolve_git_ref(repo_dir, current_tag, current_tag, current_base)
+        if cur_ref and cur_ref != "HEAD" and _has_meaningful_diff(repo_dir, cur_ref, "HEAD"):
+            return cur_ref, "HEAD", f"{cur_ref}..HEAD"
 
     prev_tag = _find_previous_stable_tag(repo_dir, current_base)
     if prev_tag:
         return prev_tag, "HEAD", f"{prev_tag}..{current_tag}"
     return "", "HEAD", current_tag
+
+
+def _filter_bot_commits(log_text: str) -> str:
+    kept: list[str] = []
+    for line in log_text.splitlines():
+        low = line.strip().lower()
+        if low.startswith(("- chore(release):", "- chore(bot):")):
+            continue
+        kept.append(line)
+    return "\n".join(kept).strip()
 
 
 def collect_repo_diff_context(
@@ -162,11 +221,13 @@ def collect_repo_diff_context(
     head_ref: str,
     human_label: str,
     max_diff_chars: int = 18000,
+    include_readme: bool = False,
 ) -> str:
     in_git_rc, _ = _run_git(repo_dir, ["rev-parse", "--is-inside-work-tree"])
     if in_git_rc != 0:
         return ""
 
+    excludes = [e for e in _DIFF_EXCLUDES if not (include_readme and e == ":(exclude)README.md")]
     rev_spec = f"{base_ref}..{head_ref}" if base_ref else head_ref
     parts: list[str] = [f"Intervalo de comparação: {human_label}"]
 
@@ -174,22 +235,23 @@ def collect_repo_diff_context(
         _, log_out = _run_git(repo_dir, ["log", rev_spec, "--pretty=format:- %s (%h)", "--no-merges"])
     else:
         _, log_out = _run_git(repo_dir, ["log", "-n", "25", head_ref, "--pretty=format:- %s (%h)", "--no-merges"])
-    if log_out.strip():
-        parts.append("## Commits no intervalo\n" + log_out.strip())
+    filtered_log = _filter_bot_commits(log_out)
+    if filtered_log:
+        parts.append("## Commits no intervalo\n" + filtered_log)
 
     if base_ref:
-        _, stat_out = _run_git(repo_dir, ["diff", "--stat", base_ref, head_ref])
+        _, stat_out = _run_git(repo_dir, ["diff", "--stat", base_ref, head_ref, "--", ".", *excludes])
         if stat_out.strip():
             parts.append("## Arquivos modificados (--stat)\n" + stat_out.strip())
 
-        rc_d, diff_out = _run_git(repo_dir, ["diff", "--no-color", "-U2", base_ref, head_ref, "--", ".", *_DIFF_EXCLUDES])
+        rc_d, diff_out = _run_git(repo_dir, ["diff", "--no-color", "-U2", base_ref, head_ref, "--", ".", *excludes])
         if rc_d != 0 or not diff_out.strip():
             _, diff_out = _run_git(repo_dir, ["diff", "--no-color", "-U2", base_ref, head_ref, "--", ".", *_DIFF_EXCLUDES_FALLBACK])
     else:
         _, stat_out = _run_git(repo_dir, ["show", "--stat", "--oneline", "-n", "10", head_ref])
         if stat_out.strip():
             parts.append("## Resumo de arquivos recentes\n" + stat_out.strip())
-        _, diff_out = _run_git(repo_dir, ["diff", "--no-color", "-U2", f"{head_ref}~5", head_ref, "--", ".", *_DIFF_EXCLUDES])
+        _, diff_out = _run_git(repo_dir, ["diff", "--no-color", "-U2", f"{head_ref}~5", head_ref, "--", ".", *excludes])
 
     if diff_out.strip():
         snippet = diff_out.strip()
@@ -281,18 +343,42 @@ def validate_changelog_markdown(text: str) -> str | None:
     return result
 
 
-def build_changelog_prompt(version: str, diff_label: str, source_text: str) -> str:
+def build_changelog_prompt(version: str, diff_label: str, source_text: str, is_beta: bool = False) -> str:
+    kind = "versão beta (pré-lançamento)" if is_beta else "versão oficial"
     return (
         f"Você é o engenheiro de release responsável pelo CHANGELOG oficial do projeto NeonX (engine de shaders de terminal em C).\n"
         f"Analise o histórico de commits, estatísticas de arquivos e o **diff real de código** referente ao intervalo `{diff_label}` "
-        f"para gerar a seção completa da versão **{version}** no `CHANGELOG.md`.\n\n"
+        f"para gerar a seção da {kind} **{version}** no `CHANGELOG.md`.\n\n"
         f"Regras obrigatórias:\n"
-        f"- Escreva em Português (pt-BR) técnico, claro e preciso, detalhando o que realmente mudou no código, CLI, build ou workflows.\n"
+        f"- Escreva em Português (pt-BR) técnico, claro e preciso, detalhando o que realmente mudou no código, documentação, CLI, build ou workflows.\n"
         f"- Organize APENAS nas subseções aplicáveis dentre: `### Adicionado`, `### Otimizado`, `### Corrigido`, `### Alterado`, `### Removido`.\n"
         f"- Cada item deve usar o formato: `- **Componente / Recurso:** explicação detalhada e precisa baseada no diff.`\n"
         f"- NÃO invente alterações que não estejam nos commits ou no diff.\n"
         f"- NÃO inclua o título principal `# [{version}]`, introduções, despedidas ou blocos ```markdown```.\n\n"
         f"Contexto do repositório (`{diff_label}`):\n{source_text[:22000]}"
+    )
+
+
+def build_update_current_changelog_prompt(
+    version: str,
+    diff_label: str,
+    existing_section: str,
+    diff_context: str,
+) -> str:
+    return (
+        f"Você é o bot de documentação do projeto NeonX (engine de shaders de terminal em C).\n"
+        f"Você NÃO está criando uma nova versão. Sua tarefa é **atualizar e enriquecer** a seção existente "
+        f"da versão atual **{version}** no `CHANGELOG.md`, mantendo os itens válidos já documentados e "
+        f"incorporando as mudanças recentes (documentação, CI/CD, scripts ou código) abaixo.\n\n"
+        f"Regras obrigatórias:\n"
+        f"- Escreva em Português (pt-BR) técnico, claro e preciso.\n"
+        f"- Organize APENAS nas subseções aplicáveis dentre: `### Adicionado`, `### Otimizado`, `### Corrigido`, `### Alterado`, `### Removido`.\n"
+        f"- Cada item deve usar o formato: `- **Componente / Recurso:** explicação detalhada e precisa.`\n"
+        f"- Preserve as informações válidas da seção atual e integre/atualize o que mudou no diff sem duplicar tópicos.\n"
+        f"- NÃO invente alterações que não estejam nos textos ou no diff.\n"
+        f"- NÃO inclua o título principal `# [{version}]`, introduções, despedidas ou blocos ```markdown```.\n\n"
+        f"=== Seção atual da {version} no CHANGELOG.md ===\n{existing_section[:9000]}\n\n"
+        f"=== Novas alterações no repositório ({diff_label}) ===\n{diff_context[:14000]}"
     )
 
 
@@ -604,13 +690,41 @@ def build_changelog_fallback(version: str, source_text: str) -> str:
     return "\n".join(out).strip()
 
 
-def prepend_changelog_section(changelog_text: str, version: str, section_content: str, diff_label: str) -> str:
+def replace_or_prepend_changelog_section(
+    changelog_text: str,
+    version: str,
+    tag: str,
+    section_content: str,
+    diff_label: str,
+    replace_existing: bool = False,
+) -> str:
     year = datetime.now(timezone.utc).year
     header = f"# [{version}] – {year}"
     meta_note = f"> Comparação base: `{diff_label}`\n\n" if ".." in diff_label else ""
-    new_block = f"{header}\n\n{meta_note}{section_content}\n"
+    cleaned_body = re.sub(r"^(?:>\s*Comparação base:[^\n]*\n+)+", "", section_content.strip())
+    new_block = f"{header}\n\n{meta_note}{cleaned_body}\n"
 
     lines = changelog_text.splitlines()
+    if replace_existing:
+        base = tag.lstrip("v")
+        targets = {f"[{version}]", f"[{base}]", f"[{tag}]"}
+        start_idx = -1
+        end_idx = len(lines)
+        for i, line in enumerate(lines):
+            if re.match(r"^#\s+\[", line):
+                if start_idx == -1:
+                    if any(t in line for t in targets):
+                        start_idx = i
+                else:
+                    end_idx = i
+                    break
+        if start_idx != -1:
+            prefix = "\n".join(lines[:start_idx]).rstrip()
+            suffix = "\n".join(lines[end_idx:]).lstrip()
+            if suffix:
+                return f"{prefix}\n\n{new_block}\n{suffix}"
+            return f"{prefix}\n\n{new_block}"
+
     insert_idx = 0
     for i, line in enumerate(lines):
         if line.startswith("# Changelog") or line.startswith("Todas as") or line.strip() == "":
@@ -656,9 +770,15 @@ def update_readme_content(readme_text: str, version: str, bullets: list[str]) ->
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Automate NeonX CHANGELOG.md, README.md, and release notes.")
+    parser.add_argument(
+        "--mode",
+        choices=["release", "beta", "update-current"],
+        default="release",
+        help="Bot mode: release (STABLE), beta (CHANGELOG beta + notes), or update-current (refresh current version docs)",
+    )
     parser.add_argument("--readme", default="README.md", help="Path to README.md")
-    parser.add_argument("--version", required=True, help="Release version string (e.g. 3.0.0-STABLE)")
-    parser.add_argument("--tag", required=True, help="Git tag (e.g. v3.0.0)")
+    parser.add_argument("--version", required=True, help="Version string (e.g. 2.5.0-STABLE or 2.4.7-beta.1)")
+    parser.add_argument("--tag", required=True, help="Git tag (e.g. v2.5.0 or v2.4.7-beta.1)")
     parser.add_argument("--changelog", default="CHANGELOG.md", help="Path to CHANGELOG.md")
     parser.add_argument("--notes", default="release_notes.md", help="Fallback notes file")
     parser.add_argument("--write-notes", default="", help="Write polished release notes to this path")
@@ -674,20 +794,32 @@ def main() -> int:
 
     repo_dir = readme_path.resolve().parent
     changelog_path = Path(args.changelog)
+    cl_version = args.tag.lstrip("v") if args.mode == "beta" else args.version
     current_base = args.tag.lstrip("v")
-
-    base_ref, head_ref, diff_label = resolve_diff_endpoints(
-        repo_dir, args.diff_range, args.tag, current_base
-    )
-    print(f"[release-bot] Comparação selecionada: {diff_label}")
 
     existing_cl_section = ""
     if changelog_path.is_file():
         existing_cl_section = extract_changelog_section(
-            changelog_path.read_text(encoding="utf-8"), args.version, args.tag
+            changelog_path.read_text(encoding="utf-8"), cl_version, args.tag
         )
 
-    diff_context = collect_repo_diff_context(repo_dir, base_ref, head_ref, diff_label)
+    base_ref, head_ref, diff_label = resolve_diff_endpoints(
+        repo_dir,
+        args.diff_range,
+        args.tag,
+        current_base,
+        mode=args.mode,
+        has_existing_section=bool(existing_cl_section),
+    )
+    print(f"[neonx-bot] Modo: {args.mode} | Versão: {cl_version} | Comparação: {diff_label}")
+
+    diff_context = collect_repo_diff_context(
+        repo_dir,
+        base_ref,
+        head_ref,
+        diff_label,
+        include_readme=(args.mode == "update-current"),
+    )
     notes_fallback = ""
     notes_path = Path(args.notes)
     if notes_path.is_file():
@@ -698,67 +830,100 @@ def main() -> int:
     gemini_key = "" if args.no_ai else os.environ.get("GEMINI_API_KEY", "").strip()
 
     if not args.no_ai:
-        print(f"[release-bot] GitHub Models (GITHUB_TOKEN): {'sim' if gh_token else 'não'}")
-        print(f"[release-bot] Gemini API (GEMINI_API_KEY): {'sim' if gemini_key else 'não'}")
+        print(f"[neonx-bot] GitHub Models (GITHUB_TOKEN): {'sim' if gh_token else 'não'}")
+        print(f"[neonx-bot] Gemini API (GEMINI_API_KEY): {'sim' if gemini_key else 'não'}")
 
-    # 1. Determine / generate formal CHANGELOG section for this version
+    # 1. Generate or update CHANGELOG.md section
     changelog_section = existing_cl_section
     cl_method = "manual-changelog"
-    if not changelog_section:
-        if raw_context and not args.no_ai:
-            prompt_cl = build_changelog_prompt(args.version, diff_label, raw_context)
+    should_generate_cl = (not existing_cl_section) or (args.mode == "update-current")
+
+    if should_generate_cl:
+        if args.mode == "update-current" and existing_cl_section and diff_context:
+            if not args.no_ai:
+                prompt_cl = build_update_current_changelog_prompt(
+                    cl_version, diff_label, existing_cl_section, diff_context
+                )
+                ai_cl, cl_method = _run_ai_with_priority(
+                    prompt_cl, gh_token, gemini_key, validate_changelog_markdown, max_tokens=1800
+                )
+                if ai_cl:
+                    changelog_section = ai_cl
+                else:
+                    cl_method = "preserve-plus-local"
+                    extra_local = build_changelog_fallback(cl_version, diff_context)
+                    changelog_section = f"{existing_cl_section}\n\n{extra_local}"
+            else:
+                cl_method = "preserve-plus-local"
+                extra_local = build_changelog_fallback(cl_version, diff_context)
+                changelog_section = f"{existing_cl_section}\n\n{extra_local}"
+        elif raw_context and not args.no_ai:
+            prompt_cl = build_changelog_prompt(
+                cl_version, diff_label, raw_context, is_beta=(args.mode == "beta")
+            )
             ai_cl, cl_method = _run_ai_with_priority(
                 prompt_cl, gh_token, gemini_key, validate_changelog_markdown, max_tokens=1600
             )
-            changelog_section = ai_cl or build_changelog_fallback(args.version, raw_context)
+            changelog_section = ai_cl or build_changelog_fallback(cl_version, raw_context)
         else:
-            changelog_section = build_changelog_fallback(args.version, raw_context)
+            changelog_section = existing_cl_section or build_changelog_fallback(cl_version, raw_context)
             cl_method = "fallback-local"
 
-        print(f"[changelog-bot] Seção gerada via: {cl_method}")
+        print(f"[changelog-bot] Seção ({cl_version}) via: {cl_method}")
         if changelog_path.is_file() and not args.dry_run:
             cl_orig = changelog_path.read_text(encoding="utf-8")
-            cl_new = prepend_changelog_section(cl_orig, args.version, changelog_section, diff_label)
+            cl_new = replace_or_prepend_changelog_section(
+                cl_orig,
+                cl_version,
+                args.tag,
+                changelog_section,
+                diff_label,
+                replace_existing=(args.mode == "update-current" and bool(existing_cl_section)),
+            )
             if cl_new != cl_orig:
                 changelog_path.write_text(cl_new, encoding="utf-8")
-                print(f"[changelog-bot] {changelog_path} atualizado para {args.version}")
+                print(f"[changelog-bot] {changelog_path} atualizado para {cl_version}")
 
-    # 2. Generate concise README.md bullets from the polished changelog section (or diff context)
-    readme_source = changelog_section or raw_context
-    bullets: list[str] | None = None
-    readme_method = "fallback-local"
-    if readme_source and not args.no_ai:
-        prompt_rm = build_readme_prompt(args.version, diff_label, readme_source)
-        bullets, readme_method = _run_ai_with_priority(
-            prompt_rm, gh_token, gemini_key, validate_readme_bullets, max_tokens=700
-        )
-    if not bullets:
-        bullets = summarize_fallback(args.version, readme_source)
-
-    print(f"[readme-bot] Resumo README gerado via: {readme_method} ({len(bullets)} itens)")
-    orig_readme = readme_path.read_text(encoding="utf-8")
-    new_readme = update_readme_content(orig_readme, args.version, bullets)
+    # 2. Generate concise README.md bullets (skipped on beta to keep README on STABLE)
+    bullets: list[str] = []
+    if args.mode != "beta":
+        readme_source = changelog_section or raw_context
+        bullets_ai: list[str] | None = None
+        readme_method = "fallback-local"
+        if readme_source and not args.no_ai:
+            prompt_rm = build_readme_prompt(cl_version, diff_label, readme_source)
+            bullets_ai, readme_method = _run_ai_with_priority(
+                prompt_rm, gh_token, gemini_key, validate_readme_bullets, max_tokens=700
+            )
+        bullets = bullets_ai or summarize_fallback(cl_version, readme_source)
+        print(f"[readme-bot] Resumo README gerado via: {readme_method} ({len(bullets)} itens)")
 
     if args.dry_run:
         print("\n=== CHANGELOG GERADO ===\n" + changelog_section)
-        print("\n=== README NOVIDADES ===\n" + "\n".join(bullets))
+        if bullets:
+            print("\n=== README NOVIDADES ===\n" + "\n".join(bullets))
         return 0
 
-    if new_readme != orig_readme:
-        readme_path.write_text(new_readme, encoding="utf-8")
-        print(f"[readme-bot] {readme_path} atualizado para {args.version}")
+    if args.mode != "beta":
+        orig_readme = readme_path.read_text(encoding="utf-8")
+        new_readme = update_readme_content(orig_readme, cl_version, bullets)
+        if new_readme != orig_readme:
+            readme_path.write_text(new_readme, encoding="utf-8")
+            print(f"[readme-bot] {readme_path} atualizado para {cl_version}")
 
     if args.write_notes:
-        header_line = f"## NeonX {args.tag} ({args.version})"
+        kind_label = f" (Beta — {args.version})" if args.mode == "beta" else f" ({args.version})"
+        header_line = f"## NeonX {args.tag}{kind_label}"
         range_line = f"\n> Comparação: `{diff_label}`\n" if ".." in diff_label else "\n"
         Path(args.write_notes).write_text(
             f"{header_line}\n{range_line}\n{changelog_section}\n",
             encoding="utf-8",
         )
-        print(f"[release-bot] Notas da release atualizadas em {args.write_notes}")
+        print(f"[neonx-bot] Notas atualizadas em {args.write_notes}")
 
     return 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

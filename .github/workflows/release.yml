@@ -41,7 +41,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-and-release:
+  build:
     name: Build Release Multiplataforma & WASM
     if: >-
       github.event_name == 'workflow_dispatch' ||
@@ -50,8 +50,15 @@ jobs:
         contains(github.event.head_commit.message, '[release minor]') ||
         contains(github.event.head_commit.message, '[release major]')) &&
        !contains(github.event.head_commit.message, '[skip ci]') &&
-       !startsWith(github.event.head_commit.message, 'chore(release):'))
+       !startsWith(github.event.head_commit.message, 'chore(release):') &&
+       !startsWith(github.event.head_commit.message, 'chore(bot):'))
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      base: ${{ steps.meta.outputs.base }}
+      version: ${{ steps.meta.outputs.version }}
+      diff_range: ${{ steps.meta.outputs.diff_range }}
+      skip_bot: ${{ steps.meta.outputs.skip_bot }}
 
     steps:
       - name: 📥 Checkout do Repositório
@@ -125,7 +132,6 @@ jobs:
           echo "skip_bot=${SKIP_BOT}" >> "$GITHUB_OUTPUT"
           echo "Próxima release: ${TAG} (binário ${REL_VERSION}, diff=${DIFF_RANGE:-auto}, skip_bot=${SKIP_BOT})"
 
-          # Extrair seção correspondente do CHANGELOG.md (aceita [2.3.1-STABLE], [2.3.1] ou [v2.3.1])
           awk -v v1="$REL_VERSION" -v v2="$BASE" -v v3="$TAG" '
             BEGIN { capture = 0 }
             /^# \[/ {
@@ -229,39 +235,85 @@ jobs:
             bzip/*.zip
             bzip/SHA256SUMS.txt
 
-      - name: 🔖 Atualizar version.txt, README.md, CHANGELOG.md e Criar Tag
-        if: github.event_name == 'push' || inputs.create_release
+      - name: 📝 Salvar Notas Fallback
+        uses: actions/upload-artifact@v4
+        with:
+          name: neonx-release-notes-${{ steps.meta.outputs.tag }}
+          path: release_notes.md
+          retention-days: 5
+
+  bot:
+    name: 🤖 NeonX Bot (Release Docs & Changelog)
+    needs: build
+    if: >-
+      needs.build.result == 'success' &&
+      needs.build.outputs.skip_bot != 'true' &&
+      (github.event_name == 'push' || inputs.create_release)
+    uses: ./.github/workflows/bot.yml
+    with:
+      mode: release
+      version: ${{ needs.build.outputs.version }}
+      tag: ${{ needs.build.outputs.tag }}
+      diff_range: ${{ needs.build.outputs.diff_range }}
+      commit_changes: true
+    secrets: inherit
+
+  publish:
+    name: 🚀 Publicar GitHub Release
+    needs: [build, bot]
+    if: >-
+      always() &&
+      needs.build.result == 'success' &&
+      (needs.bot.result == 'success' || needs.bot.result == 'skipped') &&
+      (github.event_name == 'push' || inputs.create_release)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 📥 Checkout Atualizado do Repositório
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.ref_name }}
+
+      - name: 📦 Baixar Pacotes da Release
+        uses: actions/download-artifact@v4
+        with:
+          name: neonx-release-${{ needs.build.outputs.version }}
+          path: bzip
+
+      - name: 📝 Baixar Notas do Bot
+        if: needs.bot.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.bot.outputs.notes_artifact }}
+          path: .
+
+      - name: 📝 Baixar Notas Fallback
+        if: needs.bot.result != 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: neonx-release-notes-${{ needs.build.outputs.tag }}
+          path: .
+
+      - name: 🔖 Garantir version.txt e Criar Tag
         env:
-          TAG: ${{ steps.meta.outputs.tag }}
-          REL_VERSION: ${{ steps.meta.outputs.version }}
-          DIFF_RANGE: ${{ steps.meta.outputs.diff_range }}
-          SKIP_BOT: ${{ steps.meta.outputs.skip_bot }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TAG: ${{ needs.build.outputs.tag }}
+          REL_VERSION: ${{ needs.build.outputs.version }}
+          BOT_RESULT: ${{ needs.bot.result }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          printf '%s\n' "$REL_VERSION" > version.txt
+          git fetch origin "${GITHUB_REF_NAME:-main}" --tags --force
+          git checkout -B "${GITHUB_REF_NAME:-main}" "origin/${GITHUB_REF_NAME:-main}"
 
-          if [ "$SKIP_BOT" = "true" ]; then
-            echo "[release-bot] [Skip bot] ativo — pulando atualização de CHANGELOG.md e README.md pelo bot."
+          if [ "$BOT_RESULT" != "success" ]; then
+            printf '%s\n' "$REL_VERSION" > version.txt
             git add -f version.txt
-          else
-            python3 scripts/update_readme_release.py \
-              --readme README.md \
-              --version "$REL_VERSION" \
-              --tag "$TAG" \
-              --changelog CHANGELOG.md \
-              --notes release_notes.md \
-              --write-notes release_notes.md \
-              --diff-range "$DIFF_RANGE"
-            git add -f version.txt README.md CHANGELOG.md
-          fi
-
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(release): ${TAG} [skip ci]"
-            git push origin "HEAD:${GITHUB_REF_NAME:-main}"
+            if ! git diff --cached --quiet; then
+              git commit -m "chore(release): ${TAG} [skip ci]"
+              git push origin "HEAD:${GITHUB_REF_NAME:-main}"
+            fi
           fi
 
           if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
@@ -270,11 +322,10 @@ jobs:
           fi
 
       - name: 🚀 Publicar GitHub Release
-        if: github.event_name == 'push' || inputs.create_release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.meta.outputs.tag }}
-          name: NeonX ${{ steps.meta.outputs.tag }}
+          tag_name: ${{ needs.build.outputs.tag }}
+          name: NeonX ${{ needs.build.outputs.tag }}
           body_path: release_notes.md
           draft: false
           prerelease: false
