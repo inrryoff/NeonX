@@ -2,6 +2,21 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [2.4.12-STABLE] – 2026
+
+> Comparação base: `v2.4.11..v2.4.12`
+
+### Adicionado
+- **Motor de Efeitos de Revelação (`reveal.c`, `reveal.h`):** Implementado o módulo `RevealEngine` para animações de revelação de caracteres no terminal, com suporte aos efeitos `waves`, `beams`, `rain`, `decrypt`, `matrix`, `wipe`, `scattered`, `burn`, `expand`, `middleout`, `sweep`, `print`, `rings` e `vhstape` (além de `none`).
+- **Opções de CLI (`cli.c`):** Adicionadas as flags `-e` / `--effect [nome]` para seleção de efeito de revelação, `-R` / `--random-effect` para escolha aleatória de efeito e `-wr` / `--always-reveal` para execução contínua em loop.
+- **Mensagens e Documentação de Ajuda (`msgs.c`, `msgs.h`):** Incluídas as descrições das novas flags na saída de ajuda (PT-BR e EN) e a mensagem de erro `MSG_ERR_INVALID_EFFECT` para efeitos inválidos informados via CLI.
+- **Avaliação de Cor por Célula (`render_core.c`, `render_core.h`):** Adicionada a função `neonx_ctx_eval_cell_color` para calcular a cor final de cada célula aplicando filtros *matte*, opacidade por linha e *clamp* RGB.
+- **Testes (`test_comprehensive.c`, `integration_test.sh`, `fuzz_parser.c`):** Adicionados casos de teste unitários, de integração e de *fuzzing* para validação dos efeitos de revelação e do parser de argumentos.
+
+### Alterado
+- **Pipeline de Renderização (`render.c`, `render.h`):** Integrado o `RevealEngine` ao `RenderPool` e ao `run_buffered_mode`, passando a despachar linhas via `reveal_render_line` quando um efeito está ativo, com suporte a avanço por tempo virtual (`reveal_virtual_ms`), modo estático e reinício de ciclo com sorteio de novo efeito quando `-wr` e `-R` são combinados.
+- **Sistema de Build (`Makefile`, `build.sh`):** Incluído `src/core/reveal.c` na compilação da biblioteca `libneonx_core`, nos alvos de *cross-compilation* com `zig cc`, no build WASM e nos binários de testes unitários e de *fuzzing*.
+
 # [2.4.12-beta.20] – 2026
 
 > Comparação base: `v2.4.11..v2.4.12-beta.20`
