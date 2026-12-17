@@ -358,6 +358,11 @@ static bool handle_color_arg(const char *arg, const char *next_arg, int *idx,
         opts->c2_r = r; opts->c2_g = g; opts->c2_b = b;
         opts->c2_set = true;
     }
+    if (opts->c1_set && opts->c2_set) {
+        opts->custom_gradient_active = true;
+        termprism_set_custom_gradient(opts->c1_r, opts->c1_g, opts->c1_b,
+                                    opts->c2_r, opts->c2_g, opts->c2_b);
+    }
     return true;
 }
 

@@ -54,6 +54,7 @@ struct termprism_options {
     int c1_r, c1_g, c1_b;
     int c2_r, c2_g, c2_b;
     bool c1_set, c2_set;
+    bool custom_gradient_active;
     RevealEffectType reveal_effect;
     bool random_effect;
     bool always_reveal;

@@ -303,10 +303,11 @@ static void apply_line_opacity(const TermprismContext *ctx, int32_t rx, int32_t 
         apply_border_opacity_fixed(rx, 0, cx_fixed, 0, max_dist_fixed, ctx->opacity_fixed, r, g, b);
         return;
     }
+    if (cy_fixed <= (FIXED_ONE >> 1)) return;
     uint64_t dy = termprism_abs_diff_u64(ry, cy_fixed);
-    int64_t ratio64 = (max_dist_fixed > 0) ? (((int64_t)dy * FIXED_ONE) / (int64_t)max_dist_fixed) : 0;
-    if (ratio64 > (int64_t)INT32_MAX / 2) ratio64 = (int64_t)INT32_MAX / 2;
-    int32_t decay = FIXED_MUL((int32_t)(ratio64 * 2), ctx->opacity_fixed);
+    int64_t ratio64 = ((int64_t)dy * FIXED_ONE) / (int64_t)cy_fixed;
+    if (ratio64 > (int64_t)INT32_MAX) ratio64 = (int64_t)INT32_MAX;
+    int32_t decay = FIXED_MUL((int32_t)ratio64, ctx->opacity_fixed);
     int32_t f = (decay >= FIXED_ONE) ? 0 : (FIXED_ONE - decay);
     if (f > FIXED_ONE) f = FIXED_ONE;
     *r = (int)(((int64_t)(*r) * f) >> FIXED_SHIFT);
@@ -346,15 +347,17 @@ void termprism_ctx_render_line(const TermprismContext *ctx, wchar_t *line, size_
     int last_r = -1, last_g = -1, last_b = -1;
 
     for (size_t x = 0; x < line_len; x++) {
-        int32_t rx = (int32_t)((uint32_t)x << FIXED_SHIFT);
-        int r = 0, g = 0, b = 0;
-        termprism_ctx_eval_cell_color(c, rx, y_fixed, mode, cx_fixed, cy_fixed, max_dist_fixed, phase, &r, &g, &b);
-
-        if (is_visible_cell(line[x]) && (r != last_r || g != last_g || b != last_b)) {
-            driver->set_color(driver, r, g, b);
-            last_r = r; last_g = g; last_b = b;
+        wchar_t ch = line[x];
+        if (is_visible_cell(ch)) {
+            int32_t rx = (int32_t)((uint32_t)x << FIXED_SHIFT);
+            int r = 0, g = 0, b = 0;
+            termprism_ctx_eval_cell_color(c, rx, y_fixed, mode, cx_fixed, cy_fixed, max_dist_fixed, phase, &r, &g, &b);
+            if (r != last_r || g != last_g || b != last_b) {
+                driver->set_color(driver, r, g, b);
+                last_r = r; last_g = g; last_b = b;
+            }
         }
-        driver->put_char(driver, line[x]);
+        driver->put_char(driver, ch);
     }
     driver->reset_color(driver);
 }

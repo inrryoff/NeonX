@@ -1,0 +1,46 @@
+name: Relato de Bug (Bug Report)
+description: Relate um problema de renderização, crash, compilação ou comportamento inesperado no tprism.
+title: "[Bug]: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por ajudar a melhorar o Termprism! Por favor, preencha os detalhes abaixo para nos ajudar a reproduzir e corrigir o problema.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: O que aconteceu?
+      description: Descreva claramente o comportamento inesperado.
+      placeholder: Ex: Ao rodar o preset fire com largura 120 e shader vhstape, o terminal exibe artefatos incorretos...
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Como reproduzir?
+      description: Cole o comando exato utilizado no terminal.
+      placeholder: |
+        cat banner.txt | tprism --preset fire -A 120 -e vhstape
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Ambiente e Sistema
+      description: Qual sistema operacional, arquitetura e ambiente você está usando?
+      placeholder: |
+        - OS: Linux (Ubuntu 24.04) / Android (Termux) / macOS / Windows
+        - Arquitetura: x86_64 / aarch64
+        - Compilador: gcc / clang / make
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs ou Capturas de Tela
+      description: Cole mensagens de erro, saída do make ou saída do terminal, se houver.
+      placeholder: |
+        Cole aqui...
+    validations:
+      required: false

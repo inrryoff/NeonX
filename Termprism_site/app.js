@@ -106,17 +106,29 @@ int main(void) {
     return 0;
 }`,
     wasm:
-`// Ponte JavaScript para termprism.js (WebAssembly)
-Module.onRuntimeInitialized = () => {
-  Module._termprism_wasm_init();
-  Module.ccall('termprism_wasm_set_preset', 'number', ['string', 'number', 'number'], ['aurora', 0, 0]);
+`// Ponte JavaScript para termprism.js + termprism.wasm (gerados por make wasm)
+window.Module = {
+  locateFile: (file) => 'wasm/' + file,
+  onRuntimeInitialized: () => {
+    Module._termprism_wasm_init();
+    Module.ccall('termprism_wasm_set_preset', 'number', ['string', 'number', 'number'], ['aurora', 0, 0]);
 
-  const frameAnsi = Module.ccall(
-    'termprism_apply_colors',
-    'string',
-    ['string', 'number', 'number', 'number', 'number'],
-    [texto, 5, largura, altura, phaseFixed]
-  );
+    // Saída HTML pronta (16 shaders + 14 efeitos RevealEngine em C)
+    const frameHtml = Module.ccall(
+      'termprism_wasm_render_html',
+      'string',
+      ['string', 'number', 'number', 'number', 'number', 'string', 'number', 'number'],
+      [texto, 5, 0, 0, phaseFixed, 'waves', 32768, 2026]
+    );
+
+    // Ou saída ANSI 24-bit bruta:
+    const frameAnsi = Module.ccall(
+      'termprism_apply_colors',
+      'string',
+      ['string', 'number', 'number', 'number', 'number'],
+      [texto, 5, largura, altura, phaseFixed]
+    );
+  }
 };`
   };
 
@@ -201,6 +213,17 @@ sudo make install`
     }).catch(() => {});
   }
 
+  // 0. Mobile menu toggle
+  const navToggle = document.querySelector('[data-nav-toggle]');
+  const mobileNav = document.getElementById('mobile-nav');
+  if (navToggle && mobileNav) {
+    navToggle.addEventListener('click', () => {
+      const open = mobileNav.getAttribute('data-open') === 'true';
+      mobileNav.setAttribute('data-open', open ? 'false' : 'true');
+      navToggle.setAttribute('aria-expanded', open ? 'false' : 'true');
+    });
+  }
+
   // 1. Copy buttons on static elements
   document.querySelectorAll('[data-copy-target]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -209,52 +232,63 @@ sudo make install`
     });
   });
 
-  // 2. Story chapter tabs
+  // 2. Story chapter tabs (index.html)
   const storyButtons = document.querySelectorAll('[data-chapter]');
-  function renderChapter(key) {
-    const ch = CHAPTERS[key];
-    if (!ch) return;
-    document.getElementById('story-meta').textContent = ch.meta;
-    document.getElementById('story-title').textContent = ch.title;
-    document.getElementById('story-body').textContent = ch.body;
-    document.getElementById('story-before-title').textContent = ch.beforeTitle;
-    document.getElementById('story-before-body').textContent = ch.beforeBody;
-    document.getElementById('story-after-title').textContent = ch.afterTitle;
-    document.getElementById('story-after-body').textContent = ch.afterBody;
-    storyButtons.forEach((b) => b.classList.toggle('active', b.getAttribute('data-chapter') === key));
+  if (storyButtons.length > 0 && document.getElementById('story-title')) {
+    const renderChapter = (key) => {
+      const ch = CHAPTERS[key];
+      if (!ch) return;
+      document.getElementById('story-meta').textContent = ch.meta;
+      document.getElementById('story-title').textContent = ch.title;
+      document.getElementById('story-body').textContent = ch.body;
+      document.getElementById('story-before-title').textContent = ch.beforeTitle;
+      document.getElementById('story-before-body').textContent = ch.beforeBody;
+      document.getElementById('story-after-title').textContent = ch.afterTitle;
+      document.getElementById('story-after-body').textContent = ch.afterBody;
+      storyButtons.forEach((b) => b.classList.toggle('active', b.getAttribute('data-chapter') === key));
+    };
+    storyButtons.forEach((btn) => {
+      btn.addEventListener('click', () => renderChapter(btn.getAttribute('data-chapter')));
+    });
+    renderChapter('renascimento');
   }
-  storyButtons.forEach((btn) => {
-    btn.addEventListener('click', () => renderChapter(btn.getAttribute('data-chapter')));
-  });
-  renderChapter('renascimento');
 
-  // 3. Architecture Code tabs
+  // 3. Architecture Code tabs (arquitetura.html)
   const codeButtons = document.querySelectorAll('[data-code-tab]');
   const codePre = document.getElementById('arch-code-pre');
-  function renderCodeTab(key) {
-    if (!CODE_SNIPPETS[key] || !codePre) return;
-    codePre.textContent = CODE_SNIPPETS[key];
-    codeButtons.forEach((b) => b.classList.toggle('active', b.getAttribute('data-code-tab') === key));
+  if (codeButtons.length > 0 && codePre) {
+    const renderCodeTab = (key) => {
+      if (!CODE_SNIPPETS[key]) return;
+      codePre.textContent = CODE_SNIPPETS[key];
+      codeButtons.forEach((b) => b.classList.toggle('active', b.getAttribute('data-code-tab') === key));
+    };
+    codeButtons.forEach((btn) => {
+      btn.addEventListener('click', () => renderCodeTab(btn.getAttribute('data-code-tab')));
+    });
+    renderCodeTab('cli');
   }
-  codeButtons.forEach((btn) => {
-    btn.addEventListener('click', () => renderCodeTab(btn.getAttribute('data-code-tab')));
-  });
-  renderCodeTab('cli');
 
-  // 4. Install OS tabs
+  // 4. Install OS tabs (instalar.html)
   const osButtons = document.querySelectorAll('[data-os-tab]');
   const osPre = document.getElementById('install-code-pre');
-  function renderOsTab(key) {
-    if (!INSTALL_SNIPPETS[key] || !osPre) return;
-    osPre.textContent = INSTALL_SNIPPETS[key];
-    osButtons.forEach((b) => b.classList.toggle('active', b.getAttribute('data-os-tab') === key));
+  if (osButtons.length > 0 && osPre) {
+    const renderOsTab = (key) => {
+      if (!INSTALL_SNIPPETS[key]) return;
+      osPre.textContent = INSTALL_SNIPPETS[key];
+      osButtons.forEach((b) => b.classList.toggle('active', b.getAttribute('data-os-tab') === key));
+    };
+    osButtons.forEach((btn) => {
+      btn.addEventListener('click', () => renderOsTab(btn.getAttribute('data-os-tab')));
+    });
+    renderOsTab('linux');
   }
-  osButtons.forEach((btn) => {
-    btn.addEventListener('click', () => renderOsTab(btn.getAttribute('data-os-tab')));
-  });
-  renderOsTab('linux');
 
-  // 5. Interactive Simulator
+  // 5. Interactive Simulator (simulador.html)
+  const elOut = document.getElementById('term-output');
+  const elInput = document.getElementById('term-input');
+  if (!elOut || !elInput) return;
+
+  const MAX_SIM_INPUT_CHARS = 8192;
   const sim = {
     running: true,
     preset: 'cyberpunk',
@@ -276,8 +310,6 @@ sudo make install`
     seed: 2026
   };
 
-  const elOut = document.getElementById('term-output');
-  const elInput = document.getElementById('term-input');
   const elMode = document.getElementById('sim-mode');
   const elPreset = document.getElementById('sim-preset');
   const elReveal = document.getElementById('sim-reveal');
@@ -292,8 +324,14 @@ sudo make install`
   const elColor1 = document.getElementById('sim-c1');
   const elColor2 = document.getElementById('sim-c2');
   const elCmdOut = document.getElementById('sim-cli-cmd');
+  const elRuntimeStatus = document.getElementById('sim-runtime-status');
+  const btnToggleWasm = document.getElementById('sim-toggle-wasm');
   const btnPause = document.getElementById('sim-toggle-play');
   const btnReplayReveal = document.getElementById('sim-replay-reveal');
+
+  let wasmAvailable = false;
+  let useWasm = true;
+  let wasmRenderHtml = null;
 
   elInput.value = SAMPLES.banner;
 
@@ -504,14 +542,175 @@ sudo make install`
     elOut.style.setProperty('--term-fs', size + 'px');
   }
 
-  elInput.addEventListener('input', fitTerminal);
+  elInput.addEventListener('input', () => {
+    if (elInput.value.length > MAX_SIM_INPUT_CHARS) {
+      elInput.value = elInput.value.slice(0, MAX_SIM_INPUT_CHARS);
+    }
+    fitTerminal();
+  });
   if (window.ResizeObserver) {
     new ResizeObserver(fitTerminal).observe(termWrap);
   } else {
     window.addEventListener('resize', fitTerminal);
   }
 
+  function updateRuntimeLabel() {
+    if (!elRuntimeStatus) return;
+    if (wasmAvailable && useWasm) {
+      elRuntimeStatus.textContent = 'Motor: WebAssembly Nativo (emcc C99 Q16.16)';
+      elRuntimeStatus.classList.add('is-wasm');
+    } else if (wasmAvailable) {
+      elRuntimeStatus.textContent = 'Motor: Fallback JS Q16.16 (WASM pausado manualmente)';
+      elRuntimeStatus.classList.remove('is-wasm');
+    } else {
+      elRuntimeStatus.textContent = 'Motor: Fallback JS Q16.16 (execute make wasm para ativar emcc)';
+      elRuntimeStatus.classList.remove('is-wasm');
+    }
+    if (btnToggleWasm) {
+      btnToggleWasm.hidden = !wasmAvailable;
+      btnToggleWasm.textContent = useWasm ? 'WASM: Ativo' : 'WASM: Desligado';
+      btnToggleWasm.classList.toggle('active', wasmAvailable && useWasm);
+    }
+  }
+
+  if (btnToggleWasm) {
+    btnToggleWasm.addEventListener('click', () => {
+      if (!wasmAvailable) return;
+      useWasm = !useWasm;
+      updateRuntimeLabel();
+      renderNow();
+    });
+  }
+
+  function renderViaWasm(text, state) {
+    const M = window.Module;
+    if (!wasmAvailable || !useWasm || !M || !wasmRenderHtml) return null;
+    try {
+      M._termprism_wasm_set_frequency(state.freqFixed | 0);
+      M._termprism_wasm_set_gradient_angle(state.angleFixed | 0);
+      M._termprism_wasm_set_quantization_level(state.quant | 0);
+      if (state.matte > 0) {
+        M._termprism_wasm_set_matte_mode(1);
+        M._termprism_wasm_set_matte_intensity(Math.round(state.matte * E.FIXED_ONE) | 0);
+      } else {
+        M._termprism_wasm_set_matte_mode(0);
+      }
+      if (state.useCustomGrad) {
+        M._termprism_wasm_set_custom_gradient(
+          state.c1[0] | 0, state.c1[1] | 0, state.c1[2] | 0,
+          state.c2[0] | 0, state.c2[1] | 0, state.c2[2] | 0
+        );
+      } else {
+        M._termprism_wasm_set_palette_offsets(state.off[0] | 0, state.off[1] | 0, state.off[2] | 0);
+      }
+      const progClamped = Math.max(0, Math.min(1, state.revealProgress));
+      const revQ16 = Math.round(progClamped * E.FIXED_ONE) | 0;
+      return wasmRenderHtml(
+        text,
+        state.mode | 0,
+        0,
+        0,
+        state.phase | 0,
+        state.revealEffect || 'none',
+        revQ16,
+        state.seed >>> 0
+      );
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function initWasmBridge() {
+    fetch('wasm/termprism.js', { method: 'HEAD', cache: 'no-store' })
+      .then((res) => {
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (!res.ok || ct.includes('text/html')) {
+          throw new Error('WASM artifact not built');
+        }
+        return new Promise((resolve, reject) => {
+          window.Module = {
+            locateFile: function (path) {
+              return 'wasm/' + path;
+            },
+            onRuntimeInitialized: function () {
+              resolve(window.Module);
+            },
+            onAbort: function () {
+              reject(new Error('WASM runtime aborted'));
+            }
+          };
+          const script = document.createElement('script');
+          script.src = 'wasm/termprism.js';
+          script.async = true;
+          script.onerror = function () {
+            reject(new Error('Failed to load wasm/termprism.js'));
+          };
+          document.body.appendChild(script);
+        });
+      })
+      .then((M) => {
+        if (!M || typeof M._termprism_wasm_init !== 'function') return;
+        M._termprism_wasm_init();
+        if (typeof M.cwrap === 'function') {
+          wasmRenderHtml = M.cwrap('termprism_wasm_render_html', 'string', [
+            'string', 'number', 'number', 'number', 'number', 'string', 'number', 'number'
+          ]);
+        } else {
+          wasmRenderHtml = function (txt, mode, w, h, ph, rev, prog, seed) {
+            return M.ccall('termprism_wasm_render_html', 'string',
+              ['string', 'number', 'number', 'number', 'number', 'string', 'number', 'number'],
+              [txt, mode, w, h, ph, rev, prog, seed]
+            );
+          };
+        }
+        wasmAvailable = true;
+        updateRuntimeLabel();
+        renderNow();
+      })
+      .catch(() => {
+        wasmAvailable = false;
+        updateRuntimeLabel();
+      });
+  }
+
+  function unescapeEntities(s) {
+    return s
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&amp;/g, '&');
+  }
+
+  function renderWasmSafeToElement(targetEl, htmlStr) {
+    const frag = document.createDocumentFragment();
+    const spanRe = /<span style="color:rgb\((\d{1,3}),(\d{1,3}),(\d{1,3})\)">([^<]*)<\/span>|([^<]+)/g;
+    let match;
+    let matchedLen = 0;
+    while ((match = spanRe.exec(htmlStr)) !== null) {
+      matchedLen += match[0].length;
+      if (match[5] !== undefined) {
+        frag.appendChild(document.createTextNode(unescapeEntities(match[5])));
+      } else {
+        const r = Math.min(255, Math.max(0, Number(match[1])));
+        const g = Math.min(255, Math.max(0, Number(match[2])));
+        const b = Math.min(255, Math.max(0, Number(match[3])));
+        const span = document.createElement('span');
+        span.style.color = `rgb(${r},${g},${b})`;
+        span.textContent = unescapeEntities(match[4]);
+        frag.appendChild(span);
+      }
+    }
+    if (matchedLen !== htmlStr.length) {
+      targetEl.textContent = htmlStr;
+      return;
+    }
+    targetEl.replaceChildren(frag);
+  }
+
   function renderNow() {
+    const raw = elInput.value || 'Termprism';
+    const text = raw.length > MAX_SIM_INPUT_CHARS ? raw.slice(0, MAX_SIM_INPUT_CHARS) : raw;
     const state = {
       mode: sim.mode,
       phase: sim.phase | 0,
@@ -528,7 +727,12 @@ sudo make install`
       revealProgress: sim.revealProgress,
       seed: sim.seed
     };
-    elOut.innerHTML = E.renderHtmlFrame(elInput.value || 'Termprism', state);
+    const wasmHtml = renderViaWasm(text, state);
+    if (wasmHtml !== null) {
+      renderWasmSafeToElement(elOut, wasmHtml);
+    } else {
+      E.renderToElement(elOut, text, state);
+    }
   }
 
   let lastTs = performance.now();
@@ -542,8 +746,10 @@ sudo make install`
   applyPreset('cyberpunk');
   elReveal.value = 'waves';
   updateCliPreview();
+  updateRuntimeLabel();
   fitTerminal();
   renderNow();
+  initWasmBridge();
 
   function tick(now) {
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));

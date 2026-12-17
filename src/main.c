@@ -91,7 +91,7 @@ int main(int argc, char *argv[]) {
     termprism_set_gradient_angle(opts.angle_fixed);
     termprism_set_quantization_level(opts.quantization_level);
 
-    if (opts.c1_set && opts.c2_set) {
+    if (opts.custom_gradient_active) {
         termprism_set_custom_gradient(opts.c1_r, opts.c1_g, opts.c1_b, opts.c2_r, opts.c2_g, opts.c2_b);
     }
 

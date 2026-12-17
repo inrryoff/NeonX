@@ -5,3 +5,4 @@ termprism.js
 build/
 bzip/
 obj/
+node_modules/

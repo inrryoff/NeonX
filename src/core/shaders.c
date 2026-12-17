@@ -94,6 +94,7 @@ bool shaders_ctx_set_preset(const char *preset, struct termprism_options *opts, 
     if (!p || !opts) return false;
 
     apply_preset_options(p, opts);
+    opts->custom_gradient_active = false;
     if (!ctx) return true;
 
     termprism_ctx_set_frequency(ctx, opts->freq_fixed);
@@ -113,6 +114,9 @@ bool shaders_set_preset(const char *preset, struct termprism_options *opts) {
     if (!p || !opts) return false;
 
     apply_preset_options(p, opts);
+    opts->custom_gradient_active = false;
+    termprism_set_frequency(opts->freq_fixed);
+    termprism_set_gradient_angle(opts->angle_fixed);
     if (p->use_gradient) {
         termprism_set_custom_gradient(p->gr, p->gg, p->gb, p->gr2, p->gg2, p->gb2);
     } else if (p->custom_palette) {

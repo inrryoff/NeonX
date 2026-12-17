@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <title>Arquitetura &amp; Biblioteca C — Termprism</title>
+  <meta name="description" content="Entenda a arquitetura Q16.16 do Termprism, RenderPool multithread, drivers desacoplados em termprism.h, ponte Emscripten WASM e lista de shaders." />
+  <meta property="og:title" content="Arquitetura &amp; Biblioteca C — Termprism" />
+  <meta property="og:description" content="Entenda a arquitetura Q16.16 do Termprism, RenderPool multithread, API termprism.h e ponte Emscripten WASM." />
+  <meta name="google-site-verific>ation" content="c_YaLHnmaq_he17Y6skIlv4CSQCmn8T9V1JfJE3p-NM" />
+  <link rel="icon" type="image/png" href="assets/termprism-ico.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body id="top">
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="brand-wordmark">Termprism</a>
+
+      <nav class="header-nav" aria-label="Navegação principal">
+        <a href="index.html">Início</a>
+        <a href="simulador.html">Simulador</a>
+        <a href="arquitetura.html" aria-current="page">Arquitetura</a>
+        <a href="instalar.html">Instalar</a>
+      </nav>
+
+      <div class="header-actions">
+        <a href="https://github.com/inrryoff/Termprism" target="_blank" rel="noopener noreferrer" class="header-cta">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.17c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a10.96 10.96 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.14v3.18c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          <span>GitHub</span>
+        </a>
+        <button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="mobile-nav" aria-label="Abrir menu de navegação">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <nav id="mobile-nav" class="mobile-nav" data-open="false" aria-label="Menu móvel">
+      <div class="mobile-nav-inner">
+        <a href="index.html">Início</a>
+        <a href="simulador.html">Simulador Interativo</a>
+        <a href="arquitetura.html" aria-current="page">Arquitetura &amp; API C</a>
+        <a href="instalar.html">Instalar tprism</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container page-hero-inner">
+        <div class="page-hero-copy">
+          <div class="kicker">Engenharia Interna · Zero FPU</div>
+          <h1 class="page-title">C puro sem dependências, desenhado para determinismo e baixa latência.</h1>
+          <p class="page-desc">
+            Cada camada foi construída com foco em segurança de memória, zero alocações no loop de renderização e portabilidade real entre desktop, Android Bionic e WebAssembly.
+          </p>
+        </div>
+        <a href="https://github.com/inrryoff/Termprism/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer" class="btn-secondary">Guia CONTRIBUTING.md</a>
+      </div>
+    </section>
+
+    <section class="section section-tight">
+      <div class="container">
+        <div class="bento-grid">
+          <article class="bento-card bento-wide">
+            <div class="bento-index">01 · Núcleo Matemático</div>
+            <h3>Aritmética de Ponto Fixo Q16.16</h3>
+            <p>
+              Todos os shaders, rotações, decaimentos e curvas trigonométricas operam com inteiros de 32 e 64 bits (65536 = 1.0) sobre uma LUT senoidal de 4096 posições gerada por série de Taylor inteira de 7ª ordem. Isso elimina variações de FPU entre x86, ARM64, ARM32 e WebAssembly.
+            </p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-index">02 · Concorrência</div>
+            <h3>RenderPool + writev atômico</h3>
+            <p>
+              Fatias alinhadas em cache (64 bytes) entre threads persistentes, com cache por pixel adjacente e emissão atômica em lote via writev para zerar flickering no TTY.
+            </p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-index">03 · Biblioteca Pública</div>
+            <h3>termprism.h e TermprismContext</h3>
+            <p>
+              Contextos isolados permitem que múltiplas threads renderizem presets e gradientes distintos simultaneamente através da interface abstrata RenderDriver.
+            </p>
+          </article>
+
+          <article class="bento-card bento-wide">
+            <div class="bento-index">04 · Efeitos Temporais &amp; CI</div>
+            <h3>14 matrizes de revelação, Android NDK nativo e sanitizers</h3>
+            <p>
+              Os modos de revelação operam em matriz 2D independente da taxa de quadros, com modo contínuo (-wr). Cada release passa por compilação com -Werror, testes unitários, fuzzing de parser, ASan/UBSan e validação Bionic ELF para Termux.
+            </p>
+          </article>
+        </div>
+
+        <div class="catalog-grid">
+          <section class="catalog-card">
+            <h3>16 Modos de Shader (-m)</h3>
+            <ul class="catalog-list">
+              <li><strong>00</strong>Gradiente Diagonal</li>
+              <li><strong>01</strong>Sunset Duplo</li>
+              <li><strong>02</strong>Pulso de Fase</li>
+              <li><strong>03</strong>Vertical Suave</li>
+              <li><strong>04</strong>Ondas Senoidais</li>
+              <li><strong>05</strong>Radial</li>
+              <li><strong>06</strong>Plasma</li>
+              <li><strong>07</strong>Banda Vertical</li>
+              <li><strong>08</strong>Vinheta Horizontal</li>
+              <li><strong>09</strong>Xadrez Alternado</li>
+              <li><strong>10</strong>Matrix Scanlines</li>
+              <li><strong>11</strong>Pulso Cardíaco</li>
+              <li><strong>12</strong>Túnel</li>
+              <li><strong>13</strong>Diamante</li>
+              <li><strong>14</strong>Turbulência</li>
+              <li><strong>15</strong>Scan Line</li>
+            </ul>
+          </section>
+
+          <section class="catalog-card">
+            <h3>14 Efeitos de Revelação (-e)</h3>
+            <ul class="catalog-list">
+              <li><strong>01</strong>waves</li>
+              <li><strong>02</strong>beams</li>
+              <li><strong>03</strong>rain</li>
+              <li><strong>04</strong>decrypt</li>
+              <li><strong>05</strong>matrix</li>
+              <li><strong>06</strong>wipe</li>
+              <li><strong>07</strong>scattered</li>
+              <li><strong>08</strong>burn</li>
+              <li><strong>09</strong>expand</li>
+              <li><strong>10</strong>middleout</li>
+              <li><strong>11</strong>sweep</li>
+              <li><strong>12</strong>print</li>
+              <li><strong>13</strong>rings</li>
+              <li><strong>14</strong>vhstape</li>
+            </ul>
+          </section>
+        </div>
+
+        <div class="code-panel">
+          <div class="code-panel-head">
+            <div class="segmented-bar" role="tablist" aria-label="Exemplos de uso">
+              <button type="button" class="seg-btn active" data-code-tab="cli">Uso na CLI (tprism)</button>
+              <button type="button" class="seg-btn" data-code-tab="clib">Biblioteca C (termprism.h)</button>
+              <button type="button" class="seg-btn" data-code-tab="wasm">WebAssembly (JS)</button>
+            </div>
+            <button type="button" class="copy-mini" data-copy-target="arch-code-pre">Copiar código</button>
+          </div>
+          <pre id="arch-code-pre" class="code-pre"></pre>
+        </div>
+
+        <div class="note-box">
+          <p>
+            Quer estudar ou contribuir com os módulos <code>render_core.c</code>, <code>render_pool.c</code>, <code>render_stream.c</code> ou <code>reveal.c</code>? Todo o código fonte está aberto sob GPLv3.
+          </p>
+          <a href="https://github.com/inrryoff/Termprism/tree/main/src" target="_blank" rel="noopener noreferrer" class="btn-secondary">Explorar src/ no GitHub →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>Termprism · Binário CLI <code>tprism</code> · Licença GPLv3 · © 2026 <a href="https://github.com/inrryoff" target="_blank" rel="noopener noreferrer">inrryoff</a></div>
+      <div class="footer-links">
+        <a href="https://github.com/inrryoff/Termprism" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/inrryoff/Termprism/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/inrryoff/Termprism/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+        <a href="https://t.me/inrryoff" target="_blank" rel="noopener noreferrer">Telegram</a>
+        <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener noreferrer">GPL v3</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

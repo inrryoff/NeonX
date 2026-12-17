@@ -19,6 +19,7 @@
 #define _XOPEN_SOURCE 700
 #define _DEFAULT_SOURCE
 
+#include "render_internal.h"
 #include "termprism.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -62,7 +63,7 @@ ColorMode detect_color_mode(void) {
     return COLOR_TRUE;
 #endif
 
-    if (!isatty(fileno(stdout))) {
+    if (!isatty(STDOUT_FILENO)) {
         return COLOR_TRUE;
     }
 
@@ -76,11 +77,7 @@ ColorMode detect_color_mode(void) {
 }
 
 static bool is_stdout_terminal(void) {
-#ifdef _WIN32
-    return _isatty(_fileno(stdout));
-#else
-    return isatty(fileno(stdout));
-#endif
+    return isatty(STDOUT_FILENO) != 0;
 }
 
 #ifndef VERSION
@@ -145,12 +142,14 @@ void show_help(bool disable_ansi) {
 
 static void handle_sigint(int sig) {
     (void)sig;
-    const char *msg = "\033[?7h\033[?25h\033[0m\n";
-    #ifndef _WIN32
-    if (write(STDOUT_FILENO, msg, 16) == -1) {}
-    #else
-    _write(1, msg, 16);
-    #endif
+    if (termprism_tty_escapes_active()) {
+        const char *msg = "\033[?7h\033[?25h\033[0m\n";
+        #ifndef _WIN32
+        if (write(STDOUT_FILENO, msg, 16) == -1) {}
+        #else
+        _write(1, msg, 16);
+        #endif
+    }
     _exit(130);
 }
 

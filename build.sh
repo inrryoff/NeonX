@@ -202,6 +202,7 @@ compile_wasm() {
     emcc -O2 -s WASM=1 \
       -s EXPORTED_FUNCTIONS='[
         "_termprism_wasm_init",
+        "_termprism_wasm_free_cache",
         "_termprism_wasm_get_color",
         "_termprism_wasm_set_frequency",
         "_termprism_wasm_set_gradient_angle",
@@ -213,6 +214,7 @@ compile_wasm() {
         "_termprism_wasm_set_palette_offsets",
         "_termprism_wasm_set_preset",
         "_termprism_apply_colors",
+        "_termprism_wasm_render_html",
         "_termprism_wasm_render_canvas",
         "_termprism_wasm_set_vertical_opacity",
         "_termprism_wasm_set_matte_mode",
@@ -220,7 +222,7 @@ compile_wasm() {
         "_malloc",
         "_free"
       ]' \
-      -s EXPORTED_RUNTIME_METHODS='["ccall", "UTF8ToString"]' \
+      -s EXPORTED_RUNTIME_METHODS='["ccall", "cwrap", "UTF8ToString"]' \
       -s ALLOW_MEMORY_GROWTH=1 \
       -s NO_EXIT_RUNTIME=1 \
       $INCLUDE \
@@ -236,6 +238,9 @@ compile_wasm() {
         update_build_report "$label" "FALHOU"
         return 1
     fi
+
+    mkdir -p "Termprism_site/wasm"
+    cp -f "$out_js" "$out_wasm" "Termprism_site/wasm/" 2> "$NULL_DEV" || true
 
     if ! create_zip "$out_wasm" "$label" "false"; then
         update_build_report "$label" "FALHOU (ZIP)"
@@ -314,7 +319,7 @@ compile_android_tool() {
     "$cc" -c "$CORE_DIR/render_core.c" -o "$obj_rend" $ndk_cflags $INCLUDE && \
     "$cc" -c "$CORE_DIR/reveal.c" -o "$obj_rev" $ndk_cflags $INCLUDE && \
     "$ar" rcs "$core_a" "$obj_math" "$obj_seff" "$obj_rend" "$obj_rev" 2> "$NULL_DEV" && \
-    "$cc" $INCLUDE "$SRC_DIR"/main.c "$CORE_DIR"/cli.c "$CORE_DIR"/msgs.c "$CORE_DIR"/render.c "$CORE_DIR"/shaders.c "$CORE_DIR"/terminal.c \
+    "$cc" $INCLUDE "$SRC_DIR"/main.c "$CORE_DIR"/cli.c "$CORE_DIR"/msgs.c "$CORE_DIR"/render.c "$CORE_DIR"/input_loader.c "$CORE_DIR"/render_pool.c "$CORE_DIR"/render_stream.c "$CORE_DIR"/shaders.c "$CORE_DIR"/terminal.c \
         -o "$final_bin" \
         "$core_a" \
         $ndk_cflags \
@@ -407,7 +412,7 @@ compile_tool() {
         "$CC_BIN" -c "$CORE_DIR/render_core.c" -o "$obj_rend" $TUNE_FLAGS $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
         "$CC_BIN" -c "$CORE_DIR/reveal.c" -o "$obj_rev" $TUNE_FLAGS $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
         ar rcs "$core_a" "$obj_math" "$obj_seff" "$obj_rend" "$obj_rev" 2> "$NULL_DEV" && \
-        "$CC_BIN" $INCLUDE "$SRC_DIR"/main.c "$CORE_DIR"/cli.c "$CORE_DIR"/msgs.c "$CORE_DIR"/render.c "$CORE_DIR"/shaders.c "$CORE_DIR"/terminal.c \
+        "$CC_BIN" $INCLUDE "$SRC_DIR"/main.c "$CORE_DIR"/cli.c "$CORE_DIR"/msgs.c "$CORE_DIR"/render.c "$CORE_DIR"/input_loader.c "$CORE_DIR"/render_pool.c "$CORE_DIR"/render_stream.c "$CORE_DIR"/shaders.c "$CORE_DIR"/terminal.c \
             -o "$final_bin" \
             "$core_a" \
             $TUNE_FLAGS $active_perf_flags $SAN_FLAGS $thread_flags \
@@ -419,7 +424,7 @@ compile_tool() {
         zig cc -c "$CORE_DIR/render_core.c" -o "$obj_rend" -target "$target" $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
         zig cc -c "$CORE_DIR/reveal.c" -o "$obj_rev" -target "$target" $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
         zig ar rcs "$core_a" "$obj_math" "$obj_seff" "$obj_rend" "$obj_rev" 2> "$NULL_DEV" && \
-        zig cc $INCLUDE "$SRC_DIR"/main.c "$CORE_DIR"/cli.c "$CORE_DIR"/msgs.c "$CORE_DIR"/render.c "$CORE_DIR"/shaders.c "$CORE_DIR"/terminal.c \
+        zig cc $INCLUDE "$SRC_DIR"/main.c "$CORE_DIR"/cli.c "$CORE_DIR"/msgs.c "$CORE_DIR"/render.c "$CORE_DIR"/input_loader.c "$CORE_DIR"/render_pool.c "$CORE_DIR"/render_stream.c "$CORE_DIR"/shaders.c "$CORE_DIR"/terminal.c \
             -o "$final_bin" -target "$target" \
             "$core_a" \
             $active_perf_flags $thread_flags \

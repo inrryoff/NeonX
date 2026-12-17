@@ -27,7 +27,7 @@ Antes de abrir uma **Issue**, confira os comportamentos esperados e casos conhec
 | Sintoma / Situação | Causa Esperada ou Solução Rápida |
 | --- | --- |
 | **O terminal exibe um aviso de uso e fecha** | O Termprism protege contra travamento em TTY interativo quando não recebe dados via pipe (`\|`) ou arquivo. Use `echo "Olá" \| tprism` ou `tprism banner.txt`. |
-| **Saída sai sem cores ao redirecionar (`>` ou `\|`)** | Quando `STDOUT` não é um terminal (ex.: `tprism --help > ajuda.txt`), o Termprism desativa escapes ANSI automaticamente para não sujar arquivos com códigos de cor. |
+| **Saída em pipe (`\|`) ou redirecionamento (`>`)** | Comandos informativos (`--help`, `-v`) desativam escapes ANSI automaticamente quando `STDOUT` não é um TTY; já a renderização de shaders preserva cores ANSI em pipes para compor fluxos no terminal (use `--no-ansi`, `NO_COLOR=1` ou `TERM=dumb` para texto puro). |
 | **Cores estranhas em terminais antigos ou SSH simples** | O modo padrão usa TrueColor 24-bit. Se seu terminal não suportar 24-bit, teste `--256` (`-2`) ou `--basic` (`-b`). |
 | **Texto animado em múltiplas linhas no Windows / Termux** | Verifique se a codificação está em UTF-8 (`LANG=C.UTF-8` ou `en_US.UTF-8`). |
 
@@ -96,11 +96,14 @@ O Termprism foi projetado como uma **engine de renderização procedural 2D para
    O núcleo (`render_core.c`) não conhece `stdout`, terminais ou ponteiros JS. Ele chama apenas os callbacks da struct `RenderDriver` (`set_color`, `reset_color`, `put_char`, `ctx`, `color_mode`), permitindo usar exatamente o mesmo motor matemático no CLI nativo, nos testes unitários e no WebAssembly (`main_wasm.c`).
 3. **Inteligência de TTY:**
    - **Proteção de entrada:** se `STDIN` for um TTY sem dados redirecionados, o programa mostra o uso e encerra sem travar aguardando EOF.
-   - **Sanitização de saída:** se `STDOUT` não for um TTY (pipe ou arquivo), força `COLOR_NONE` automaticamente (exceto quando explicitado conforme regras da CLI).
+   - **Sanitização de saída e TTY:** comandos de ajuda/versão (`--help`, `-v`) omitem escapes ANSI quando `STDOUT` não é um TTY (`isatty(STDOUT_FILENO)`), enquanto a renderização preserva cores em pipes por padrão e só ativa/restaura ocultação de cursor e autowrap (`\033[?25l`/`\033[?7l`) quando `termprism_tty_escapes_active()` está ligado.
 4. **Zero Alocações e Zero `wcslen` no Loop Quente:**
-   - **Length Caching:** `load_input_data` preenche `Content` armazenando `lines[i]` e `line_lens[i]` em um único `pool` contíguo (`fstat` pré-aloca arquivos regulares), eliminando `wcslen` a cada frame.
-   - **Pool Persistente (`RenderPool`):** quadros com `>= 16` linhas (ou quando `-j <N>` é usado) dividem linhas em fatias entre até `8` threads automáticas (ou até `64` com `-j`), usando buffers dinâmicos por fatia (`SliceBuf`) e emissão atômica via `writev`.
-   - **Cache de Cor + Conversor Rápido:** cada linha mantém `last_r/g/b` para omitir escapes `\033[38;2;...m` repetidos em pixels consecutivos (e espaços), convertendo bytes RGB com `fast_u8_to_ascii` sem `snprintf`.
+   - **Length Caching:** `load_input_data` (`input_loader.c`) preenche `Content` armazenando `lines[i]` e `line_lens[i]` em um único `pool` contíguo (`fstat` pré-aloca arquivos regulares), eliminando `wcslen` a cada frame.
+   - **Pool Persistente (`RenderPool` em `render_pool.c`):** quadros com `>= 64` linhas (no mínimo `32` linhas/thread; em stream `-L`, lotes com `>= 48` linhas e `>= 2048` caracteres; ou quando `-j <N>` é usado) dividem linhas em fatias entre até `8` threads automáticas (ou até `64` com `-j`), usando buffers dinâmicos por fatia (`SliceBuf`) e emissão atômica via `writev`.
+   - **Cache de Cor + Conversor Rápido:** cada linha mantém `last_r/g/b` para omitir escapes `\033[38;2;...m` repetidos em pixels consecutivos (e espaços), convertendo bytes RGB sem `snprintf`.
+5. **Motor Temporal de Revelação (`reveal.c`) e Ponte WebAssembly (`main_wasm.c`):**
+   - Os 14 efeitos de revelação (`waves`, `matrix`, `decrypt`, `burn`, `rings`, `vhstape`...) rodam sobre `RevealEngine` (grade fixa com tempo virtual monotônico e suporte a loop `-wr` / aleatório `-R`).
+   - O mesmo núcleo (`CORE_LIB_SRCS` + `shaders.c`) é compilado via Emscripten para `Termprism_site/wasm/termprism.js` + `termprism.wasm`, expondo `termprism_wasm_render_html()` diretamente para o simulador web com fallback automático em `Termprism_site/engine.js`.
 
 ### Estrutura Completa de Arquivos
 
@@ -113,38 +116,53 @@ Termprism/
 │   │   ├── math_fixed.h          # Macros Q16.16, LUTs, parsers numéricos e tempo
 │   │   ├── msgs.h                # Chaves e helpers de i18n (pt / en)
 │   │   ├── render.h              # struct termprism_options + modos buffered/stream
+│   │   ├── render_internal.h     # Contrato interno compartilhado entre render*.c e input_loader.c
 │   │   ├── render_core.h         # Configuradores de estado e renderização de linha/pixel
 │   │   ├── render_driver.h       # Interface abstrata RenderDriver e ColorMode
+│   │   ├── reveal.h              # RevealEngine, RevealEffectType e API dos 14 efeitos
 │   │   ├── shader_effects.h      # Assinaturas puras dos shaders procedurais
-│   │   ├── shaders.h             # MAX_ANIM_MODE e shaders_set_preset()
+│   │   ├── shaders.h             # MAX_ANIM_MODE e shaders_set_preset() / shaders_ctx_set_preset()
 │   │   ├── style.h               # Cores/macros da interface de ajuda e banner
 │   │   └── terminal.h            # Content, sleep_us, sinais e detecção de TTY
 │   ├── core/                     # Implementação do motor (.c)
-│   │   ├── cli.c                 # Validação de flags (-m, -s, -f, -j, -q, --c1/--c2...)
+│   │   ├── cli.c                 # Validação de flags (-m, -s, -f, -j, -q, -e, -wr, --c1/--c2...)
+│   │   ├── input_loader.c        # Leitura 128 KiB em bloco, decodificação UTF-8 e sanitização de ESC
 │   │   ├── math_fixed.c          # LUT de seno, isqrt64, fast_dist, parsers e fase temporal
 │   │   ├── msgs.c                # Mensagens localizadas em Português e Inglês
-│   │   ├── render.c              # Leitura 128 KiB, RenderPool, SliceBuf, writev e stream -L
-│   │   ├── render_core.c         # termprism_get_color(), termprism_render_line(), gradiente, -q e matte
+│   │   ├── render.c              # Orquestração do modo buffered (-S / animado) e cleanup_and_exit()
+│   │   ├── render_core.c         # TermprismContext, eval_cell_color(), render_line(), matte e -q
+│   │   ├── render_pool.c         # RenderPool multithread, SliceBuf, drivers ANSI e writev()
+│   │   ├── render_stream.c       # Modo stream -L (poll 64 KiB + batches multithread)
+│   │   ├── reveal.c              # Máquina de estados RevealEngine para os 14 efeitos de revelação
 │   │   ├── shader_effects.c      # Fórmulas Q16.16 dos 16 modos de shader (0..15)
-│   │   ├── shaders.c             # Tabela presets[] (31 presets) e aplicação em termprism_options
+│   │   ├── shaders.c             # Tabela presets[] (31 presets) e aplicação em TermprismContext
 │   │   └── terminal.c            # Termios/VT Windows, nanosleep, sigint e detect_color_mode
 │   ├── main.c                    # Entrypoint CLI nativo, orquestração e lifecycle
-│   └── main_wasm.c               # Ponte Emscripten / bindings WebAssembly
+│   └── main_wasm.c               # Ponte Emscripten (ANSI, Canvas RGBA e HTML + RevealEngine)
+├── Termprism_site/               # Site oficial e simulador interativo no navegador
+│   ├── index.html                # Landing page, comparativo e laboratório em tempo real
+│   ├── styles.css                # Design system escuro editorial
+│   ├── app.js                    # Controles do simulador e carregador automático WASM/JS
+│   ├── engine.js                 # Fallback JS Q16.16 quando termprism.wasm não está compilado
+│   ├── wasm/                     # Destino de make wasm (termprism.js + termprism.wasm)
+│   └── assets/                   # Imagens estáticas e ícone do projeto
 ├── tools/
 │   └── calc.c                    # Utilitário auxiliar de conversão decimal <-> Q16.16
 ├── tests/
 │   ├── unit/
-│   │   ├── test_comprehensive.c  # Testes unitários do core, CLI, presets, -j, -q e tempo
+│   │   ├── test_comprehensive.c  # Testes unitários do core, CLI, presets, reveal, -j, -q e tempo
 │   │   └── test_math.c           # Verificação exata dos 361 ângulos da LUT de seno e isqrt64
 │   ├── fuzz/
 │   │   └── fuzz_parser.c         # Harness dual (libFuzzer + FUZZ_STANDALONE)
-│   └── integration_test.sh       # 35 testes ponta a ponta do binário compilado
+│   └── integration_test.sh       # Suíte ponta a ponta do binário compilado
 ├── scripts/
 │   ├── resolve_version.sh        # Cálculo dinâmico SemVer (beta / STABLE)
 │   └── update_readme_release.py  # Automação de CHANGELOG/README/notes via GitHub Models + Gemini
 ├── .github/workflows/            # Pipelines tests.yml, release.yml e beta-release.yml
-├── Makefile                      # Build nativa, release, sanitizers, fuzz, calc, WASM e Zig
+├── Makefile                      # Build nativa, release, sanitizers, fuzz, calc, WASM, Zig e Android NDK
 ├── build.sh                      # Script interativo e flags não-interativas de CI
+├── server.js                     # Servidor Express para o Termprism_site (porta 3000 + MIME .wasm)
+├── package.json                  # Dependências Node.js para execução web local
 ├── CHANGELOG.md                  # Registro histórico das versões
 ├── CONTRIBUTING.md               # Guia unificado de contribuição, arquitetura e código
 └── README.md                     # Documentação voltada ao usuário final
@@ -155,30 +173,32 @@ Termprism/
 ```text
   STDIN (pipe/arquivo)
          │
-         ├──► [Modo Buffered / -S] load_input_data() em blocos de 128 KiB
+         ├──► [Modo Buffered / -S] load_input_data() (input_loader.c) em blocos de 128 KiB
          │       └─ Pré-aloca via fstat, decodifica ASCII/UTF-8 em 1 passada,
          │          sanitiza ESC (0x1B) e grava lines[] + line_lens[] em Content.
+         │          (Fallback automático para stream se exceder -max-lines)
          │
-         └──► [Modo Stream -L] run_stream_mode() em blocos de 64 KiB + poll(..., 0)
-                 └─ Acumula linhas completas sem bloquear em rajadas; usa execução
-                    inline (< 16 linhas) ou escala para RenderPool em rajadas.
+         └──► [Modo Stream -L] run_stream_mode() (render_stream.c) em 64 KiB + poll(..., 0)
+                 └─ Acumula linhas completas sem bloquear; usa execução inline
+                    (< 48 linhas ou < 2048 caracteres) ou escala para RenderPool em rajadas.
                                        │
                                        ▼
                      Avanço de fase por tempo real monotônico
-                     (termprism_compute_elapsed_phase: -s desacoplado de -F)
+                     (termprism_compute_elapsed_phase + reveal_virtual_ms)
                                        │
                                        ▼
-                    RenderPool (divide linhas em fatias entre 1..N threads)
+                    RenderPool (render_pool.c: divide fatias entre 1..N threads)
                                        │
                                        ▼
-              termprism_render_line() ──► termprism_get_color() ──► shader_effects.c
-               │    ▲                                              │
-               │    └──── gradiente/paleta + matte + opacidade + quantização (-q 1..5)
+              reveal_render_line() / termprism_ctx_render_line()
+               │    │                                       │
+               │    └──► termprism_ctx_eval_cell_color() ──► shader_effects.c
+               │            └─ gradiente/paleta + matte + opacidade + quantização (-q 1..5)
                ▼
          RenderDriver (cli_set_color / wasm_set_color com cache last_r/g/b)
                │
-               ├──► CLI Nativo: SliceBuf por fatia + writev() atômico no STDOUT
-               └──► WASM:       Buffer HTML/ANSI via WasmDriverCtx para JS
+               ├──► CLI Nativo: SliceBuf por fatia + writev() atômico no STDOUT (render_pool.c)
+               └──► WASM:       Saída HTML/ANSI/RGBA via WasmDriverCtx (main_wasm.c → Termprism_site)
 ```
 
 ---
@@ -206,8 +226,14 @@ make fuzz
 # Compilar ferramenta auxiliar de conversão Q16.16 (gera tools/calc)
 make calc
 
-# Cross-compile para todas as 8 arquiteturas (requer Zig 0.13.0) + WASM (requer Emscripten)
-./build.sh --zig-all --wasm
+# Compilar WebAssembly via emcc e publicar em Termprism_site/wasm/
+make wasm
+
+# Cross-compile para todas as 8 arquiteturas (Zig), Android NDK e WASM
+./build.sh --zig-all --android --wasm
+
+# Iniciar site local com carregamento automático de Termprism_site/wasm/
+npm start
 
 # Limpar artefatos de build
 make clean
@@ -318,10 +344,10 @@ Estas regras são verificadas por flags rígidas do compilador (`-Wall -Wextra -
    Nunca divida sem checar `divisor == 0`. Para proporções em Q16.16, promova o numerador antes de dividir: `((int64_t)num << FIXED_SHIFT) / den`. Sempre aplique clamping nos canais RGB (`[0, 255]`) e intensidades (`[0, FIXED_ONE]`).
 5. **Reutilize os parsers e funções trigonométricas do núcleo:**
    Em vez de usar `atoi`/`strtol`/`atof`, utilize `termprism_str_to_fixed`, `termprism_parse_scaled_rate`, `termprism_str_to_int` e `termprism_parse_hex_color` (`src/headers/math_fixed.h`), que já possuem proteção contra overflow e estão cobertos por fuzzing em `tests/fuzz/fuzz_parser.c`.
-6. **Preserve a velocidade do Loop Quente (`render.c` e `render_core.c`):**
+6. **Preserve a velocidade do Loop Quente (`render.c`, `render_pool.c`, `render_stream.c`, `render_core.c` e `reveal.c`):**
    - Nunca chame `wcslen`, `malloc` ou `snprintf` por pixel/frame dentro do loop de renderização.
-   - Use `content->line_lens[i]` pré-calculado.
-   - Mantenha a compatibilidade entre drivers: se alterar estado por linha (`last_r/g/b`), garanta que `reset_color` limpe o cache ao fim da linha (tanto no driver nativo quanto no `main_wasm.c`).
+   - Use `content->line_lens[i]` pré-calculado e buffers reutilizáveis (`SliceBuf` no CLI, `wasm_buffer` / `WasmFrameCache` no `main_wasm.c`).
+   - Mantenha a compatibilidade entre drivers: se alterar estado por linha (`last_r/g/b`), garanta que `reset_color` limpe o cache ao fim da linha (tanto no driver nativo em `render_pool.c` quanto no `main_wasm.c`).
 7. **Portabilidade e Higiene de Warnings:**
    Todo código novo deve compilar com **0 avisos** em Linux (`clang`/`gcc`), Windows (MinGW/Zig), macOS e Emscripten (`wasm`), isolando APIs específicas de SO atrás de `#ifdef _WIN32` / `#ifdef __APPLE__`.
 

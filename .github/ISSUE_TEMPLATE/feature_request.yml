@@ -1,0 +1,36 @@
+name: Solicitação de Funcionalidade (Feature Request)
+description: Sugira uma nova ideia, shader, efeito de revelação ou otimização para o Termprism.
+title: "[Feature]: "
+labels: ["enhancement", "proposal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Adoramos sugestões para expandir o motor gráfico do Termprism! Conte-nos mais sobre a sua ideia.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qual problema você gostaria de resolver?
+      description: Descreva a dor ou limitação atual que motivou esta sugestão.
+      placeholder: |
+        Ex: Gostaria de um novo modo de shader baseado em...
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solução Proposta
+      description: Como você imagina que essa funcionalidade funcionaria no binário tprism ou na API C (termprism.h)?
+      placeholder: |
+        Ex: Adicionar a flag -e com o efeito X...
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas
+      description: Há outras formas de contornar isso atualmente?
+      placeholder: |
+        Nenhuma / Outra...
+    validations:
+      required: false

@@ -24,7 +24,7 @@ ZIP_DIR      := bzip
 INC_DIR      := $(SRC_DIR)/headers
 
 CORE_LIB_SRCS := $(CORE_DIR)/math_fixed.c $(CORE_DIR)/shader_effects.c $(CORE_DIR)/render_core.c $(CORE_DIR)/reveal.c
-CLI_SRCS      := $(SRC_DIR)/main.c $(CORE_DIR)/cli.c $(CORE_DIR)/msgs.c $(CORE_DIR)/render.c $(CORE_DIR)/shaders.c $(CORE_DIR)/terminal.c
+CLI_SRCS      := $(SRC_DIR)/main.c $(CORE_DIR)/cli.c $(CORE_DIR)/msgs.c $(CORE_DIR)/render.c $(CORE_DIR)/input_loader.c $(CORE_DIR)/render_pool.c $(CORE_DIR)/render_stream.c $(CORE_DIR)/shaders.c $(CORE_DIR)/terminal.c
 WASM_SRCS     := $(CORE_LIB_SRCS) $(CORE_DIR)/shaders.c $(SRC_DIR)/main_wasm.c
 
 PREFIX       ?= /usr/local
@@ -162,13 +162,15 @@ $(CALC_BIN): $(TOOLS_DIR)/calc.c $(CORE_DIR)/math_fixed.c $(HDRS)
 	$(CC) $(INCLUDES) $(TOOLS_DIR)/calc.c $(CORE_DIR)/math_fixed.c -o $@ -O2 $(if $(filter 1,$(WINDOWS_HOST)),-D_CRT_SECURE_NO_WARNINGS,-lm)
 
 wasm: | $(BUILD_DIR)
+	@mkdir -p Termprism_site/wasm
 	emcc -O2 -s WASM=1 \
-	  -s EXPORTED_FUNCTIONS='["_termprism_wasm_init","_termprism_wasm_get_color","_termprism_wasm_set_frequency","_termprism_wasm_set_gradient_angle","_termprism_wasm_set_opacity","_termprism_wasm_set_quantization","_termprism_wasm_set_quantization_level","_termprism_wasm_set_custom_gradient","_termprism_wasm_reset_palette","_termprism_wasm_set_palette_offsets","_termprism_wasm_set_preset","_termprism_apply_colors","_termprism_wasm_render_canvas","_termprism_wasm_set_vertical_opacity","_termprism_wasm_set_matte_mode","_termprism_wasm_set_matte_intensity","_malloc","_free"]' \
-	  -s EXPORTED_RUNTIME_METHODS='["ccall","UTF8ToString"]' \
+	  -s EXPORTED_FUNCTIONS='["_termprism_wasm_init","_termprism_wasm_free_cache","_termprism_wasm_get_color","_termprism_wasm_set_frequency","_termprism_wasm_set_gradient_angle","_termprism_wasm_set_opacity","_termprism_wasm_set_quantization","_termprism_wasm_set_quantization_level","_termprism_wasm_set_custom_gradient","_termprism_wasm_reset_palette","_termprism_wasm_set_palette_offsets","_termprism_wasm_set_preset","_termprism_apply_colors","_termprism_wasm_render_html","_termprism_wasm_render_canvas","_termprism_wasm_set_vertical_opacity","_termprism_wasm_set_matte_mode","_termprism_wasm_set_matte_intensity","_malloc","_free"]' \
+	  -s EXPORTED_RUNTIME_METHODS='["ccall","cwrap","UTF8ToString"]' \
 	  -s ALLOW_MEMORY_GROWTH=1 \
 	  -s NO_EXIT_RUNTIME=1 \
 	  $(INCLUDES) $(WASM_SRCS) -o $(BUILD_DIR)/$(PROJECT_NAME).js
-	@echo "✓ Build WASM concluída: $(BUILD_DIR)/$(PROJECT_NAME).js ($(VERSION))"
+	@cp -f $(BUILD_DIR)/$(PROJECT_NAME).js $(BUILD_DIR)/$(PROJECT_NAME).wasm Termprism_site/wasm/
+	@echo "✓ Build WASM concluída: $(BUILD_DIR)/$(PROJECT_NAME).js e Termprism_site/wasm/ ($(VERSION))"
 
 test: native calc
 	@mkdir -p $(BUILD_DIR)/tests

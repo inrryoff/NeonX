@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <title>Simulador Interativo Q16.16 — Termprism</title>
+  <meta name="description" content="Teste em tempo real os 16 modos de shader, 31 presets e 14 efeitos de revelação do Termprism diretamente no navegador com WASM ou fallback Q16.16." />
+  <meta property="og:title" content="Simulador Interativo Q16.16 — Termprism" />
+  <meta property="og:description" content="Teste em tempo real os 16 modos de shader, 31 presets e 14 efeitos de revelação do Termprism diretamente no navegador." />
+  <meta name="google-site-verific>ation" content="c_YaLHnmaq_he17Y6skIlv4CSQCmn8T9V1JfJE3p-NM" />
+  <link rel="icon" type="image/png" href="assets/termprism-ico.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body id="top">
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="brand-wordmark">Termprism</a>
+
+      <nav class="header-nav" aria-label="Navegação principal">
+        <a href="index.html">Início</a>
+        <a href="simulador.html" aria-current="page">Simulador</a>
+        <a href="arquitetura.html">Arquitetura</a>
+        <a href="instalar.html">Instalar</a>
+      </nav>
+
+      <div class="header-actions">
+        <a href="https://github.com/inrryoff/Termprism" target="_blank" rel="noopener noreferrer" class="header-cta">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.17c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a10.96 10.96 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.14v3.18c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          <span>GitHub</span>
+        </a>
+        <button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="mobile-nav" aria-label="Abrir menu de navegação">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <nav id="mobile-nav" class="mobile-nav" data-open="false" aria-label="Menu móvel">
+      <div class="mobile-nav-inner">
+        <a href="index.html">Início</a>
+        <a href="simulador.html" aria-current="page">Simulador Interativo</a>
+        <a href="arquitetura.html">Arquitetura &amp; API C</a>
+        <a href="instalar.html">Instalar tprism</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container page-hero-inner">
+        <div class="page-hero-copy">
+          <div class="kicker">Laboratório ao Vivo · Q16.16 no Navegador</div>
+          <h1 class="page-title">Teste shaders, presets e efeitos de revelação em tempo real.</h1>
+          <p class="page-desc">
+            A prévia executa exatamente a matemática Q16.16 dos 16 shaders, 31 presets e 14 matrizes de revelação, gerando na hora o comando exato para o binário <code>tprism</code>.
+          </p>
+        </div>
+        <a href="https://github.com/inrryoff/Termprism/blob/main/src/core/shaders.c" target="_blank" rel="noopener noreferrer" class="btn-secondary">Ver Presets no GitHub</a>
+      </div>
+    </section>
+
+    <section class="section section-tight">
+      <div class="container">
+        <div class="sandbox-shell">
+          <div class="sandbox-toolbar">
+            <div class="sandbox-heading">
+              <div class="sandbox-title">Simulador Q16.16 do Terminal</div>
+              <div class="sandbox-runtime" id="sim-runtime-status">Motor JS Q16.16 (verificando WebAssembly…)</div>
+            </div>
+            <div class="sandbox-actions">
+              <button type="button" class="tool-btn" id="sim-toggle-wasm" hidden>WASM: Ativo</button>
+              <button type="button" class="tool-btn" data-sample="banner">Banner Termprism</button>
+              <button type="button" class="tool-btn" data-sample="logs">Stream de Logs</button>
+              <button type="button" class="tool-btn" data-sample="shield">Bloco Compacto</button>
+              <button type="button" class="tool-btn" id="sim-replay-reveal">Reproduzir Revelação</button>
+              <button type="button" class="tool-btn" id="sim-toggle-play">Pausar</button>
+            </div>
+          </div>
+
+          <div class="sandbox-workspace">
+            <div class="terminal-stage">
+              <div class="terminal-canvas-wrap">
+                <pre id="term-output" aria-live="off"></pre>
+              </div>
+
+              <div class="terminal-input-bar">
+                <div class="input-bar-top">
+                  <label for="term-input">Texto de entrada (edite ao vivo, máx. 8192 caracteres)</label>
+                </div>
+                <textarea id="term-input" spellcheck="false" maxlength="8192"></textarea>
+              </div>
+            </div>
+
+            <aside class="controls-panel" aria-label="Parâmetros do shader">
+              <div class="ctrl-field">
+                <label class="ctrl-label" for="sim-preset"><span>Preset Temático (--preset)</span></label>
+                <select id="sim-preset" class="ctrl-select"></select>
+              </div>
+
+              <div class="ctrl-field">
+                <label class="ctrl-label" for="sim-mode"><span>Modo de Shader (-m)</span></label>
+                <select id="sim-mode" class="ctrl-select"></select>
+              </div>
+
+              <div class="ctrl-field">
+                <label class="ctrl-label" for="sim-reveal"><span>Revelação de Caracteres (-e)</span></label>
+                <select id="sim-reveal" class="ctrl-select"></select>
+              </div>
+
+              <div class="switch-row">
+                <span>Loop contínuo de revelação (-wr)</span>
+                <input type="checkbox" id="sim-wr" class="switch-input" />
+              </div>
+
+              <div class="ctrl-row-2">
+                <div class="ctrl-field">
+                  <label class="ctrl-label" for="sim-speed"><span>Velocidade (-s)</span><span class="ctrl-val" id="val-speed">2.0</span></label>
+                  <input type="range" id="sim-speed" class="ctrl-range" min="0.2" max="10" step="0.2" value="2" />
+                </div>
+                <div class="ctrl-field">
+                  <label class="ctrl-label" for="sim-freq"><span>Frequência (-f)</span><span class="ctrl-val" id="val-freq">3.0</span></label>
+                  <input type="range" id="sim-freq" class="ctrl-range" min="0.2" max="10" step="0.2" value="3" />
+                </div>
+              </div>
+
+              <div class="ctrl-field">
+                <div class="ctrl-label">
+                  <label for="sim-angle">Ângulo do Vetor (-A)</label>
+                  <div class="angle-val-wrap">
+                    <input type="checkbox" id="sim-angle-on" class="switch-input" aria-label="Ativar ângulo customizado" />
+                    <span class="ctrl-val" id="val-angle">desl.</span>
+                  </div>
+                </div>
+                <input type="range" id="sim-angle" class="ctrl-range" min="0" max="360" step="5" value="45" />
+              </div>
+
+              <div class="ctrl-row-2">
+                <div class="ctrl-field">
+                  <label class="ctrl-label" for="sim-quant"><span>Quantizar (-q)</span><span class="ctrl-val" id="val-quant">24-bit</span></label>
+                  <input type="range" id="sim-quant" class="ctrl-range" min="0" max="5" step="1" value="0" />
+                </div>
+                <div class="ctrl-field">
+                  <label class="ctrl-label" for="sim-matte"><span>Fosco (--fo)</span><span class="ctrl-val" id="val-matte">0.00</span></label>
+                  <input type="range" id="sim-matte" class="ctrl-range" min="0" max="0.95" step="0.05" value="0" />
+                </div>
+              </div>
+
+              <div class="switch-row">
+                <span>Gradiente Hex (--c1 / --c2)</span>
+                <div class="color-pair">
+                  <input type="checkbox" id="sim-use-grad" class="switch-input" aria-label="Usar gradiente hex customizado" />
+                  <input type="color" id="sim-c1" value="#00e5b0" aria-label="Cor inicial" />
+                  <input type="color" id="sim-c2" value="#38bdf8" aria-label="Cor final" />
+                </div>
+              </div>
+            </aside>
+          </div>
+
+          <div class="sandbox-cli-bar">
+            <code id="sim-cli-cmd">cat banner.txt | tprism --preset cyberpunk -e waves</code>
+            <button type="button" class="copy-mini" data-copy-target="sim-cli-cmd">Copiar comando</button>
+          </div>
+        </div>
+
+        <div class="note-box">
+          <p>
+            <strong>Dica para Termux e sessões remotas:</strong> quando usar gradientes densos em dispositivos móveis (como <code>--preset fire -A 120</code>), adicione <code>-q 3</code> ou <code>--256</code> para reduzir escapes TrueColor repetidos e manter a rolagem fluida.
+          </p>
+          <a href="instalar.html" class="btn-secondary">Instalar no Terminal →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div class="kicker">Referência Rápida</div>
+          <h2 class="section-title">Principais parâmetros da CLI tprism.</h2>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Flag</th>
+                <th>Faixa / Valores</th>
+                <th>Função no motor</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>-m / --mode</code></td>
+                <td>0 .. 15</td>
+                <td>Seleciona um dos 16 modos procedurais de shader.</td>
+              </tr>
+              <tr>
+                <td><code>--preset</code></td>
+                <td>31 temas</td>
+                <td>Aplica modo, velocidade, frequência, ângulo e paleta ou gradiente calibrados.</td>
+              </tr>
+              <tr>
+                <td><code>-e / --effect</code></td>
+                <td>14 efeitos + none</td>
+                <td>Executa revelação temporal na entrada (waves, beams, decrypt, matrix, vhstape…).</td>
+              </tr>
+              <tr>
+                <td><code>-wr / -R</code></td>
+                <td>Booleano</td>
+                <td>Reinicia a revelação em loop contínuo (-wr) e alterna efeitos aleatórios (-R).</td>
+              </tr>
+              <tr>
+                <td><code>-q / --quantized</code></td>
+                <td>1 .. 5</td>
+                <td>Reduz a profundidade por canal para agrupar pixels vizinhos e diminuir escapes ANSI.</td>
+              </tr>
+              <tr>
+                <td><code>-L / -j</code></td>
+                <td>Stream / 1 .. 64 threads</td>
+                <td>Processa pipes contínuos em tempo real (-L) ou ajusta a contagem de threads (-j).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>Termprism · Binário CLI <code>tprism</code> · Licença GPLv3 · © 2026 <a href="https://github.com/inrryoff" target="_blank" rel="noopener noreferrer">inrryoff</a></div>
+      <div class="footer-links">
+        <a href="https://github.com/inrryoff/Termprism" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/inrryoff/Termprism/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/inrryoff/Termprism/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+        <a href="https://t.me/inrryoff" target="_blank" rel="noopener noreferrer">Telegram</a>
+        <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener noreferrer">GPL v3</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

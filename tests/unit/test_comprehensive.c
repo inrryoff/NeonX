@@ -200,6 +200,35 @@ static void test_render_logic(void) {
             total_errors++;
         }
     }
+
+    // Caso: Opacidade vertical (-O) no contexto usa distância Y/cy_fixed e protege canvas de 1 linha
+    TermprismContext vctx;
+    termprism_context_init(&vctx);
+    termprism_ctx_set_custom_gradient(&vctx, 200, 100, 50, 200, 100, 50);
+    termprism_ctx_set_vertical_opacity(&vctx, true);
+    termprism_ctx_set_opacity(&vctx, FIXED_ONE);
+
+    int vr_top = -1, vg_top = -1, vb_top = -1;
+    termprism_ctx_eval_cell_color(&vctx, 10 << FIXED_SHIFT, 0, 0,
+                                  40 << FIXED_SHIFT, 5 << FIXED_SHIFT, 40 << FIXED_SHIFT, 0,
+                                  &vr_top, &vg_top, &vb_top);
+    assert_int_equal("Vertical Opacity Top R=0", vr_top, 0, "y=0 decays to 0 with opacity=1.0");
+    assert_int_equal("Vertical Opacity Top G=0", vg_top, 0, "y=0 decays to 0 with opacity=1.0");
+    assert_int_equal("Vertical Opacity Top B=0", vb_top, 0, "y=0 decays to 0 with opacity=1.0");
+
+    int vr_mid = -1, vg_mid = -1, vb_mid = -1;
+    termprism_ctx_eval_cell_color(&vctx, 10 << FIXED_SHIFT, 5 << FIXED_SHIFT, 0,
+                                  40 << FIXED_SHIFT, 5 << FIXED_SHIFT, 40 << FIXED_SHIFT, 0,
+                                  &vr_mid, &vg_mid, &vb_mid);
+    assert_int_equal("Vertical Opacity Center R", vr_mid, 200, "y=cy keeps 100% intensity");
+    assert_int_equal("Vertical Opacity Center G", vg_mid, 100, "y=cy keeps 100% intensity");
+    assert_int_equal("Vertical Opacity Center B", vb_mid, 50, "y=cy keeps 100% intensity");
+
+    int vr_one = -1, vg_one = -1, vb_one = -1;
+    termprism_ctx_eval_cell_color(&vctx, 10 << FIXED_SHIFT, 0, 0,
+                                  40 << FIXED_SHIFT, FIXED_ONE >> 1, 40 << FIXED_SHIFT, 0,
+                                  &vr_one, &vg_one, &vb_one);
+    assert_int_equal("Vertical Opacity 1-Row Guard", vr_one, 200, "1-row input preserves color without zeroing");
 }
 
 // 3. Testes de Efeitos (Shaders)
@@ -428,6 +457,32 @@ static void test_cli_color_modes_and_contexts(void) {
     termprism_cli_init_options(&opts, COLOR_TRUE);
     char *argv_c_pair[] = {"tprism", "-c1", "#FF0000", "-c2", "#00FF00"};
     assert_int_equal("CLI Gradient Pair RC", termprism_cli_parse_arguments(5, argv_c_pair, &opts), 0, "-c1 + -c2 succeeds");
+    assert_int_equal("CLI Gradient Active", opts.custom_gradient_active ? 1 : 0, 1, "-c1 + -c2 activates custom gradient");
+
+    /* Precedência por ordem na linha de comando: --preset depois de -c1/-c2 vence */
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_grad_then_preset[] = {"tprism", "-c1", "#FF0000", "-c2", "#0000FF", "--preset", "matrix"};
+    assert_int_equal("CLI Grad->Preset RC", termprism_cli_parse_arguments(7, argv_grad_then_preset, &opts), 0, "-c1/-c2 before --preset succeeds");
+    assert_int_equal("CLI Grad->Preset Inactive", opts.custom_gradient_active ? 1 : 0, 0, "--preset clears custom_gradient_active");
+    assert_int_equal("CLI Grad->Preset Mode", opts.anim_mode, 10, "--preset matrix mode=10");
+
+    /* Precedência por ordem: -c1/-c2 depois de --preset vence */
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_preset_then_grad[] = {"tprism", "--preset", "matrix", "-c1", "#FF0000", "-c2", "#0000FF"};
+    assert_int_equal("CLI Preset->Grad RC", termprism_cli_parse_arguments(7, argv_preset_then_grad, &opts), 0, "--preset before -c1/-c2 succeeds");
+    assert_int_equal("CLI Preset->Grad Active", opts.custom_gradient_active ? 1 : 0, 1, "trailing -c1/-c2 overrides preset gradient");
+
+    /* Intercalado: -c1 antes e -c2 depois de --preset vence o par completo */
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_interleaved[] = {"tprism", "-c1", "#FF0000", "--preset", "matrix", "-c2", "#0000FF"};
+    assert_int_equal("CLI Interleaved Grad RC", termprism_cli_parse_arguments(7, argv_interleaved, &opts), 0, "-c1 --preset -c2 succeeds");
+    assert_int_equal("CLI Interleaved Grad Active", opts.custom_gradient_active ? 1 : 0, 1, "completing -c2 after --preset activates custom gradient");
+
+    /* shaders_set_preset sincroniza freq_fixed e angle_fixed no contexto padrão */
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    assert_int_equal("shaders_set_preset fire", shaders_set_preset("fire", &opts) ? 1 : 0, 1, "fire preset ok");
+    assert_int_equal("Preset Syncs Default Freq", termprism_default_context()->freq_fixed, opts.freq_fixed, "default ctx freq synced");
+    assert_int_equal("Preset Syncs Default Angle", termprism_default_context()->gradient_angle_fixed, opts.angle_fixed, "default ctx angle synced");
 
     /* Isolamento total entre múltiplas instâncias TermprismContext */
     TermprismContext ctx_a, ctx_b;
