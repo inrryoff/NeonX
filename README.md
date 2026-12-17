@@ -1,7 +1,7 @@
 <!-- ────────────────────────────────────────────────
      NeonX — Colorizador de Terminal Profissional
      Termprism — Colorizador de Terminal Profissional
-     README v3.0.0-STABLE
+     README v3.0.1-STABLE
      ──────────────────────────────────────────────── -->
 
 <div align="center">
@@ -14,7 +14,7 @@
 **Um Shader Engine de Terminal Profissional
 rápido, bonito e multi‑plataforma**
 
-[![Versão](https://img.shields.io/badge/version-3.0.0--STABLE-blue?style=flat-square)](https://github.com/inrryoff/Termprism/releases)
+[![Versão](https://img.shields.io/badge/version-3.0.1--STABLE-blue?style=flat-square)](https://github.com/inrryoff/Termprism/releases)
 [![Termprism Web](https://img.shields.io/badge/Termprism-Web_Demo-0a0a0f?style=flat-square&logo=terminal&logoColor=00ffcc)](https://termprism-web.netlify.app/)
 [![Plataformas](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Android%20%7C%20Windows%20%7C%20WASM-brightgreen?style=flat-square)]()
 [![Licença](https://img.shields.io/badge/license-GPL%20v3-red?style=flat-square)](./LICENSE)
@@ -119,13 +119,12 @@ Associam automaticamente modo de shader + paleta RGB + ângulo. Exemplos: `cyber
 ---
 
 
-## 🆕 Novidades da v3.0.0-STABLE
+## 🆕 Novidades da v3.0.1-STABLE
 
-- **Rebranding oficial para Termprism** — o projeto foi renomeado de NeonX para Termprism, incluindo binários, cabeçalhos e estrutura de arquivos.
-- **Nova interface web dedicada** — lançamento do site oficial do projeto com engine própria em JavaScript para demonstração e interação.
-- **Suporte nativo ao Android (Termux)** — integração de compilação cruzada para arquiteturas ARM via Android NDK com validação Bionic.
-- **Otimização do CI/CD e empacotamento** — fluxos de automação corrigidos para garantir a integridade dos binários e a estabilidade das releases.
-- **Simplificação de arquiteturas** — remoção de alvos legados x86/x64 e limpeza de arquivos obsoletos para focar na performance moderna.
+- **Simulador web responsivo** — Ajuste dinâmico do tamanho da fonte do terminal e correções de layout para evitar estouro horizontal em telas menores.
+- **Versionamento via tags Git** — Resolução automática de versão pelas tags do repositório, garantindo consistência entre o código-fonte e o binário instalado via `make install`.
+- **Remoção do `version.txt`** — Eliminada a dependência, geração e validação do arquivo `version.txt` nos scripts de build e nos fluxos de CI/CD.
+- **Ajustes de build e repositório** — Atualizado o fallback de versão base para `3.0.0`, exportada a variável `VERSION` no `Makefile` e atualizado o `.gitignore`.
 
 ---
 

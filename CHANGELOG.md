@@ -2,6 +2,25 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [3.0.1-STABLE] – 2026
+
+> Comparação base: `v3.0.0..v3.0.1`
+
+### Adicionado
+- **Site / Simulador Web (`Termprism_site/app.js`, `Termprism_site/styles.css`):** Adicionada a função `fitTerminal()` com `ResizeObserver` (e fallback para `resize`) para ajustar dinamicamente a variável CSS `--term-fs` do `#term-output` conforme a largura disponível, além de regras responsivas em `@media (max-width: 680px)` para telas menores.
+- **Resolução de Versão (`scripts/resolve_version.sh`):** Adicionadas as opções `--sync` e `--no-sync` e as funções `pick_highest_stable_tag`, `pick_highest_beta_tag` e `pick_highest_any_tag` para seleção de versão baseada nas tags Git.
+
+### Corrigido
+- **Instalação e Versionamento (`Makefile`, `build.sh`, `scripts/resolve_version.sh`):** Corrigido o cálculo de versão para utilizar as tags Git como fonte única de verdade (modo `auto` por padrão), garantindo que o binário compilado e instalado via `make install` corresponda exatamente à base de código utilizada e exiba a versão instalada na saída do comando.
+- **Layout Responsivo (`Termprism_site/styles.css`, `Termprism_site/app.js`):** Ajustada a largura do banner ASCII em `SAMPLES.banner` e aplicadas correções de grid (`minmax(0, 1fr)`) e barras de código CLI (`min-width: 0`, `flex: 1 1 auto`) para evitar estouro horizontal no simulador web.
+
+### Alterado
+- **Build e CI/CD (`Makefile`, `build.sh`, `.github/workflows/tests.yml`, `.github/workflows/bot.yml`):** Atualizado o modo padrão de resolução de versão para `--mode=auto` (com suporte explícito a `BETA=1` / `--beta`), atualizado o fallback base para `3.0.0` e exportada a variável `VERSION` no `Makefile`.
+- **`.gitignore`:** Atualizada a lista de arquivos ignorados, removendo as entradas `GEMINI.md` e `MakeTermprism.sh`.
+
+### Removido
+- **Dependência de `version.txt` (`Makefile`, `build.sh`, `.github/workflows/bot.yml`, `.github/workflows/release.yml`, `.github/workflows/tests.yml`):** Removida a geração, leitura e validação do arquivo `version.txt` nos scripts de build e nos workflows de release, bot e testes.
+
 # [3.0.0-STABLE] – 2026
 
 > Comparação base: `v2.4.12..v3.0.0`
