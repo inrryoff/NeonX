@@ -194,6 +194,7 @@ jobs:
       tag: ${{ needs.build.outputs.tag }}
       diff_range: ${{ needs.build.outputs.diff_range }}
       commit_changes: true
+      is_workflow_call: true
     secrets: inherit
 
   publish:

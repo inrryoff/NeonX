@@ -44,6 +44,10 @@ on:
         required: false
         type: boolean
         default: true
+      is_workflow_call:
+        required: false
+        type: boolean
+        default: false
     outputs:
       version:
         description: 'Versão processada pelo bot'
@@ -70,7 +74,7 @@ jobs:
   run-bot:
     name: 🤖 NeonX AI Bot
     if: >-
-      github.event_name == 'workflow_call' ||
+      inputs.is_workflow_call == true ||
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' &&
        contains(github.event.head_commit.message, '[skip beta]') &&
@@ -201,7 +205,7 @@ jobs:
 
       - name: 💾 Commitar e Enviar Atualizações do Bot
         id: commit
-        if: ${{ github.event_name != 'workflow_call' || inputs.commit_changes }}
+        if: ${{ !inputs.is_workflow_call || inputs.commit_changes }}
         env:
           BOT_MODE: ${{ steps.meta.outputs.mode }}
           BOT_VER: ${{ steps.meta.outputs.version }}
