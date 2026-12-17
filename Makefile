@@ -287,3 +287,4 @@ help:
 	@echo "  make install         Instala em PREFIX=$(PREFIX)"
 	@echo "  make uninstall       Remove binário instalado"
 	@echo "  make clean           Limpa artefatos de build"
+

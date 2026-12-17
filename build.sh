@@ -726,3 +726,4 @@ while true; do
         *) print_error "Opção inválida!"; sleep 1 ;;
     esac
 done
+
