@@ -185,8 +185,6 @@ rm -f "neonx_linux-${arch}.zip"
 case "$(uname -m)" in
   aarch64|arm64) arch=arm64 ;;
   arm*)          arch=arm32 ;;
-  x86_64|amd64)  arch=x64 ;;
-  i*86|x86)      arch=x86 ;;
   *) echo "Arquitetura não suportada: $(uname -m)" >&2 && exit 1 ;;
 esac
 curl -LO "https://github.com/inrryoff/NeonX/releases/latest/download/neonx_android-${arch}.zip"
