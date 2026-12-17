@@ -1,6 +1,6 @@
 <!-- ────────────────────────────────────────────────
      NeonX — Colorizador de Terminal Profissional
-     README v2.4.12-STABLE
+     README v2.4.13-STABLE
      ──────────────────────────────────────────────── -->
 
 <div align="center">
@@ -13,7 +13,7 @@
 **Um Shader Engine de Terminal Profissional
 rápido, bonito e multi‑plataforma**
 
-[![Versão](https://img.shields.io/badge/version-2.4.12--STABLE-blue?style=flat-square)](https://github.com/inrryoff/NeonX/releases)
+[![Versão](https://img.shields.io/badge/version-2.4.13--STABLE-blue?style=flat-square)](https://github.com/inrryoff/NeonX/releases)
 [![NeonX Web](https://img.shields.io/badge/NeonX-Web_Demo-0a0a0f?style=flat-square&logo=terminal&logoColor=00ffcc)](https://neonx-web.netlify.app/)
 [![Plataformas](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Android%20%7C%20Windows%20%7C%20WASM-brightgreen?style=flat-square)]()
 [![Licença](https://img.shields.io/badge/license-GPL%20v3-red?style=flat-square)](./LICENSE)
@@ -119,14 +119,12 @@ Associam automaticamente modo de shader + paleta RGB + ângulo. Exemplos: `cyber
 ---
 
 
-## 🆕 Novidades da v2.4.12-STABLE
+## 🆕 Novidades da v2.4.13-STABLE
 
-- **Novo Motor de Revelação** — Implementação do `RevealEngine` com 14 efeitos de animação, incluindo Matrix, VHS, Burn e Decrypt.
-- **Novas Opções de CLI** — Adição das flags `-e` para seleção de efeitos, `-R` para sorteio aleatório e `-wr` para execução contínua em loop.
-- **Pipeline de Renderização Integrado** — Atualização do núcleo de renderização para suportar animações por tempo virtual e despacho dinâmico de linhas.
-- **Avaliação Avançada de Cores** — Nova função para cálculo de cor por célula com suporte a filtros matte, opacidade por linha e clamp RGB.
-- **Expansão da Suíte de Testes** — Inclusão de testes unitários, de integração e fuzzing para garantir a estabilidade dos novos efeitos e do parser.
-- **Sistema de Build Atualizado** — Integração do módulo de revelação nos alvos de compilação nativa, Cross-Compilation (Zig) e WebAssembly.
+- **Cross-compile para Android NDK** — adicionados alvos no `Makefile` para ARM64, ARM32, x64 e x86 com detecção automática do NDK.
+- **Suporte Android no script de build** — incluída a flag `--android` na CLI e opção dedicada no menu interativo do `build.sh`.
+- **Fallback de locale no Android** — ajustada a inicialização de locale em `src/main.c` para tentar `C.UTF-8` e `en_US.UTF-8`.
+- **Builds multiplataforma unificados** — `all-platforms` e `--all` agora incluem Android, com opções Linux Musl via Zig renomeadas no menu.
 
 ---
 

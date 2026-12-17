@@ -2,6 +2,21 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [2.4.13-STABLE] – 2026
+
+> Comparação base: `v2.4.12..v2.4.13`
+
+### Adicionado
+- **Makefile (Cross-compile Android NDK):** Adicionados os alvos `android-arm64`, `android-arm32`, `android-x64`, `android-x86` e `android-all` utilizando o Android NDK (Bionic libc) via `ANDROID_BUILD_TEMPLATE`, com detecção automática de `ANDROID_NDK` e flags dedicadas (`ANDROID_CFLAGS`, `ANDROID_LDFLAGS`, `ANDROID_API`).
+- **Script de Build (`build.sh`):** Adicionadas as funções `find_android_ndk`, `compile_android_tool` e `compile_android_all`, além da flag `--android` na CLI e da opção `11. Android / Termux (Bionic) via NDK` no menu interativo.
+
+### Corrigido
+- **Inicialização de Locale no Android (`src/main.c`):** Adicionado fallback em `init_system_context` sob `#ifdef __ANDROID__` para tentar `setlocale(LC_ALL, "C.UTF-8")` e, em caso de falha, `setlocale(LC_ALL, "en_US.UTF-8")`.
+
+### Alterado
+- **Makefile e `build.sh` (`all-platforms` / `--all`):** O alvo `all-platforms` do `Makefile`, a flag `--all` e a opção `12. Compilar Todas as Plataformas` do `build.sh` passaram a incluir a compilação para Android (`android-all` / `compile_android_all`).
+- **Menu Interativo (`build.sh`):** As opções 5 e 6 foram renomeadas para `Linux ARM64 (Musl) via Zig` e `Linux ARM32 (Musl) via Zig`, refletindo a separação entre os builds Linux Musl via Zig e Android Bionic via NDK.
+
 # [2.4.12-STABLE] – 2026
 
 > Comparação base: `v2.4.11..v2.4.12`
