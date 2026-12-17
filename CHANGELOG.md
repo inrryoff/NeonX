@@ -2,6 +2,13 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [2.4.14-STABLE] – 2026
+
+> Comparação base: `v2.4.13..v2.4.14`
+
+### Corrigido
+- **Script de Build (`build.sh`):** adicionada permissão de execução (`chmod +x "$final_bin"`) ao binário final na função `compile_android_tool()` antes da geração do pacote `.zip` via `create_zip`.
+
 # [2.4.13-STABLE] – 2026
 
 > Comparação base: `v2.4.12..v2.4.13`
