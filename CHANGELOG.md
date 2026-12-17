@@ -2,6 +2,21 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [2.4.11-STABLE] – 2026
+
+> Comparação base: `v2.4.10..v2.4.11`
+
+### Adicionado
+- **CLI / Flags de paleta de cores (`src/core/cli.c`, `src/core/msgs.c`):** adicionadas as opções `-2` / `--256` para forçar a saída na paleta de 256 cores (`COLOR_256`) e `-b` / `--basic` para forçar a paleta ANSI básica de 16 cores (`COLOR_BASIC`), com atualização correspondente no texto de ajuda (`MSG_HELP_TEXT`) em português e inglês.
+- **CLI / Entrada por arquivo posicional (`src/core/cli.c`, `src/core/msgs.c`):** adicionado suporte para informar o arquivo de entrada diretamente como argumento posicional (`opts->input_file`, incluindo `-` para entrada padrão) e atualizada a sintaxe de uso exibida na ajuda.
+- **CLI / Validação de gradiente (`src/core/cli.c`, `src/core/msgs.c`):** adicionada validação que exige o uso conjunto de `--color1` (`-c1`) e `--color2` (`-c2`), exibindo a nova mensagem de erro `MSG_ERR_GRADIENT_PAIR` (código 400) e retornando código `3` quando apenas uma das opções é fornecida.
+- **Renderizador / Modo básico de 16 cores (`src/core/render.c`):** implementada a função `rgb_to_ansi16_code` e o tratamento de `COLOR_BASIC` em `cli_set_color` para converter valores RGB em códigos ANSI de 16 cores (`30`–`37` e `90`–`97`).
+- **Core / Isolamento de contexto (`src/core/render_core.c`, `src/headers/render_core.h`, `src/core/render.c`, `CONTRIBUTING.md`):** introduzida a estrutura `NeonxContext` com `neonx_context_init`, `neonx_default_context` e funções com prefixo `neonx_ctx_*` (como `neonx_ctx_render_line`, `neonx_ctx_set_vertical_opacity`, `neonx_ctx_set_matte_mode` e `neonx_ctx_set_matte_intensity`), permitindo múltiplos contextos de renderização isolados e atualizando `CONTRIBUTING.md` com exemplo de uso.
+- **Testes (`tests/unit/test_comprehensive.c`, `tests/integration_test.sh`):** adicionados novos casos de teste unitários e ajustes nos testes de integração para cobrir as novas funcionalidades e validações.
+
+### Corrigido
+- **Renderizador / Leitura de entrada em buffer (`src/core/render.c`):** corrigido o controle de leitura em `load_input_data` para considerar `carry + bytes_read < raw_chunk` ao preencher o buffer e preservar bytes pendentes (`pending_bytes` / `pending_len`) quando o limite é atingido antes
+
 # [2.4.10-STABLE] – 2026
 
 > Comparação base: `v2.4.9..v2.4.10`
