@@ -115,7 +115,7 @@ BUILD_CFG_STAMP := $(BUILD_DIR)/.build_cfg
 .PHONY: all native release calc wasm test sanitize fuzz install uninstall clean help FORCE \
         zig-linux-x64 zig-linux-x86 zig-linux-arm64 zig-linux-arm32 \
         zig-windows-x64 zig-windows-x86 zig-macos-arm64 zig-macos-x64 \
-        zig-all all-platforms
+        zig-all android-arm64 android-arm32 android-x64 android-x86 android-all all-platforms
 
 all: native calc
 
@@ -226,7 +226,39 @@ zig-all: zig-linux-x64 zig-linux-x86 zig-linux-arm64 zig-linux-arm32 \
          zig-windows-x64 zig-windows-x86 zig-macos-arm64 zig-macos-x64
 	@printf '%s\n' "$(VERSION)" > version.txt
 
-all-platforms: native wasm zig-all
+# Android NDK (Bionic libc — avoids Linux musl time64/seccomp SIGSYS on Termux ARM32/ARM64)
+ANDROID_API ?= 24
+ANDROID_NDK ?= $(firstword $(strip $(ANDROID_NDK_HOME) $(ANDROID_NDK_LATEST_HOME) $(ANDROID_NDK_ROOT) $(lastword $(sort $(wildcard /usr/local/lib/android/sdk/ndk/*)))))
+ANDROID_HOST_TAG := $(if $(filter Darwin,$(UNAME_S)),darwin-x86_64,$(if $(filter 1,$(WINDOWS_HOST)),windows-x86_64,linux-x86_64))
+ANDROID_BIN := $(if $(ANDROID_NDK),$(ANDROID_NDK)/toolchains/llvm/prebuilt/$(ANDROID_HOST_TAG)/bin,)
+ANDROID_CFLAGS := -O3 -fno-math-errno -DNDEBUG -fPIE -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wno-unused-result $(BASE_WARN_CFLAGS) -Wno-unused-command-line-argument
+ANDROID_LDFLAGS := -fPIE -pie -Wl,-z,relro,-z,now -Wl,--as-needed -lm
+
+define ANDROID_BUILD_TEMPLATE
+$(1): | $(BUILD_DIR)
+	@if [ -z "$(ANDROID_BIN)" ] || [ ! -x "$(ANDROID_BIN)/$(2)$(ANDROID_API)-clang" ]; then \
+		echo "Erro: Android NDK não encontrado (defina ANDROID_NDK_HOME)." >&2; exit 1; \
+	fi
+	"$(ANDROID_BIN)/$(2)$(ANDROID_API)-clang" -c $(CORE_DIR)/math_fixed.c -o $(BUILD_DIR)/math_fixed_$(1).o $(ANDROID_CFLAGS) $(INCLUDES)
+	"$(ANDROID_BIN)/$(2)$(ANDROID_API)-clang" -c $(CORE_DIR)/shader_effects.c -o $(BUILD_DIR)/shader_effects_$(1).o $(ANDROID_CFLAGS) $(INCLUDES)
+	"$(ANDROID_BIN)/$(2)$(ANDROID_API)-clang" -c $(CORE_DIR)/render_core.c -o $(BUILD_DIR)/render_core_$(1).o $(ANDROID_CFLAGS) $(INCLUDES)
+	"$(ANDROID_BIN)/$(2)$(ANDROID_API)-clang" -c $(CORE_DIR)/reveal.c -o $(BUILD_DIR)/reveal_$(1).o $(ANDROID_CFLAGS) $(INCLUDES)
+	"$(ANDROID_BIN)/llvm-ar" rcs $(BUILD_DIR)/libneonx_core_$(1).a $(BUILD_DIR)/math_fixed_$(1).o $(BUILD_DIR)/shader_effects_$(1).o $(BUILD_DIR)/render_core_$(1).o $(BUILD_DIR)/reveal_$(1).o
+	"$(ANDROID_BIN)/$(2)$(ANDROID_API)-clang" $(INCLUDES) $(CLI_SRCS) -o $(BUILD_DIR)/$(PROJECT_NAME)_$(1) \
+		$(BUILD_DIR)/libneonx_core_$(1).a $(ANDROID_CFLAGS) \
+		-DVERSION="\"$(VERSION)\"" $(ANDROID_LDFLAGS)
+	@echo "✓ Cross-build $(1) concluída!"
+endef
+
+$(eval $(call ANDROID_BUILD_TEMPLATE,android-arm64,aarch64-linux-android))
+$(eval $(call ANDROID_BUILD_TEMPLATE,android-arm32,armv7a-linux-androideabi))
+$(eval $(call ANDROID_BUILD_TEMPLATE,android-x64,x86_64-linux-android))
+$(eval $(call ANDROID_BUILD_TEMPLATE,android-x86,i686-linux-android))
+
+android-all: android-arm64 android-arm32 android-x64 android-x86
+	@printf '%s\n' "$(VERSION)" > version.txt
+
+all-platforms: native wasm zig-all android-all
 
 install: native
 	@mkdir -p $(BINDIR)
@@ -251,6 +283,7 @@ help:
 	@echo "  make fuzz            Executa fuzzing contínuo com libFuzzer (requer clang)"
 	@echo "  make wasm            Compila WebAssembly via emcc"
 	@echo "  make zig-all         Cross-compila todas as plataformas via zig cc"
+	@echo "  make android-all     Cross-compila binários Android/Termux via NDK"
 	@echo "  make install         Instala em PREFIX=$(PREFIX)"
 	@echo "  make uninstall       Remove binário instalado"
 	@echo "  make clean           Limpa artefatos de build"

@@ -37,6 +37,11 @@
 static void init_system_context(void) {
     setlocale(LC_ALL, "");
     msgs_init();
+#ifdef __ANDROID__
+    if (!setlocale(LC_ALL, "C.UTF-8")) {
+        setlocale(LC_ALL, "en_US.UTF-8");
+    }
+#endif
     neonx_init_lut();
     srand((unsigned int)time(NULL));
 

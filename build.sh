@@ -240,6 +240,92 @@ compile_wasm() {
     print_success "Build $label concluída!"
 }
 
+find_android_ndk() {
+    local cand=""
+    for cand in "${ANDROID_NDK_HOME:-}" "${ANDROID_NDK_LATEST_HOME:-}" "${ANDROID_NDK_ROOT:-}"; do
+        if [[ -n "$cand" && -d "$cand/toolchains/llvm/prebuilt" ]]; then
+            echo "$cand"
+            return 0
+        fi
+    done
+    local base=""
+    for base in "/usr/local/lib/android/sdk/ndk" "${ANDROID_HOME:-}/ndk" "${ANDROID_SDK_ROOT:-}/ndk"; do
+        if [[ -d "$base" ]]; then
+            cand="$(ls -1d "$base"/* 2>"$NULL_DEV" | sort -V | tail -n1)"
+            if [[ -n "$cand" && -d "$cand/toolchains/llvm/prebuilt" ]]; then
+                echo "$cand"
+                return 0
+            fi
+        fi
+    done
+    return 1
+}
+
+compile_android_tool() {
+    local triple="$1"
+    local label="$2"
+    local api="${ANDROID_API:-24}"
+
+    echo -e "${YELLOW}--------------------------------------------------${NC}"
+    print_info "Iniciando build Android NDK: $label"
+
+    local ndk_root
+    ndk_root="$(find_android_ndk)"
+    if [[ -z "$ndk_root" ]]; then
+        print_error "Android NDK não encontrado (defina ANDROID_NDK_HOME)."
+        update_build_report "$label" "FALHOU (SEM NDK)"
+        return 1
+    fi
+
+    local host_tag="linux-x86_64"
+    if [[ "$OSTYPE" == "darwin"* ]]; then
+        host_tag="darwin-x86_64"
+    elif [[ "$WINDOWS_HOST" == "true" ]]; then
+        host_tag="windows-x86_64"
+    fi
+
+    local ndk_bin="$ndk_root/toolchains/llvm/prebuilt/$host_tag/bin"
+    local cc="$ndk_bin/${triple}${api}-clang"
+    local ar="$ndk_bin/llvm-ar"
+    if [[ ! -x "$cc" || ! -x "$ar" ]]; then
+        print_error "Compilador NDK ausente: $cc"
+        update_build_report "$label" "FALHOU"
+        return 1
+    fi
+
+    local final_bin="$OUTPUT_DIR/${PROJECT_NAME}_${label}"
+    local obj_math="$OUTPUT_DIR/math_fixed_${label}.o"
+    local obj_seff="$OUTPUT_DIR/shader_effects_${label}.o"
+    local obj_rend="$OUTPUT_DIR/render_core_${label}.o"
+    local obj_rev="$OUTPUT_DIR/reveal_${label}.o"
+    local core_a="$OUTPUT_DIR/libneonx_core_${label}.a"
+
+    local ndk_cflags="-O3 -fno-math-errno -DNDEBUG -fPIE -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wno-unused-result $BASE_WARN_CFLAGS -Wno-unused-command-line-argument"
+    local ndk_ldflags="-fPIE -pie -Wl,-z,relro,-z,now -Wl,--as-needed -lm"
+
+    "$cc" -c "$CORE_DIR/math_fixed.c" -o "$obj_math" $ndk_cflags $INCLUDE && \
+    "$cc" -c "$CORE_DIR/shader_effects.c" -o "$obj_seff" $ndk_cflags $INCLUDE && \
+    "$cc" -c "$CORE_DIR/render_core.c" -o "$obj_rend" $ndk_cflags $INCLUDE && \
+    "$cc" -c "$CORE_DIR/reveal.c" -o "$obj_rev" $ndk_cflags $INCLUDE && \
+    "$ar" rcs "$core_a" "$obj_math" "$obj_seff" "$obj_rend" "$obj_rev" 2> "$NULL_DEV" && \
+    "$cc" $INCLUDE "$SRC_DIR"/main.c "$CORE_DIR"/cli.c "$CORE_DIR"/msgs.c "$CORE_DIR"/render.c "$CORE_DIR"/shaders.c "$CORE_DIR"/terminal.c \
+        -o "$final_bin" \
+        "$core_a" \
+        $ndk_cflags \
+        -DVERSION="\"$VERSION\"" \
+        $ndk_ldflags
+
+    if [[ $? -ne 0 ]]; then
+        update_build_report "$label" "FALHOU"
+        return 1
+    fi
+
+    create_zip "$final_bin" "$label" "false"
+    sync_version_file
+    update_build_report "$label" "SUCESSO"
+    print_success "Build $label concluída!"
+}
+
 compile_tool() {
     local target="$1"
     local bin_out="$2"
@@ -432,10 +518,23 @@ fi
 targets=("x86_64-linux-musl" "x86-linux-musl" "aarch64-linux-musl" "arm-linux-musleabihf" "x86_64-windows-gnu" "x86-windows-gnu" "aarch64-macos" "x86_64-macos")
 labels=("linux-x64" "linux-x86" "linux-arm64" "linux-arm32" "windows-x64" "windows-x86" "macos-arm64" "macos-x64")
 
+android_targets=("aarch64-linux-android" "armv7a-linux-androideabi" "x86_64-linux-android" "i686-linux-android")
+android_labels=("android-arm64" "android-arm32" "android-x64" "android-x86")
+
 compile_zig_all() {
     local rc=0
     for i in "${!targets[@]}"; do
         if ! compile_tool "${targets[$i]}" "$PROJECT_NAME" "${labels[$i]}" "false"; then
+            rc=1
+        fi
+    done
+    return $rc
+}
+
+compile_android_all() {
+    local rc=0
+    for i in "${!android_targets[@]}"; do
+        if ! compile_android_tool "${android_targets[$i]}" "${android_labels[$i]}"; then
             rc=1
         fi
     done
@@ -522,11 +621,16 @@ if [[ $# -gt 0 ]]; then
                 CLI_ACTION=1
                 compile_zig_all || CLI_FAIL=1
                 ;;
+            --android)
+                CLI_ACTION=1
+                compile_android_all || CLI_FAIL=1
+                ;;
             --all)
                 CLI_ACTION=1
                 compile_tool "native" "$PROJECT_NAME" "native" "true" || CLI_FAIL=1
                 compile_wasm || CLI_FAIL=1
                 compile_zig_all || CLI_FAIL=1
+                compile_android_all || CLI_FAIL=1
                 ;;
             *)
                 print_error "Opção desconhecida: $1"
@@ -567,13 +671,14 @@ show_menu() {
     echo -e "${CYAN}║${NC} 2. WebAssembly (NeonX wasm)                        ${CYAN}║${NC}"
     echo -e "${CYAN}║${NC} 3. Linux x64 (Musl) via Zig                        ${CYAN}║${NC}"
     echo -e "${CYAN}║${NC} 4. Linux x86 (Musl) via Zig                        ${CYAN}║${NC}"
-    echo -e "${CYAN}║${NC} 5. ARM64 (Android/Linux) via Zig                   ${CYAN}║${NC}"
-    echo -e "${CYAN}║${NC} 6. ARM32 (Android/Legacy) via Zig                  ${CYAN}║${NC}"
+    echo -e "${CYAN}║${NC} 5. Linux ARM64 (Musl) via Zig                      ${CYAN}║${NC}"
+    echo -e "${CYAN}║${NC} 6. Linux ARM32 (Musl) via Zig                      ${CYAN}║${NC}"
     echo -e "${CYAN}║${NC} 7. Windows x64 via Zig                             ${CYAN}║${NC}"
     echo -e "${CYAN}║${NC} 8. Windows x86 via Zig                             ${CYAN}║${NC}"
     echo -e "${CYAN}║${NC} 9. MacOs arm64 via Zig                             ${CYAN}║${NC}"
     echo -e "${CYAN}║${NC} 10. MacOs x64 via Zig                              ${CYAN}║${NC}"
-    echo -e "${CYAN}║${NC} 11. Compilar Todas as Plataformas                  ${CYAN}║${NC}"
+    echo -e "${CYAN}║${NC} 11. Android / Termux (Bionic) via NDK              ${CYAN}║${NC}"
+    echo -e "${CYAN}║${NC} 12. Compilar Todas as Plataformas                  ${CYAN}║${NC}"
     echo -e "${CYAN}╠════════════════════════════════════════════════════╣${NC}"
     echo -e "${CYAN}║${NC} 0. Sair                                            ${CYAN}║${NC}"
     echo -e "${CYAN}╚════════════════════════════════════════════════════╝${NC}"
@@ -592,11 +697,15 @@ while true; do
             break
             ;;
         11)
+            compile_android_all
+            finish_report
+            break
+            ;;
+        12)
             compile_tool "native" "$PROJECT_NAME" "native" "true"
             compile_wasm
-            for i in "${!targets[@]}"; do
-                compile_tool "${targets[$i]}" "$PROJECT_NAME" "${labels[$i]}" "false"
-            done
+            compile_zig_all
+            compile_android_all
             finish_report
             break
             ;;

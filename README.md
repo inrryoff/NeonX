@@ -186,7 +186,7 @@ rm -f "neonx_linux-${arch}.zip"
 <summary>Visualizar instruções</summary>
 
 ```bash
-# 1. Detecte a arquitetura da CPU e baixe a versão mais recente
+# 1. Detecte a arquitetura da CPU e baixe a versão nativa Android (Bionic)
 case "$(uname -m)" in
   aarch64|arm64) arch=arm64 ;;
   arm*)          arch=arm32 ;;
@@ -194,14 +194,16 @@ case "$(uname -m)" in
   i*86|x86)      arch=x86 ;;
   *) echo "Arquitetura não suportada: $(uname -m)" >&2 && exit 1 ;;
 esac
-curl -LO "https://github.com/inrryoff/NeonX/releases/latest/download/neonx_linux-${arch}.zip"
+curl -LO "https://github.com/inrryoff/NeonX/releases/latest/download/neonx_android-${arch}.zip"
 
 # 2. Extraia e instale no PATH do Termux
-unzip -o "neonx_linux-${arch}.zip"
+unzip -o "neonx_android-${arch}.zip"
 mv neonx "$PREFIX/bin/"
 chmod +x "$PREFIX/bin/neonx"
-rm -f "neonx_linux-${arch}.zip"
+rm -f "neonx_android-${arch}.zip"
 ```
+
+> Alternativamente, você pode compilar direto no Termux: `pkg install clang make git && git clone https://github.com/inrryoff/NeonX.git && cd NeonX && make && make install PREFIX="$PREFIX"`
 </details>
 
 ### 🍏 macOS
