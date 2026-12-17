@@ -2,6 +2,38 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [3.0.2-STABLE] – 2026
+
+> Comparação base: `v3.0.1..v3.0.2`
+
+### Adicionado
+
+- **Core / Renderização:** Introdução do `render_pool.c` e `render_stream.c`, desacoplando a lógica de multithreading e o modo de fluxo contínuo (`-L`) do orquestrador principal.
+- **Core / Input:** Novo componente `input_loader.c` especializado no carregamento de dados em blocos de 128 KiB, com decodificação UTF-8 em passada única e sanitização de sequências de escape ANSI (ESC 0x1B) para evitar corrupção de memória.
+- **Motor de Revelação:** Implementação da máquina de estados `RevealEngine` em `reveal.c`, suportando 14 efeitos (como `waves`, `matrix`, `burn`, `vhstape`) com tempo virtual monotônico e suporte a loops (`-wr`).
+- **WebAssembly:** Adição do `main_wasm.c` para integração com Emscripten, permitindo a renderização de shaders diretamente no navegador via Canvas RGBA ou HTML/ANSI.
+- **Infraestrutura de Site:** Criação do diretório `Termprism_site/` contendo um simulador interativo completo, arquitetura documentada e laboratório de shaders em tempo real.
+- **Templates de Comunidade:** Inclusão de modelos de Issue estruturados (`bug_report.yml` e `feature_request.yml`) para melhorar a triagem de problemas e sugestões.
+- **Ambiente:** Adição de `.env.example` e suporte a Node.js/Express para execução do servidor de desenvolvimento local do simulador web.
+
+### Otimizado
+
+- **Renderização Multithread:** Refinamento do `RenderPool` para escalonamento dinâmico: agora exige no mínimo 32 linhas por thread (quadros >= 64 linhas) ou lotes de 48 linhas/2048 caracteres no modo stream para reduzir o overhead de sincronização.
+- **Loop Quente:** Eliminação total de chamadas `snprintf` e `wcslen` no ciclo de renderização, utilizando `fast_u8_to_ascii` e cache de comprimento de linha (`line_lens`) pré-calculado no `input_loader`.
+- **Gerenciamento de Memória:** Implementação de `SliceBuf` por fatia de renderização e emissão atômica via `writev()`, minimizando syscalls de escrita no terminal.
+- **Cache de Cores:** Otimização do driver ANSI para omitir sequências de escape repetidas (`last_r/g/b`), reduzindo drasticamente o volume de dados trafegados no STDOUT.
+
+### Corrigido
+
+- **Comportamento de TTY:** Ajuste na lógica de sanitização de saída; comandos informativos (`--help`, `-v`) agora desativam cores automaticamente se o `STDOUT` não for um terminal, enquanto a renderização de shaders preserva ANSI em pipes para permitir composição de comandos.
+- **Estabilidade de Stream:** Correção no tratamento de sinais e limpeza de cursor/autowrap ao encerrar processos em modo stream ou via SIGINT.
+
+### Alterado
+
+- **Arquitetura de Headers:** Criação do `render_internal.h` para definir o contrato compartilhado entre os módulos de renderização, pool e carregamento de entrada.
+- **Build System:** Atualização do `Makefile` e `build.sh` para suportar cross-compilação para Android NDK e geração de artefatos WebAssembly (`make wasm`).
+- **Documentação de Contribuição:** `CONTRIBUTING.md` extensivamente atualizado com diagramas de fluxo de dados, regras de "Zero Alocação" e guia de arquitetura interna.
+
 # [3.0.1-STABLE] – 2026
 
 > Comparação base: `v3.0.0..v3.0.1`
