@@ -255,10 +255,13 @@ a {
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
+  width: 100%;
   max-width: 560px;
 }
 
 .cli-quickbar code {
+  flex: 1 1 auto;
+  min-width: 0;
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.84rem;
   color: var(--text);
@@ -395,6 +398,7 @@ a {
   border: 1px solid var(--border);
   border-radius: 10px;
   margin-bottom: 28px;
+  max-width: 100%;
 }
 
 .seg-btn {
@@ -630,7 +634,7 @@ tr:last-child td {
 
 #term-output {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 13px;
+  font-size: var(--term-fs, 13px);
   line-height: 1.25;
   white-space: pre;
   font-variant-ligatures: none;
@@ -771,6 +775,8 @@ tr:last-child td {
 }
 
 .sandbox-cli-bar code {
+  flex: 1 1 auto;
+  min-width: 0;
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.85rem;
   color: var(--accent);
@@ -890,7 +896,7 @@ tr:last-child td {
   .hero-grid,
   .story-grid,
   .sandbox-workspace {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .terminal-stage {
@@ -919,7 +925,7 @@ tr:last-child td {
   .story-diff,
   .bento-grid,
   .ctrl-row-2 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .bento-wide {
@@ -932,6 +938,104 @@ tr:last-child td {
 
   .section {
     padding: 52px 0;
+  }
+}
+
+/* ── Mobile fino (celular) ── */
+@media (max-width: 680px) {
+  .container {
+    padding: 0 16px;
+  }
+
+  .header-inner {
+    gap: 12px;
+  }
+
+  .header-cta {
+    padding: 8px 14px;
+    font-size: 0.8rem;
+  }
+
+  .hero-actions .btn-primary,
+  .hero-actions .btn-secondary {
+    flex: 1 1 100%;
+  }
+
+  /* comando: empilha, quebra linha e botão ocupa a largura toda */
+  .cli-quickbar,
+  .sandbox-cli-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .cli-quickbar code,
+  .sandbox-cli-bar code {
+    white-space: pre-wrap;
+    word-break: break-all;
+    overflow-x: visible;
+  }
+
+  .cli-quickbar .copy-mini,
+  .sandbox-cli-bar .copy-mini {
+    width: 100%;
+  }
+
+  /* simulador: menos padding = mais espaço pro banner */
+  .sandbox-toolbar {
+    padding: 14px 16px;
+  }
+
+  .sandbox-actions {
+    width: 100%;
+  }
+
+  .tool-btn {
+    flex: 1 1 calc(50% - 10px);
+    padding: 8px 10px;
+  }
+
+  .terminal-canvas-wrap {
+    padding: 14px 10px;
+    min-height: 200px;
+  }
+
+  .terminal-input-bar,
+  .controls-panel,
+  .sandbox-cli-bar {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .story-card {
+    padding: 22px;
+  }
+
+  .segmented-bar {
+    width: 100%;
+  }
+
+  .seg-btn {
+    flex: 1 1 auto;
+    padding: 8px 12px;
+  }
+
+  .code-panel-head {
+    padding: 12px;
+  }
+
+  .code-pre {
+    padding: 16px;
+    font-size: 0.78rem;
+  }
+
+  .section-head {
+    margin-bottom: 28px;
+  }
+
+  th,
+  td {
+    padding: 12px 14px;
   }
 }
 

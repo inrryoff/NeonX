@@ -88,12 +88,10 @@ jobs:
           BIN="./build/tprism"
           if [ "${{ runner.os }}" = "Windows" ]; then BIN="./build/tprism.exe"; fi
 
-          EXPECTED_VER="$(sh scripts/resolve_version.sh --mode=beta)"
+          EXPECTED_VER="$(sh scripts/resolve_version.sh --mode=auto)"
           ACTUAL_VER="$($BIN -v --no-ansi)"
-          FILE_VER="$(tr -d '[:space:]' < version.txt)"
-          echo "Esperada: $EXPECTED_VER | Binário: $ACTUAL_VER | version.txt: $FILE_VER"
+          echo "Esperada: $EXPECTED_VER | Binário: $ACTUAL_VER"
           printf '%s\n' "$ACTUAL_VER" | grep -Fq "$EXPECTED_VER"
-          test "$FILE_VER" = "$EXPECTED_VER"
 
           export LC_ALL=en_US.UTF-8 || export LC_ALL=C.UTF-8 || true
           export LANG=en_US.UTF-8 || export LANG=C.UTF-8 || true
@@ -117,4 +115,3 @@ jobs:
           HELP_EN="$($BIN --lang en --help)"
           printf '%s\n' "$HELP_PT" | grep -qi "uso:"
           printf '%s\n' "$HELP_EN" | grep -qi "usage:"
-

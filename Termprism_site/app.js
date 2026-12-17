@@ -6,14 +6,14 @@
 
   const SAMPLES = {
     banner:
-      '╔═════════════════════════════════════════════════════════════════════════════╗\n' +
+      '╔══════════════════════════════════════════════════════════════════════════╗\n' +
       '║████████╗███████╗██████╗░███╗░░░███╗██████╗░██████╗░██╗░██████╗███╗░░░███╗║\n' +
       '║╚══██╔══╝██╔════╝██╔══██╗████╗░████║██╔══██╗██╔══██╗██║██╔════╝████╗░████║║\n' +
       '║░░░██║░░░█████╗░░██████╔╝██╔████╔██║██████╔╝██████╔╝██║╚█████╗░██╔████╔██║║\n' +
       '║░░░██║░░░██╔══╝░░██╔══██╗██║╚██╔╝██║██╔═══╝░██╔══██╗██║░╚═══██╗██║╚██╔╝██║║\n' +
       '║░░░██║░░░███████╗██║░░██║██║░╚═╝░██║██║░░░░░██║░░██║██║██████╔╝██║░╚═╝░██║║\n' +
       '║░░░╚═╝░░░╚══════╝╚═╝░░╚═╝╚═╝░░░░░╚═╝╚═╝░░░░░╚═╝░░╚═╝╚═╝╚═════╝░╚═╝░░░░░╚═╝║\n' +
-      '╚═════════════════════════════════════════════════════════════════════════════╝',
+      '╚══════════════════════════════════════════════════════════════════════════╝',
     logs:
       '[13:42:01] tprism     worker-pool=8 threads=active writev=atomic\n' +
       '[13:42:02] shader     mode=plasma q16.16=enabled fpu=0\n' +
@@ -477,11 +477,39 @@ sudo make install`
       const k = btn.getAttribute('data-sample');
       if (SAMPLES[k]) {
         elInput.value = SAMPLES[k];
+        fitTerminal();
         sim.revealProgress = 0;
         if (!sim.running) renderNow();
       }
     });
   });
+
+  // Ajusta a fonte do terminal para o banner caber na largura disponível
+  const termWrap = elOut.parentElement;
+  const TERM_FS_MAX = 13;
+  const TERM_FS_MIN = 5;
+  const MONO_ADVANCE = 0.6; // largura do caractere do JetBrains Mono em em
+
+  function fitTerminal() {
+    const lines = (elInput.value || 'Termprism').split('\n');
+    let cols = 1;
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].length > cols) cols = lines[i].length;
+    }
+    const cs = getComputedStyle(termWrap);
+    const avail = termWrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if (avail <= 0) return;
+    const fit = Math.floor((avail / (cols * MONO_ADVANCE)) * 10) / 10;
+    const size = Math.max(TERM_FS_MIN, Math.min(TERM_FS_MAX, fit));
+    elOut.style.setProperty('--term-fs', size + 'px');
+  }
+
+  elInput.addEventListener('input', fitTerminal);
+  if (window.ResizeObserver) {
+    new ResizeObserver(fitTerminal).observe(termWrap);
+  } else {
+    window.addEventListener('resize', fitTerminal);
+  }
 
   function renderNow() {
     const state = {
@@ -514,6 +542,7 @@ sudo make install`
   applyPreset('cyberpunk');
   elReveal.value = 'waves';
   updateCliPreview();
+  fitTerminal();
   renderNow();
 
   function tick(now) {

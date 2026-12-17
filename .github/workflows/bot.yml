@@ -124,12 +124,6 @@ jobs:
           TAG="$CALL_TAG"
 
           if [ "$MODE" = "update-current" ]; then
-            if [ -z "$VER" ] && [ -f version.txt ]; then
-              VFILE="$(tr -d '[:space:]' < version.txt)"
-              case "$VFILE" in
-                *-STABLE) VER="$VFILE" ;;
-              esac
-            fi
             if [ -z "$VER" ]; then
               BASE="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | awk '
                 BEGIN { bm=-1; bn=-1; bp=-1; best="" }
@@ -140,7 +134,7 @@ jobs:
                 }
                 END { if (best != "") print best }
               ')"
-              [ -n "$BASE" ] || BASE="2.4.6"
+              [ -n "$BASE" ] || BASE="3.0.0"
               VER="${BASE}-STABLE"
             fi
             CLEAN="${VER#v}"
@@ -183,10 +177,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          if [ "$BOT_MODE" = "release" ]; then
-            printf '%s\n' "$BOT_VER" > version.txt
-          fi
-
           python3 scripts/update_readme_release.py \
             --mode "$BOT_MODE" \
             --readme README.md \
@@ -215,7 +205,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           if [ "$BOT_MODE" = "release" ]; then
-            git add -f version.txt README.md CHANGELOG.md
+            git add -f README.md CHANGELOG.md
             COMMIT_MSG="chore(release): ${BOT_TAG} [skip ci]"
           elif [ "$BOT_MODE" = "beta" ]; then
             git add -f CHANGELOG.md
@@ -234,4 +224,3 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "Nenhuma alteração pendente para commit."
           fi
-

@@ -55,26 +55,26 @@ if [[ -z "$CC_BIN" ]]; then
     fi
 fi
 
-VERSION_FILE="version.txt"
 BUILD_RELEASE="${RELEASE:-0}"
+BUILD_BETA="${BETA:-0}"
 for _arg in "$@"; do
     if [[ "$_arg" == "--release" ]]; then
         BUILD_RELEASE="1"
+    elif [[ "$_arg" == "--beta" ]]; then
+        BUILD_BETA="1"
     fi
 done
 
 if [[ -z "${VERSION:-}" ]]; then
     if [[ "$BUILD_RELEASE" == "1" ]]; then
-        VERSION="$(sh "$SCRIPT_DIR/scripts/resolve_version.sh" --mode=release --bump="${BUMP:-patch}" 2>/dev/null || echo "2.3.1-STABLE")"
+        VERSION="$(sh "$SCRIPT_DIR/scripts/resolve_version.sh" --mode=release --bump="${BUMP:-patch}" 2>/dev/null || echo "3.0.0-STABLE")"
+    elif [[ "$BUILD_BETA" == "1" ]]; then
+        VERSION="$(sh "$SCRIPT_DIR/scripts/resolve_version.sh" --mode=beta --bump="${BUMP:-patch}" 2>/dev/null || echo "3.0.0-beta")"
     else
-        VERSION="$(sh "$SCRIPT_DIR/scripts/resolve_version.sh" --mode=beta --bump="${BUMP:-patch}" 2>/dev/null || echo "2.3.1-beta")"
+        VERSION="$(sh "$SCRIPT_DIR/scripts/resolve_version.sh" --mode=auto --bump="${BUMP:-patch}" 2>/dev/null || echo "3.0.0-beta")"
     fi
 fi
 print_info "Versão dinâmica calculada: $VERSION"
-
-sync_version_file() {
-    printf '%s\n' "$VERSION" > "$VERSION_FILE"
-}
 
 SRC_DIR="src"
 CORE_DIR="$SRC_DIR/core"
@@ -241,7 +241,6 @@ compile_wasm() {
         update_build_report "$label" "FALHOU (ZIP)"
         return 1
     fi
-    sync_version_file
     update_build_report "$label" "SUCESSO"
     print_success "Build $label concluída!"
 }
@@ -332,7 +331,6 @@ compile_android_tool() {
         update_build_report "$label" "FALHOU (ZIP)"
         return 1
     fi
-    sync_version_file
     update_build_report "$label" "SUCESSO"
     print_success "Build $label concluída!"
 }
@@ -447,7 +445,6 @@ compile_tool() {
         update_build_report "$label" "FALHOU (ZIP)"
         return 1
     fi
-    sync_version_file
 
     update_build_report "$label" "SUCESSO"
     print_success "Build $label concluída!"
@@ -616,7 +613,6 @@ if [[ $# -gt 0 ]]; then
                     chmod +x tests/integration_test.sh
                     ./tests/integration_test.sh || { finish_report; exit 1; }
                 fi
-                sync_version_file
                 finish_report
                 exit 0
                 ;;
@@ -654,9 +650,6 @@ if [[ $# -gt 0 ]]; then
         shift
     done
     if [[ "$CLI_ACTION" -eq 1 ]]; then
-        if [[ "$CLI_FAIL" -eq 0 ]]; then
-            sync_version_file
-        fi
         finish_report
         exit $CLI_FAIL
     fi

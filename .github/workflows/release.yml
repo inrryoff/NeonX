@@ -234,7 +234,6 @@ jobs:
           readelf -l ./build/tprism_android-arm64 | grep -Fq "/system/bin/linker64"
           unzip -Z1 bzip/termprism_android-arm32.zip | grep -qx "tprism"
           unzip -Z1 bzip/termprism_android-arm64.zip | grep -qx "tprism"
-          test "$(tr -d '[:space:]' < version.txt)" = "$EXPECTED_VER"
 
           expected_zips=(
             "bzip/termprism_linux-x64.zip"
@@ -329,26 +328,16 @@ jobs:
           name: termprism-release-notes-${{ needs.build.outputs.tag }}
           path: .
 
-      - name: 🔖 Garantir version.txt e Criar Tag
+      - name: 🏷️ Criar Tag da Release
         env:
           TAG: ${{ needs.build.outputs.tag }}
           REL_VERSION: ${{ needs.build.outputs.version }}
-          BOT_RESULT: ${{ needs.bot.result }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git fetch origin "${GITHUB_REF_NAME:-main}" --tags --force
           git checkout -B "${GITHUB_REF_NAME:-main}" "origin/${GITHUB_REF_NAME:-main}"
-
-          if [ "$BOT_RESULT" != "success" ]; then
-            printf '%s\n' "$REL_VERSION" > version.txt
-            git add -f version.txt
-            if ! git diff --cached --quiet; then
-              git commit -m "chore(release): ${TAG} [skip ci]"
-              git push origin "HEAD:${GITHUB_REF_NAME:-main}"
-            fi
-          fi
 
           if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
             git tag -a "$TAG" -m "Release ${TAG} (${REL_VERSION})"
@@ -366,4 +355,3 @@ jobs:
           files: |
             bzip/*.zip
             bzip/SHA256SUMS.txt
-

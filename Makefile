@@ -5,11 +5,14 @@
 PROJECT_NAME := termprism
 BIN_NAME     := tprism
 RELEASE      ?= 0
+BETA         ?= 0
 BUMP         ?= patch
-VER_MODE     := $(if $(filter 1,$(RELEASE))$(filter release,$(MAKECMDGOALS)),release,beta)
+VER_MODE     := $(if $(filter 1,$(RELEASE))$(filter release,$(MAKECMDGOALS)),release,$(if $(filter 1,$(BETA)),beta,auto))
+SYNC_FLAG    := $(if $(strip $(MAKECMDGOALS)),$(if $(filter-out clean uninstall,$(MAKECMDGOALS)),,--no-sync),)
 ifeq ($(origin VERSION),undefined)
-  VERSION    := $(shell sh scripts/resolve_version.sh --mode=$(VER_MODE) --bump=$(BUMP) 2>/dev/null || echo 2.3.1-beta)
+  VERSION    := $(shell sh scripts/resolve_version.sh --mode=$(VER_MODE) --bump=$(BUMP) $(SYNC_FLAG) 2>/dev/null || echo 3.0.0-beta)
 endif
+export VERSION
 
 SRC_DIR      := src
 CORE_DIR     := $(SRC_DIR)/core
@@ -134,7 +137,6 @@ $(BUILD_CFG_STAMP): FORCE | $(BUILD_DIR)
 	if [ "$$old" != "$(BUILD_CFG)" ]; then printf '%s' "$(BUILD_CFG)" > "$@"; fi
 
 native: $(NATIVE_BIN)
-	@printf '%s\n' "$(VERSION)" > version.txt
 	@echo "✓ Build nativa concluída: $(NATIVE_BIN) ($(VERSION))"
 
 $(BUILD_DIR):
@@ -166,7 +168,6 @@ wasm: | $(BUILD_DIR)
 	  -s ALLOW_MEMORY_GROWTH=1 \
 	  -s NO_EXIT_RUNTIME=1 \
 	  $(INCLUDES) $(WASM_SRCS) -o $(BUILD_DIR)/$(PROJECT_NAME).js
-	@printf '%s\n' "$(VERSION)" > version.txt
 	@echo "✓ Build WASM concluída: $(BUILD_DIR)/$(PROJECT_NAME).js ($(VERSION))"
 
 test: native calc
@@ -225,7 +226,6 @@ $(eval $(call ZIG_BUILD_TEMPLATE,macos-x64,x86_64-macos,,$(BASE_WARN_CFLAGS),-pt
 
 zig-all: zig-linux-x64 zig-linux-x86 zig-linux-arm64 zig-linux-arm32 \
          zig-windows-x64 zig-windows-x86 zig-macos-arm64 zig-macos-x64
-	@printf '%s\n' "$(VERSION)" > version.txt
 
 # Android NDK (Bionic libc — avoids Linux musl time64/seccomp SIGSYS on Termux ARM32/ARM64)
 ANDROID_API ?= 24
@@ -257,7 +257,6 @@ $(eval $(call ANDROID_BUILD_TEMPLATE,android-arm64,aarch64-linux-android))
 $(eval $(call ANDROID_BUILD_TEMPLATE,android-arm32,armv7a-linux-androideabi))
 
 android-all: android-arm64 android-arm32
-	@printf '%s\n' "$(VERSION)" > version.txt
 
 all-platforms: native wasm zig-all android-all
 
@@ -265,7 +264,7 @@ install: native
 	@mkdir -p $(BINDIR)
 	@cp -f $(NATIVE_BIN) $(BINDIR)/$(BIN_NAME)$(BIN_EXT)
 	@chmod +x $(BINDIR)/$(BIN_NAME)$(BIN_EXT)
-	@echo "✓ Instalado em $(BINDIR)/$(BIN_NAME)$(BIN_EXT)"
+	@echo "✓ Instalado em $(BINDIR)/$(BIN_NAME)$(BIN_EXT) ($(VERSION))"
 
 uninstall:
 	@rm -f $(BINDIR)/$(BIN_NAME)$(BIN_EXT)
@@ -276,7 +275,7 @@ clean:
 
 help:
 	@echo "Termprism Makefile ($(VERSION)):"
-	@echo "  make                 Compila binário nativo (beta dinâmico) + tools/calc"
+	@echo "  make                 Compila binário nativo (versão automática pela tag do commit) + tools/calc"
 	@echo "  make release         Compila binário oficial STABLE + tools/calc"
 	@echo "  make native          Compila apenas build/tprism"
 	@echo "  make test            Executa testes unitários (LUT + core + CLI), fuzz smoke e integração"

@@ -1,9 +1,7 @@
-termprism.js
-GEMINI.md
-termprism.wasm
-MakeTermprism.sh
 tools/calc
 tools/calc.exe
+termprism.wasm
+termprism.js
 build/
 bzip/
 obj/
