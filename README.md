@@ -3,7 +3,7 @@
 =======
      Termprism — Colorizador de Terminal Profissional
 >>>>>>> a2a10e2 (feat: aruização no site do projeto e troca de nome para Termprism)
-     README v2.4.15-STABLE
+     README v3.0.0-STABLE
      ──────────────────────────────────────────────── -->
 
 <div align="center">
@@ -17,7 +17,7 @@
 rápido, bonito e multi‑plataforma**
 
 
-[![Versão](https://img.shields.io/badge/version-2.4.15--STABLE-blue?style=flat-square)](https://github.com/inrryoff/NeonX/releases)
+[![Versão](https://img.shields.io/badge/version-3.0.0--STABLE-blue?style=flat-square)](https://github.com/inrryoff/NeonX/releases)
 [![NeonX Web](https://img.shields.io/badge/NeonX-Web_Demo-0a0a0f?style=flat-square&logo=terminal&logoColor=00ffcc)](https://neonx-web.netlify.app/)
 =======
 [![Versão](https://img.shields.io/badge/version-2.4.15--STABLE-blue?style=flat-square)](https://github.com/inrryoff/Termprism/releases)
@@ -127,13 +127,13 @@ Associam automaticamente modo de shader + paleta RGB + ângulo. Exemplos: `cyber
 ---
 
 
-## 🆕 Novidades da v2.4.15-STABLE
+## 🆕 Novidades da v3.0.0-STABLE
 
-- **Suporte Android NDK** — implementação de detecção automática do NDK r27c e validação de cross-compilação via workflows de CI/CD.
-- **Otimização de Build** — refinamento do processo de compilação com limpeza preventiva de artefatos e verificações rigorosas de integridade nos pacotes gerados.
-- **Foco em Arquitetura ARM** — remoção do suporte para arquiteturas x86/x64 no Android, priorizando a compatibilidade com dispositivos móveis arm64 e arm32.
-- **Robustez no CI/CD** — ajustes na lógica de release para garantir a continuidade do fluxo principal e inclusão de ferramentas de inspeção de binários.
-- **Correções de Permissões** — garantia automática de permissões de execução para binários cross-compilados e melhoria na estabilidade dos scripts de automação.
+- **Rebranding oficial para Termprism** — o projeto foi renomeado de NeonX para Termprism, incluindo binários, cabeçalhos e estrutura de arquivos.
+- **Nova interface web dedicada** — lançamento do site oficial do projeto com engine própria em JavaScript para demonstração e interação.
+- **Suporte nativo ao Android (Termux)** — integração de compilação cruzada para arquiteturas ARM via Android NDK com validação Bionic.
+- **Otimização do CI/CD e empacotamento** — fluxos de automação corrigidos para garantir a integridade dos binários e a estabilidade das releases.
+- **Simplificação de arquiteturas** — remoção de alvos legados x86/x64 e limpeza de arquivos obsoletos para focar na performance moderna.
 
 ---
 

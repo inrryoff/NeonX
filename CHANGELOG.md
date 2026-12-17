@@ -2,6 +2,26 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [3.0.0-STABLE] – 2026
+
+> Comparação base: `v2.4.12..v3.0.0`
+
+### Adicionado
+- **Site do Projeto (`Termprism_site/`):** adicionada a nova interface web do projeto composta por `Termprism_site/index.html`, `Termprism_site/styles.css`, `Termprism_site/app.js` e `Termprism_site/engine.js`.
+- **Suporte a Android NDK (Termux Bionic) no CI/CD:** adicionada a detecção automática de `ANDROID_NDK_HOME` (com fallback para `nttld/setup-ndk@v1` r27c) nos workflows `.github/workflows/release.yml`, `.github/workflows/beta-release.yml` e `.github/workflows/tests.yml`, habilitando a compilação cruzada para `android-arm64` e `android-arm32` com validação via `readelf -l` (`/system/bin/linker` e `/system/bin/linker64`) e geração dos pacotes `termprism_android-arm64.zip` e `termprism_android-arm32.zip`.
+
+### Corrigido
+- **Cross-Compile Android (Bionic) e Empacotamento:** corrigidos problemas de compilação cruzada para Android Bionic, separada a compilação de Android ARM (Bionic) e Linux ARM (musl) e corrigida a geração de arquivos `.zip` vazios nas releases.
+- **Condição de Publicação nos Workflows:** ajustada a condição dos jobs de release em `.github/workflows/release.yml` e `.github/workflows/beta-release.yml` para verificar `!cancelled()` e `needs.build.result == 'success'`.
+
+### Alterado
+- **Renomeação do Projeto para Termprism:** atualizado o nome oficial do projeto de NeonX para **Termprism** em todo o código-fonte (`src/core/*`, `src/headers/*`, `src/main.c`, `src/main_wasm.c`), testes (`tests/*`), ferramentas (`tools/calc.c`), scripts (`scripts/*`), `Makefile`, `build.sh`, `banner.txt`, `CONTRIBUTING.md`, `.gitignore` e workflows do GitHub Actions.
+- **Header Principal e Binários:** renomeado o arquivo de cabeçalho `src/headers/neonx.h` para `src/headers/termprism.h`, o binário principal para `tprism` (e `tprism.exe` no Windows) e os pacotes de distribuição para o prefixo `termprism_*.zip`.
+
+### Removido
+- **Páginas Web Legadas:** removidos os arquivos `index.html` e `comparativo.html` da raiz do repositório.
+- **Alvos de Arquitetura x86 e x64:** removido o suporte às arquiteturas x86 e x64 conforme registrado no histórico de commits.
+
 # [2.4.15-STABLE] – 2026
 
 > Comparação base: `v2.4.14..v2.4.15`
