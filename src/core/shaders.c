@@ -1,5 +1,5 @@
 /*
- * NeonX — Terminal Shader Engine
+ * Termprism — Terminal Shader Engine
  * Copyright (C) 2026  inrryoff
  *
  * This program is free software: you can redistribute it and/or modify
@@ -16,7 +16,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "neonx.h"
+#include "termprism.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -82,43 +82,43 @@ static const struct PresetConfig *find_preset_entry(const char *preset) {
     return NULL;
 }
 
-static void apply_preset_options(const struct PresetConfig *p, struct neonx_options *opts) {
+static void apply_preset_options(const struct PresetConfig *p, struct termprism_options *opts) {
     opts->anim_mode = p->anim_mode;
     if (!opts->speed_set) opts->speed_fixed = p->speed;
     if (!opts->freq_set)  opts->freq_fixed = p->frequency;
     if (!opts->angle_set) opts->angle_fixed = p->angle;
 }
 
-bool shaders_ctx_set_preset(const char *preset, struct neonx_options *opts, NeonxContext *ctx) {
+bool shaders_ctx_set_preset(const char *preset, struct termprism_options *opts, TermprismContext *ctx) {
     const struct PresetConfig *p = find_preset_entry(preset);
     if (!p || !opts) return false;
 
     apply_preset_options(p, opts);
     if (!ctx) return true;
 
-    neonx_ctx_set_frequency(ctx, opts->freq_fixed);
-    neonx_ctx_set_gradient_angle(ctx, opts->angle_fixed);
+    termprism_ctx_set_frequency(ctx, opts->freq_fixed);
+    termprism_ctx_set_gradient_angle(ctx, opts->angle_fixed);
     if (p->use_gradient) {
-        neonx_ctx_set_custom_gradient(ctx, p->gr, p->gg, p->gb, p->gr2, p->gg2, p->gb2);
+        termprism_ctx_set_custom_gradient(ctx, p->gr, p->gg, p->gb, p->gr2, p->gg2, p->gb2);
     } else if (p->custom_palette) {
-        neonx_ctx_set_palette_offsets(ctx, p->off_r, p->off_g, p->off_b);
+        termprism_ctx_set_palette_offsets(ctx, p->off_r, p->off_g, p->off_b);
     } else {
-        neonx_ctx_reset_palette(ctx);
+        termprism_ctx_reset_palette(ctx);
     }
     return true;
 }
 
-bool shaders_set_preset(const char *preset, struct neonx_options *opts) {
+bool shaders_set_preset(const char *preset, struct termprism_options *opts) {
     const struct PresetConfig *p = find_preset_entry(preset);
     if (!p || !opts) return false;
 
     apply_preset_options(p, opts);
     if (p->use_gradient) {
-        neonx_set_custom_gradient(p->gr, p->gg, p->gb, p->gr2, p->gg2, p->gb2);
+        termprism_set_custom_gradient(p->gr, p->gg, p->gb, p->gr2, p->gg2, p->gb2);
     } else if (p->custom_palette) {
-        neonx_set_palette_offsets(p->off_r, p->off_g, p->off_b);
+        termprism_set_palette_offsets(p->off_r, p->off_g, p->off_b);
     } else {
-        neonx_reset_palette();
+        termprism_reset_palette();
     }
     return true;
 }

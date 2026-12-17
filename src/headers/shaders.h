@@ -1,5 +1,5 @@
 /*
- * NeonX — Terminal Shader Engine
+ * Termprism — Terminal Shader Engine
  * Copyright (C) 2026  inrryoff
  *
  * This program is free software: you can redistribute it and/or modify
@@ -25,9 +25,9 @@
 
 #define MAX_ANIM_MODE 15
 
-struct neonx_options;
-bool shaders_ctx_set_preset(const char *preset, struct neonx_options *opts, NeonxContext *ctx);
-bool shaders_set_preset(const char *preset, struct neonx_options *opts);
+struct termprism_options;
+bool shaders_ctx_set_preset(const char *preset, struct termprism_options *opts, TermprismContext *ctx);
+bool shaders_set_preset(const char *preset, struct termprism_options *opts);
 
 #endif
 

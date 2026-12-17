@@ -1,5 +1,5 @@
 /*
- * NeonX — Terminal Shader Engine
+ * Termprism — Terminal Shader Engine
  * Copyright (C) 2026  inrryoff
  *
  * This program is free software: you can redistribute it and/or modify
@@ -69,7 +69,7 @@
 #define HIDDEN     "\033[8m"
 #define STRIKE     "\033[9m"
 
-/* ==================== COMBINAÇÕES PRONTAS PARA O NEONX ==================== */
+/* ==================== COMBINAÇÕES PRONTAS PARA O TERMPRISM ==================== */
 #define MSG_SUCESSO      BRIGHT_GREEN
 #define MSG_ERRO         BRIGHT_RED
 #define MSG_AVISO        BRIGHT_YELLOW
@@ -88,6 +88,6 @@
 #define MSG_ICON_INFO    BRIGHT_CYAN
 #define MSG_CMD_DIM    DIM
 #define MSG_URL          ITALIC UNDERLINE BRIGHT_BLUE
-#define LOGO_NEONX BRIGHT_RED "N" BRIGHT_YELLOW "e" BRIGHT_GREEN "o" BRIGHT_CYAN "n" BRIGHT_BLUE "X" RESET
+#define LOGO_TERMPRISM BRIGHT_RED "T" BRIGHT_YELLOW "e" BRIGHT_GREEN "r" BRIGHT_CYAN "m" BRIGHT_BLUE "p" BRIGHT_MAGENTA "r" BRIGHT_RED "i" BRIGHT_YELLOW "s" BRIGHT_GREEN "m" RESET
 
 #endif

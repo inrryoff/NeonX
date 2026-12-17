@@ -1,5 +1,5 @@
 /*
- * NeonX — Terminal Shader Engine
+ * Termprism — Terminal Shader Engine
  * Copyright (C) 2026  inrryoff
  *
  * This program is free software: you can redistribute it and/or modify
@@ -16,8 +16,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef NEONX_H
-#define NEONX_H
+#ifndef TERMPRISM_H
+#define TERMPRISM_H
 
 #ifdef __cplusplus
 extern "C" {

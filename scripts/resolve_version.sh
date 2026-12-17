@@ -1,5 +1,5 @@
 #!/bin/sh
-# NeonX dynamic SemVer resolver (zero reliance on version.txt)
+# Termprism dynamic SemVer resolver (zero reliance on version.txt)
 
 set -eu
 

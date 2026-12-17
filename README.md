@@ -1,23 +1,31 @@
 <!-- ────────────────────────────────────────────────
      NeonX — Colorizador de Terminal Profissional
+=======
+     Termprism — Colorizador de Terminal Profissional
+>>>>>>> a2a10e2 (feat: aruização no site do projeto e troca de nome para Termprism)
      README v2.4.15-STABLE
      ──────────────────────────────────────────────── -->
 
 <div align="center">
 
 <h1>
-  <img src="https://raw.githubusercontent.com/inrryoff/NeonX/main/assets/imgs/neonx-ico.png" width="32" align="top" alt="">
-  NeonX
+  <img src="https://raw.githubusercontent.com/inrryoff/Termprism/main/assets/imgs/termprism-ico.png" width="32" align="top" alt="">
+  Termprism
 </h1>
 
 **Um Shader Engine de Terminal Profissional
 rápido, bonito e multi‑plataforma**
 
+
 [![Versão](https://img.shields.io/badge/version-2.4.15--STABLE-blue?style=flat-square)](https://github.com/inrryoff/NeonX/releases)
 [![NeonX Web](https://img.shields.io/badge/NeonX-Web_Demo-0a0a0f?style=flat-square&logo=terminal&logoColor=00ffcc)](https://neonx-web.netlify.app/)
+=======
+[![Versão](https://img.shields.io/badge/version-2.4.15--STABLE-blue?style=flat-square)](https://github.com/inrryoff/Termprism/releases)
+[![Termprism Web](https://img.shields.io/badge/Termprism-Web_Demo-0a0a0f?style=flat-square&logo=terminal&logoColor=00ffcc)](https://termprism-web.netlify.app/)
+>>>>>>> a2a10e2 (feat: aruização no site do projeto e troca de nome para Termprism)
 [![Plataformas](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Android%20%7C%20Windows%20%7C%20WASM-brightgreen?style=flat-square)]()
 [![Licença](https://img.shields.io/badge/license-GPL%20v3-red?style=flat-square)](./LICENSE)
-[![Testes](https://img.shields.io/github/actions/workflow/status/inrryoff/NeonX/tests.yml?branch=main&label=tests&style=flat-square)](https://github.com/inrryoff/NeonX/actions/workflows/tests.yml)
+[![Testes](https://img.shields.io/github/actions/workflow/status/inrryoff/Termprism/tests.yml?branch=main&label=tests&style=flat-square)](https://github.com/inrryoff/Termprism/actions/workflows/tests.yml)
 
 <br>
 
@@ -29,27 +37,27 @@ rápido, bonito e multi‑plataforma**
 
 ---
 
-## ✨ O que é o NeonX?
+## ✨ O que é o Termprism?
 
-O **NeonX** transforma textos comuns em animações coloridas diretamente no terminal ou no navegador.  
+O **Termprism** transforma textos comuns em animações coloridas diretamente no terminal ou no navegador.  
 Escrito do zero em **C puro**, ele usa matemática de ponto fixo e shaders procedurais para garantir **desempenho máximo** e **consumo mínimo de recursos**.
 
 <div align="center">
-  <img src="./assets/gifs/1.gif" alt="NeonX em ação — animação no terminal" width="720">
+  <img src="./assets/gifs/1.gif" alt="Termprism em ação — animação no terminal" width="720">
 </div>
 
 ---
 
-## 🆚 Comparando o NeonX
+## 🆚 Comparando o Termprism
 
 > **Por que mais um colorizador de terminal?**
-> Porque nenhum dos existentes resolvia o problema raiz — e o NeonX não é um colorizer: é uma **engine de renderização procedural para terminal**.
+> Porque nenhum dos existentes resolvia o problema raiz — e o Termprism não é um colorizer: é uma **engine de renderização procedural para terminal**.
 
 ### O problema que os outros não resolveram
 
 Todas as alternativas ao lolcat original — versões em Go, Rust, C — ficaram mais rápidas, mas mantiveram a mesma arquitetura: renderização **linha a linha**. Um banner de 5 linhas = 5 operações sequenciais. O resultado prático: 25 segundos para abrir o terminal com um banner ASCII animado.
 
-O NeonX calcula e emite o frame **inteiro de uma vez**, tratando o terminal como um canvas 2D, não como um fluxo de linhas.
+O Termprism calcula e emite o frame **inteiro de uma vez**, tratando o terminal como um canvas 2D, não como um fluxo de linhas.
 
 ---
 
@@ -58,7 +66,7 @@ O NeonX calcula e emite o frame **inteiro de uma vez**, tratando o terminal como
 <details>
 <summary>Ver Tabela</summary>
 
-| Recurso | lolcat (Ruby) | lolcat-c (C) | grc (Python) | **NeonX** |
+| Recurso | lolcat (Ruby) | lolcat-c (C) | grc (Python) | **Termprism** |
 |---|:---:|:---:|:---:|:---:|
 | Modos de animação | 1 | 1 | — | **16** |
 | Presets temáticos | ✗ | ✗ | ✗ | **31** |
@@ -70,7 +78,7 @@ O NeonX calcula e emite o frame **inteiro de uma vez**, tratando o terminal como
 | Windows nativo | ✗ | recompilação | ✗ | **✓ x64 + x86** |
 | Android / Termux | ✗ | ✗ | ✗ | **✓ ARM64 + ARM32** |
 | Internacionalização | ✗ | ✗ | ✗ | **2 idiomas (pt / en)** |
-| API como biblioteca C | ✗ | sem API pública | ✗ | **`neonx.h`** |
+| API como biblioteca C | ✗ | sem API pública | ✗ | **`termprism.h`** |
 | Aritmética de ponto fixo | ✗ | ✗ | ✗ | **Q16.16** |
 | Fallback 256 cores | ✗ | ✗ | ✗ | **✓ automático** |
 | Dependências externas | Ruby + gems | zero | Python | **zero** |
@@ -78,7 +86,7 @@ O NeonX calcula e emite o frame **inteiro de uma vez**, tratando o terminal como
 </details>
 
 <div align="center">
-  <img src="./assets/gifs/2.gif" alt="NeonX vs alternativas — diferença visual em tempo real" width="720">
+  <img src="./assets/gifs/2.gif" alt="Termprism vs alternativas — diferença visual em tempo real" width="720">
 </div>
 
 ---
@@ -86,17 +94,17 @@ O NeonX calcula e emite o frame **inteiro de uma vez**, tratando o terminal como
 ### Diferenças técnicas principais
 
 **Aritmética de ponto fixo Q16.16**
-Todos os shaders do NeonX usam inteiros de 32 bits — sem `float`, sem `double`. Isso garante comportamento idêntico em qualquer arquitetura, incluindo ambientes WASM sem FPU dedicada. O lolcat e suas reimplementações usam ponto flutuante.
+Todos os shaders do Termprism usam inteiros de 32 bits — sem `float`, sem `double`. Isso garante comportamento idêntico em qualquer arquitetura, incluindo ambientes WASM sem FPU dedicada. O lolcat e suas reimplementações usam ponto flutuante.
 
 **16 modos de shader vs 1**
-O lolcat implementa um único algoritmo senoidal. O NeonX oferece 16 modos distintos: gradiente horizontal, sunset vertical, ondas, plasma, matrix com scanlines, radial, tunnel, diamante, turbulência, scan line e outros — cada um com matemática procedural própria.
+O lolcat implementa um único algoritmo senoidal. O Termprism oferece 16 modos distintos: gradiente horizontal, sunset vertical, ondas, plasma, matrix com scanlines, radial, tunnel, diamante, turbulência, scan line e outros — cada um com matemática procedural própria.
 
 **31 presets temáticos**
 Associam automaticamente modo de shader + paleta RGB + ângulo. Exemplos: `cyberpunk`, `matrix`, `dracula`, `rose`, `toxic`, `hacker`. Nenhuma outra ferramenta da categoria oferece presets nomeados.
 
 ---
 
-### Quando usar o NeonX vs as alternativas
+### Quando usar o Termprism vs as alternativas
 
 <details>
 <summary>Ver Tabela</summary>
@@ -105,16 +113,16 @@ Associam automaticamente modo de shader + paleta RGB + ângulo. Exemplos: `cyber
 |---|---|
 | Só quer arco-íris rápido, sem configuração | `lolcat-c` (jaseg) |
 | Colorir saída de comandos específicos (ip, df, dig) | `grc` |
-| Banner ASCII animado no terminal | **NeonX** |
-| Logs em tempo real com estética (`tail -f`) | **NeonX** com `-L` |
-| Precisão multiplataforma (WASM, ARM, Windows) | **NeonX** |
-| Integrar colorização como biblioteca C | **NeonX** via `neonx.h` |
-| Personalização total de cor, ângulo e FPS | **NeonX** |
+| Banner ASCII animado no terminal | **Termprism** |
+| Logs em tempo real com estética (`tail -f`) | **Termprism** com `-L` |
+| Precisão multiplataforma (WASM, ARM, Windows) | **Termprism** |
+| Integrar colorização como biblioteca C | **Termprism** via `termprism.h` |
+| Personalização total de cor, ângulo e FPS | **Termprism** |
 </details>
 
 ---
 
-> 🌐 **[Ver comparativo completo com análise detalhada →](https://neonx-web.netlify.app/comparativo?v=2)**
+> 🌐 **[Ver comparativo completo com análise detalhada →](https://termprism-web.netlify.app/comparativo?v=2)**
 
 ---
 
@@ -132,8 +140,8 @@ Associam automaticamente modo de shader + paleta RGB + ângulo. Exemplos: `cyber
 ## 📦 Instalando e Compilando você mesmo
 
 ```bash
-git clone https://github.com/inrryoff/NeonX.git
-cd NeonX
+git clone https://github.com/inrryoff/Termprism.git
+cd Termprism
 make
 sudo make install
 ```
@@ -142,8 +150,8 @@ sudo make install
 
 ```bash
 # Clone o repositório
-git clone https://github.com/inrryoff/NeonX.git
-cd NeonX
+git clone https://github.com/inrryoff/Termprism.git
+cd Termprism
 
 # Compile usando o builder Shell
 ./build.sh
@@ -170,13 +178,13 @@ case "$(uname -m)" in
   arm*)         arch=arm32 ;;
   *) echo "Arquitetura não suportada: $(uname -m)" >&2 && exit 1 ;;
 esac
-curl -LO "https://github.com/inrryoff/NeonX/releases/latest/download/neonx_linux-${arch}.zip"
+curl -LO "https://github.com/inrryoff/Termprism/releases/latest/download/termprism_linux-${arch}.zip"
 
 # 2. Extraia e instale
-unzip -o "neonx_linux-${arch}.zip"
-sudo mv neonx /usr/local/bin/
-sudo chmod +x /usr/local/bin/neonx
-rm -f "neonx_linux-${arch}.zip"
+unzip -o "termprism_linux-${arch}.zip"
+sudo mv tprism /usr/local/bin/
+sudo chmod +x /usr/local/bin/tprism
+rm -f "termprism_linux-${arch}.zip"
 ```
 </details>
 
@@ -191,16 +199,16 @@ case "$(uname -m)" in
   arm*)          arch=arm32 ;;
   *) echo "Arquitetura não suportada: $(uname -m)" >&2 && exit 1 ;;
 esac
-curl -LO "https://github.com/inrryoff/NeonX/releases/latest/download/neonx_android-${arch}.zip"
+curl -LO "https://github.com/inrryoff/Termprism/releases/latest/download/termprism_android-${arch}.zip"
 
 # 2. Extraia e instale no PATH do Termux
-unzip -o "neonx_android-${arch}.zip"
-mv neonx "$PREFIX/bin/"
-chmod +x "$PREFIX/bin/neonx"
-rm -f "neonx_android-${arch}.zip"
+unzip -o "termprism_android-${arch}.zip"
+mv tprism "$PREFIX/bin/"
+chmod +x "$PREFIX/bin/tprism"
+rm -f "termprism_android-${arch}.zip"
 ```
 
-> Alternativamente, você pode compilar direto no Termux: `pkg install clang make git && git clone https://github.com/inrryoff/NeonX.git && cd NeonX && make && make install PREFIX="$PREFIX"`
+> Alternativamente, você pode compilar direto no Termux: `pkg install clang make git && git clone https://github.com/inrryoff/Termprism.git && cd Termprism && make && make install PREFIX="$PREFIX"`
 </details>
 
 ### 🍏 macOS
@@ -214,14 +222,14 @@ case "$(uname -m)" in
   x86_64)        arch=x64 ;;
   *) echo "Arquitetura não suportada: $(uname -m)" >&2 && exit 1 ;;
 esac
-curl -LO "https://github.com/inrryoff/NeonX/releases/latest/download/neonx_macos-${arch}.zip"
+curl -LO "https://github.com/inrryoff/Termprism/releases/latest/download/termprism_macos-${arch}.zip"
 
 # 2. Extraia e remova a quarentena
-unzip -o "neonx_macos-${arch}.zip"
-sudo mv neonx /usr/local/bin/
-sudo chmod +x /usr/local/bin/neonx
-sudo xattr -d com.apple.quarantine /usr/local/bin/neonx
-rm -f "neonx_macos-${arch}.zip"
+unzip -o "termprism_macos-${arch}.zip"
+sudo mv tprism /usr/local/bin/
+sudo chmod +x /usr/local/bin/tprism
+sudo xattr -d com.apple.quarantine /usr/local/bin/tprism
+rm -f "termprism_macos-${arch}.zip"
 ```
 </details>
 
@@ -233,12 +241,12 @@ rm -f "neonx_macos-${arch}.zip"
 :: 1. Detecte x64/x86 e baixe a versão mais recente usando curl nativo do Windows
 set arch=x64
 if /I "%PROCESSOR_ARCHITECTURE%"=="x86" if not defined PROCESSOR_ARCHITEW6432 set arch=x86
-curl.exe -LO "https://github.com/inrryoff/NeonX/releases/latest/download/neonx_windows-%arch%.zip"
+curl.exe -LO "https://github.com/inrryoff/Termprism/releases/latest/download/termprism_windows-%arch%.zip"
 
 :: 2. Extraia e mova para o System32 (necessário Admin)
-tar -xf "neonx_windows-%arch%.zip"
-move /Y neonx.exe C:\Windows\System32\
-del "neonx_windows-%arch%.zip"
+tar -xf "termprism_windows-%arch%.zip"
+move /Y tprism.exe C:\Windows\System32\
+del "termprism_windows-%arch%.zip"
 ```
 </details>
 
@@ -248,12 +256,12 @@ del "neonx_windows-%arch%.zip"
 ```powershell
 # 1. Detecte x64/x86 e baixe a versão mais recente
 $arch = if ([Environment]::Is64BitOperatingSystem) { "x64" } else { "x86" }
-curl.exe -LO "https://github.com/inrryoff/NeonX/releases/latest/download/neonx_windows-$arch.zip"
+curl.exe -LO "https://github.com/inrryoff/Termprism/releases/latest/download/termprism_windows-$arch.zip"
 
 # 2. Extraia e instale globalmente
-Expand-Archive "neonx_windows-$arch.zip" -DestinationPath . -Force
-Move-Item -Path ".\neonx.exe" -Destination "C:\Windows\System32\" -Force
-Remove-Item "neonx_windows-$arch.zip" -Force
+Expand-Archive "termprism_windows-$arch.zip" -DestinationPath . -Force
+Move-Item -Path ".\tprism.exe" -Destination "C:\Windows\System32\" -Force
+Remove-Item "termprism_windows-$arch.zip" -Force
 ```
 </details>
 
@@ -261,13 +269,13 @@ Remove-Item "neonx_windows-$arch.zip" -Force
 <details>
 <summary>Visualizar instruções</summary>
 
-O NeonX agora pode ser rodado diretamente no navegador como uma biblioteca.
+O Termprism agora pode ser rodado diretamente no navegador como uma biblioteca.
 ```bash
 # 1. Baixe o pacote WASM mais recente
-curl -LO https://github.com/inrryoff/NeonX/releases/latest/download/neonx_wasm.zip
+curl -LO https://github.com/inrryoff/Termprism/releases/latest/download/termprism_wasm.zip
 
 # 2. Extraia e rode um servidor local para testar
-unzip -o neonx_wasm.zip
+unzip -o termprism_wasm.zip
 python3 -m http.server 8080
 # Acesse http://localhost:8080 no seu navegador
 ```
@@ -281,25 +289,25 @@ python3 -m http.server 8080
 
 ```bash
 # Animação padrão
-cat banner.txt | neonx
+cat banner.txt | tprism
 
 # Cores personalizadas
-cat banner.txt | neonx -d 5 --color1 "#FF0000" --color2 "#FFA500"
+cat banner.txt | tprism -d 5 --color1 "#FF0000" --color2 "#FFA500"
 
 # Logs em tempo real com preset
-tail -f access.log | neonx --preset dracula -L
+tail -f access.log | tprism --preset dracula -L
 
 # Frame estático (via stdin ou passando arquivo direto)
-echo "NeonX Engine" | neonx --preset synthwave -S
-neonx banner.txt --preset matrix -S
+echo "Termprism Engine" | tprism --preset synthwave -S
+tprism banner.txt --preset matrix -S
 
 # Efeitos de revelação de caracteres (14 estilos) e loop contínuo (-wr)
-cat banner.txt | neonx -e waves
-cat banner.txt | neonx -wr -R -s 2.5
+cat banner.txt | tprism -e waves
+cat banner.txt | tprism -wr -R -s 2.5
 ```
 
 <div align="center">
-  <img src="./assets/gifs/3.gif" alt="Exemplos básicos de uso do NeonX" width="720">
+  <img src="./assets/gifs/3.gif" alt="Exemplos básicos de uso do Termprism" width="720">
 </div>
 
 ---
@@ -340,7 +348,7 @@ cat banner.txt | neonx -wr -R -s 2.5
 | `--no-ansi` | Desativa cores ANSI na saída | desligado |
 | `--spin` | Gera apenas códigos ANSI puros (para scripts) | desligado |
 | `--lang [código]` | Força o idioma (`pt`, `en`) | automático |
-| `-v, --version` | Mostra a versão do NeonX | — |
+| `-v, --version` | Mostra a versão do Termprism | — |
 | `-h, --help` | Exibe este painel de ajuda interativo | — |
 </details>
 
@@ -394,7 +402,7 @@ Presets marcados com ★ usam gradiente fixo entre duas cores exatas (sem paleta
 </details>
 
 <div align="center">
-  <img src="./assets/gifs/4.gif" alt="Presets temáticos do NeonX em ação" width="720">
+  <img src="./assets/gifs/4.gif" alt="Presets temáticos do Termprism em ação" width="720">
 </div>
 
 ---
@@ -402,7 +410,7 @@ Presets marcados com ★ usam gradiente fixo entre duas cores exatas (sem paleta
 ## 🌐 Idiomas suportados
 
 Use o **código de dois caracteres** com `--lang`.  
-**Exemplo:** `neonx --lang pt` (português), `neonx --lang en` (inglês).
+**Exemplo:** `tprism --lang pt` (português), `tprism --lang en` (inglês).
 
 | Código | Idioma |
 |:---|:---|
@@ -413,10 +421,10 @@ Use o **código de dois caracteres** com `--lang`.
 
 ---
 
-## 🏗️ NeonX como biblioteca
+## 🏗️ Termprism como biblioteca
 
 ```c
-#include "neonx.h"
+#include "termprism.h"
 
 RenderDriver driver = {
     .set_color   = my_set_color,
@@ -425,24 +433,24 @@ RenderDriver driver = {
     .ctx         = my_context
 };
 
-neonx_render_line(L"Hello", 5, y_fixed, phase, mode, cx, cy, max_dist, &driver);
+termprism_render_line(L"Hello", 5, y_fixed, phase, mode, cx, cy, max_dist, &driver);
 ```
 
-Documentação completa de arquitetura e desenvolvimento em [CONTRIBUTING.md](./CONTRIBUTING.md#1-arquitetura-do-neonx).
+Documentação completa de arquitetura e desenvolvimento em [CONTRIBUTING.md](./CONTRIBUTING.md#1-arquitetura-do-termprism).
 
 ---
 
 ## 🔗 Links
 
-- ⭐ **Repositório** no [GitHub](https://github.com/inrryoff/NeonX)
+- ⭐ **Repositório** no [GitHub](https://github.com/inrryoff/Termprism)
 - 👨🏻‍💻 **GitHub**: [@inrryoff](https://github.com/inrryoff)
 - 👨🏻‍💻 **Telegram**: [@inrryoff](https://t.me/inrryoff)
 
 ---
 
-## 📖 A História do NeonX
+## 📖 A História do Termprism
 
-O NeonX nasceu de uma frustração específica, não de uma vontade de "fazer um lolcat melhor".
+O Termprism nasceu de uma frustração específica, não de uma vontade de "fazer um lolcat melhor".
 
 Eu uso um banner de boas-vindas no meu terminal — um ASCII art de 5 linhas. Com o lolcat e as ferramentas que eu testava na época, esse banner era renderizado **linha por linha**: cada linha aparecia individualmente, uma atrás da outra, como se o terminal estivesse digitando em câmera lenta. Um frame de 5 linhas multiplicava o tempo por 5. O resultado? **25 segundos para abrir o meu próprio terminal.**
 
@@ -453,7 +461,7 @@ Foi aí que percebi: nenhuma dessas ferramentas foi projetada para o que eu prec
 Então decidi construir isso do zero, em C puro, desenvolvido no **Termux** (Android) — o que diz bastante sobre as restrições que eu tinha e as que o projeto precisava respeitar.
 
 <div align="center">
-  <img src="./assets/gifs/6.gif" alt="NeonX rodando no Termux — onde tudo começou" width="720">
+  <img src="./assets/gifs/6.gif" alt="Termprism rodando no Termux — onde tudo começou" width="720">
 </div>
 
 ---

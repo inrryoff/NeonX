@@ -1,5 +1,5 @@
 /*
- * NeonX — Terminal Shader Engine
+ * Termprism — Terminal Shader Engine
  * Copyright (C) 2026  inrryoff
  *
  * This program is free software: you can redistribute it and/or modify
@@ -24,7 +24,7 @@
 
 extern int g_max_lines_limit;
 
-void neonx_cli_init_options(struct neonx_options *opts, ColorMode color_mode);
-int neonx_cli_parse_arguments(int argc, char *argv[], struct neonx_options *opts);
+void termprism_cli_init_options(struct termprism_options *opts, ColorMode color_mode);
+int termprism_cli_parse_arguments(int argc, char *argv[], struct termprism_options *opts);
 
 #endif

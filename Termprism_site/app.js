@@ -1,0 +1,542 @@
+(function () {
+  'use strict';
+
+  const E = window.TermprismWebEngine;
+  if (!E) return;
+
+  const SAMPLES = {
+    banner:
+      '╔═════════════════════════════════════════════════════════════════════════════╗\n' +
+      '║████████╗███████╗██████╗░███╗░░░███╗██████╗░██████╗░██╗░██████╗███╗░░░███╗║\n' +
+      '║╚══██╔══╝██╔════╝██╔══██╗████╗░████║██╔══██╗██╔══██╗██║██╔════╝████╗░████║║\n' +
+      '║░░░██║░░░█████╗░░██████╔╝██╔████╔██║██████╔╝██████╔╝██║╚█████╗░██╔████╔██║║\n' +
+      '║░░░██║░░░██╔══╝░░██╔══██╗██║╚██╔╝██║██╔═══╝░██╔══██╗██║░╚═══██╗██║╚██╔╝██║║\n' +
+      '║░░░██║░░░███████╗██║░░██║██║░╚═╝░██║██║░░░░░██║░░██║██║██████╔╝██║░╚═╝░██║║\n' +
+      '║░░░╚═╝░░░╚══════╝╚═╝░░╚═╝╚═╝░░░░░╚═╝╚═╝░░░░░╚═╝░░╚═╝╚═╝╚═════╝░╚═╝░░░░░╚═╝║\n' +
+      '╚═════════════════════════════════════════════════════════════════════════════╝',
+    logs:
+      '[13:42:01] tprism     worker-pool=8 threads=active writev=atomic\n' +
+      '[13:42:02] shader     mode=plasma q16.16=enabled fpu=0\n' +
+      '[13:42:03] reveal     effect=waves loop=always-reveal status=ok\n' +
+      '[13:42:04] target     android-arm64 bionic=verified linker=/system/bin/linker64',
+    shield:
+      '   ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄\n' +
+      '  █  TERMPRISM // Q16.16 ENGINE  █\n' +
+      '  █  16 SHADERS · 31 PRESETS     █\n' +
+      '  █  14 REVEALS · C99 ZERO-FPU   █\n' +
+      '   ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀'
+  };
+
+  const CHAPTERS = {
+    origem: {
+      meta: 'Capítulo 01 · Origem no Termux (Android)',
+      title: '25 segundos olhando para um banner de cinco linhas',
+      body:
+        'O projeto nasceu no Android dentro do Termux para resolver uma frustração real ao abrir o terminal. Ferramentas tradicionais baseadas em lolcat processavam o texto linha por linha — cada quebra multiplicava a latência de renderização e tornava banners simples lentos demais para uso diário.',
+      beforeTitle: 'Colorizadores linha a linha',
+      beforeBody: 'Emitiam uma sequência ANSI por caractere, sem visão espacial do quadro e presos a ponto flutuante.',
+      afterTitle: 'Quadro único em buffer',
+      afterBody: 'O motor passou a tratar o texto inteiro como uma grade 2D calculada de uma só vez antes do writev.'
+    },
+    q16: {
+      meta: 'Capítulo 02 · Determinismo em Ponto Fixo Q16.16',
+      title: 'Matemática idêntica de x86 até ARM32 e WebAssembly',
+      body:
+        'Em vez de depender de float ou double, toda a trigonometria, rotação angular, plasma e opacidade do motor foi escrita com inteiros de 32 e 64 bits no formato Q16.16, apoiada por uma tabela pré-calculada de seno com 4096 posições.',
+      beforeTitle: 'Dependência de FPU',
+      beforeBody: 'Resultados variavam conforme flags de compilação e ambiente de execução.',
+      afterTitle: 'Aritmética exata Q16.16',
+      afterBody: 'Zero ponto flutuante em src/, determinismo binário e execução enxuta em hardware modesto.'
+    },
+    neonx: {
+      meta: 'Capítulo 03 · Era NeonX',
+      title: 'Da prova de conceito ao motor multithread completo',
+      body:
+        'Como NeonX, o projeto cresceu rapidamente: ganhou RenderPool com fatias paralelas para até 64 threads, cache por linha para suprimir escapes repetidos, 16 modos de shader, 31 presets, modo stream (-L) para logs em tempo real, testes ASan/UBSan e 14 efeitos de revelação de caracteres.',
+      beforeTitle: 'Pipeline simples',
+      beforeBody: 'Apenas colorização estática com opções limitadas e leitura básica.',
+      afterTitle: 'Arquitetura desacoplada',
+      afterBody: 'Driver abstrato RenderDriver unificando CLI nativo, testes unitários e ponte Emscripten WASM.'
+    },
+    renascimento: {
+      meta: 'Capítulo 04 · O Renascimento como Termprism & tprism',
+      title: 'Identidade única, biblioteca reentrante e binário enxuto',
+      body:
+        'Para romper a colisão de nomes no ecossistema e consolidar a maturidade da engine C, o projeto renasce como Termprism. O cabeçalho mestre termprism.h introduz TermprismContext para renderização paralela sem estado global, pacotes de distribuição organizados e o comando direto tprism no terminal.',
+      beforeTitle: 'NeonX monolítico',
+      beforeBody: 'Nome genérico e estado compartilhado estático limitando múltiplos contextos.',
+      afterTitle: 'Termprism + tprism',
+      afterBody: 'Marca própria, TermprismContext thread-safe, builds Android Bionic verificados e comando ágil.'
+    }
+  };
+
+  const CODE_SNIPPETS = {
+    cli:
+`# Efeito de revelação em loop contínuo com preset aleatório
+cat banner.txt | tprism -e waves --preset cyberpunk
+
+# Loop de revelação (-wr) alternando efeitos aleatórios (-R)
+cat banner.txt | tprism -wr -R -s 2.5
+
+# Logs em tempo real (-L) com gradiente customizado
+tail -f /var/log/syslog | tprism -L --c1 "#00e5b0" --c2 "#38bdf8"
+
+# Renderização direta de arquivo em frame único (-S)
+tprism banner.txt --preset matrix -S`,
+    clib:
+`#include "termprism.h"
+
+static void put_cb(RenderDriver *self, wchar_t c) { (void)self; putwchar(c); }
+static void color_cb(RenderDriver *self, int r, int g, int b) {
+    (void)self; wprintf(L"\\033[38;2;%d;%d;%dm", r, g, b);
+}
+static void reset_cb(RenderDriver *self) { (void)self; wprintf(L"\\033[0m"); }
+
+int main(void) {
+    termprism_init_lut();
+    TermprismContext ctx;
+    termprism_context_init(&ctx);
+
+    struct termprism_options opts = {0};
+    shaders_ctx_set_preset("nebula", &opts, &ctx);
+
+    RenderDriver drv = { color_cb, reset_cb, put_cb, NULL, COLOR_TRUE };
+    const wchar_t txt[] = L"Termprism Engine";
+    termprism_ctx_render_line(&ctx, txt, 16, 0, 0, opts.anim_mode, 8 << 16, 0, 16 << 16, &drv);
+    return 0;
+}`,
+    wasm:
+`// Ponte JavaScript para termprism.js (WebAssembly)
+Module.onRuntimeInitialized = () => {
+  Module._termprism_wasm_init();
+  Module.ccall('termprism_wasm_set_preset', 'number', ['string', 'number', 'number'], ['aurora', 0, 0]);
+
+  const frameAnsi = Module.ccall(
+    'termprism_apply_colors',
+    'string',
+    ['string', 'number', 'number', 'number', 'number'],
+    [texto, 5, largura, altura, phaseFixed]
+  );
+};`
+  };
+
+  const INSTALL_SNIPPETS = {
+    linux:
+`case "$(uname -m)" in
+  x86_64|amd64) arch=x64 ;;
+  i*86|x86)     arch=x86 ;;
+  aarch64|arm64) arch=arm64 ;;
+  arm*)         arch=arm32 ;;
+  *) echo "Arquitetura não suportada: $(uname -m)" >&2 && exit 1 ;;
+esac
+curl -LO "https://github.com/inrryoff/Termprism/releases/latest/download/termprism_linux-\${arch}.zip"
+unzip -o "termprism_linux-\${arch}.zip"
+sudo mv tprism /usr/local/bin/
+sudo chmod +x /usr/local/bin/tprism
+rm -f "termprism_linux-\${arch}.zip"`,
+    android:
+`case "$(uname -m)" in
+  aarch64|arm64) arch=arm64 ;;
+  arm*)          arch=arm32 ;;
+  *) echo "Arquitetura não suportada: $(uname -m)" >&2 && exit 1 ;;
+esac
+curl -LO "https://github.com/inrryoff/Termprism/releases/latest/download/termprism_android-\${arch}.zip"
+unzip -o "termprism_android-\${arch}.zip"
+mv tprism "$PREFIX/bin/"
+chmod +x "$PREFIX/bin/tprism"
+rm -f "termprism_android-\${arch}.zip"`,
+    macos:
+`case "$(uname -m)" in
+  arm64|aarch64) arch=arm64 ;;
+  x86_64)        arch=x64 ;;
+  *) echo "Arquitetura não suportada: $(uname -m)" >&2 && exit 1 ;;
+esac
+curl -LO "https://github.com/inrryoff/Termprism/releases/latest/download/termprism_macos-\${arch}.zip"
+unzip -o "termprism_macos-\${arch}.zip"
+sudo mv tprism /usr/local/bin/
+sudo chmod +x /usr/local/bin/tprism
+sudo xattr -d com.apple.quarantine /usr/local/bin/tprism
+rm -f "termprism_macos-\${arch}.zip"`,
+    win_ps:
+`$arch = if ([Environment]::Is64BitOperatingSystem) { "x64" } else { "x86" }
+curl.exe -LO "https://github.com/inrryoff/Termprism/releases/latest/download/termprism_windows-$arch.zip"
+Expand-Archive "termprism_windows-$arch.zip" -DestinationPath . -Force
+Move-Item -Path ".\\tprism.exe" -Destination "C:\\Windows\\System32\\" -Force
+Remove-Item "termprism_windows-$arch.zip" -Force`,
+    source:
+`git clone https://github.com/inrryoff/Termprism.git
+cd Termprism
+make clean test WERROR=1
+sudo make install`
+  };
+
+  function hexToRgb(hex) {
+    const clean = hex.replace('#', '');
+    return [
+      parseInt(clean.slice(0, 2), 16) || 0,
+      parseInt(clean.slice(2, 4), 16) || 0,
+      parseInt(clean.slice(4, 6), 16) || 0
+    ];
+  }
+
+  function rgbToHex(rgb) {
+    return (
+      '#' +
+      rgb
+        .map((c) => c.toString(16).padStart(2, '0'))
+        .join('')
+    );
+  }
+
+  function copyWithFeedback(btn, text) {
+    if (!navigator.clipboard) return;
+    navigator.clipboard.writeText(text).then(() => {
+      const prev = btn.textContent;
+      btn.textContent = 'Copiado';
+      btn.classList.add('copied');
+      window.setTimeout(() => {
+        btn.textContent = prev;
+        btn.classList.remove('copied');
+      }, 1600);
+    }).catch(() => {});
+  }
+
+  // 1. Copy buttons on static elements
+  document.querySelectorAll('[data-copy-target]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = document.getElementById(btn.getAttribute('data-copy-target'));
+      if (target) copyWithFeedback(btn, target.textContent.trim());
+    });
+  });
+
+  // 2. Story chapter tabs
+  const storyButtons = document.querySelectorAll('[data-chapter]');
+  function renderChapter(key) {
+    const ch = CHAPTERS[key];
+    if (!ch) return;
+    document.getElementById('story-meta').textContent = ch.meta;
+    document.getElementById('story-title').textContent = ch.title;
+    document.getElementById('story-body').textContent = ch.body;
+    document.getElementById('story-before-title').textContent = ch.beforeTitle;
+    document.getElementById('story-before-body').textContent = ch.beforeBody;
+    document.getElementById('story-after-title').textContent = ch.afterTitle;
+    document.getElementById('story-after-body').textContent = ch.afterBody;
+    storyButtons.forEach((b) => b.classList.toggle('active', b.getAttribute('data-chapter') === key));
+  }
+  storyButtons.forEach((btn) => {
+    btn.addEventListener('click', () => renderChapter(btn.getAttribute('data-chapter')));
+  });
+  renderChapter('renascimento');
+
+  // 3. Architecture Code tabs
+  const codeButtons = document.querySelectorAll('[data-code-tab]');
+  const codePre = document.getElementById('arch-code-pre');
+  function renderCodeTab(key) {
+    if (!CODE_SNIPPETS[key] || !codePre) return;
+    codePre.textContent = CODE_SNIPPETS[key];
+    codeButtons.forEach((b) => b.classList.toggle('active', b.getAttribute('data-code-tab') === key));
+  }
+  codeButtons.forEach((btn) => {
+    btn.addEventListener('click', () => renderCodeTab(btn.getAttribute('data-code-tab')));
+  });
+  renderCodeTab('cli');
+
+  // 4. Install OS tabs
+  const osButtons = document.querySelectorAll('[data-os-tab]');
+  const osPre = document.getElementById('install-code-pre');
+  function renderOsTab(key) {
+    if (!INSTALL_SNIPPETS[key] || !osPre) return;
+    osPre.textContent = INSTALL_SNIPPETS[key];
+    osButtons.forEach((b) => b.classList.toggle('active', b.getAttribute('data-os-tab') === key));
+  }
+  osButtons.forEach((btn) => {
+    btn.addEventListener('click', () => renderOsTab(btn.getAttribute('data-os-tab')));
+  });
+  renderOsTab('linux');
+
+  // 5. Interactive Simulator
+  const sim = {
+    running: true,
+    preset: 'cyberpunk',
+    mode: 0,
+    speed: 2.0,
+    freq: 0.5,
+    angle: 45,
+    opacity: 0,
+    quant: 0,
+    matte: 0,
+    useCustomGrad: false,
+    c1: [0, 229, 176],
+    c2: [56, 189, 248],
+    off: [0, 137233, 274466],
+    revealEffect: 'waves',
+    alwaysReveal: false,
+    revealProgress: 0,
+    phase: 0,
+    seed: 2026
+  };
+
+  const elOut = document.getElementById('term-output');
+  const elInput = document.getElementById('term-input');
+  const elMode = document.getElementById('sim-mode');
+  const elPreset = document.getElementById('sim-preset');
+  const elReveal = document.getElementById('sim-reveal');
+  const elAlwaysReveal = document.getElementById('sim-wr');
+  const elSpeed = document.getElementById('sim-speed');
+  const elFreq = document.getElementById('sim-freq');
+  const elAngle = document.getElementById('sim-angle');
+  const elAngleToggle = document.getElementById('sim-angle-on');
+  const elQuant = document.getElementById('sim-quant');
+  const elMatte = document.getElementById('sim-matte');
+  const elUseGrad = document.getElementById('sim-use-grad');
+  const elColor1 = document.getElementById('sim-c1');
+  const elColor2 = document.getElementById('sim-c2');
+  const elCmdOut = document.getElementById('sim-cli-cmd');
+  const btnPause = document.getElementById('sim-toggle-play');
+  const btnReplayReveal = document.getElementById('sim-replay-reveal');
+
+  elInput.value = SAMPLES.banner;
+
+  E.SHADER_MODES.forEach((m) => {
+    const opt = document.createElement('option');
+    opt.value = String(m.id);
+    opt.textContent = m.name;
+    elMode.appendChild(opt);
+  });
+
+  Object.keys(E.PRESETS).forEach((name) => {
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = name;
+    elPreset.appendChild(opt);
+  });
+
+  E.REVEAL_EFFECTS.forEach((name) => {
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = name === 'none' ? 'Sem revelação' : name;
+    elReveal.appendChild(opt);
+  });
+
+  function updateCliPreview() {
+    const flags = [];
+    if (sim.preset !== 'custom') {
+      flags.push(`--preset ${sim.preset}`);
+    } else {
+      flags.push(`-m ${sim.mode}`);
+    }
+    flags.push(`-s ${sim.speed.toFixed(1)}`);
+    flags.push(`-f ${sim.freq.toFixed(1)}`);
+    if (elAngleToggle.checked) flags.push(`-A ${sim.angle}`);
+    if (sim.quant > 0) flags.push(`-q ${sim.quant}`);
+    if (sim.matte > 0) flags.push(`--fo ${sim.matte.toFixed(2)}`);
+    if (sim.useCustomGrad && sim.preset === 'custom') {
+      flags.push(`--c1 "${rgbToHex(sim.c1)}" --c2 "${rgbToHex(sim.c2)}"`);
+    }
+    if (sim.revealEffect !== 'none') flags.push(`-e ${sim.revealEffect}`);
+    if (sim.alwaysReveal) flags.push('-wr');
+    elCmdOut.textContent = `cat banner.txt | tprism ${flags.join(' ')}`;
+  }
+
+  function applyPreset(name) {
+    const p = E.PRESETS[name];
+    if (!p) return;
+    sim.preset = name;
+    sim.mode = p.mode;
+    sim.speed = Number(((p.speed / E.FIXED_ONE) * 10).toFixed(2));
+    sim.freq = Number(((p.freq / E.FIXED_ONE) * 10).toFixed(2));
+    if (p.angle >= 0) {
+      elAngleToggle.checked = true;
+      sim.angle = Math.round(p.angle / E.FIXED_ONE);
+    } else {
+      elAngleToggle.checked = false;
+      sim.angle = 0;
+    }
+    if (p.grad) {
+      sim.useCustomGrad = true;
+      sim.c1 = p.grad[0].slice();
+      sim.c2 = p.grad[1].slice();
+      elUseGrad.checked = true;
+      elColor1.value = rgbToHex(sim.c1);
+      elColor2.value = rgbToHex(sim.c2);
+    } else {
+      sim.useCustomGrad = false;
+      sim.off = p.off ? p.off.slice() : [0, 137233, 274466];
+      elUseGrad.checked = false;
+    }
+
+    elPreset.value = name;
+    elMode.value = String(sim.mode);
+    elSpeed.value = String(Math.min(10, Math.max(0.2, sim.speed)));
+    elFreq.value = String(Math.min(10, Math.max(0.2, sim.freq)));
+    elAngle.value = String(sim.angle);
+    syncLabels();
+    updateCliPreview();
+  }
+
+  function syncLabels() {
+    document.getElementById('val-speed').textContent = sim.speed.toFixed(1);
+    document.getElementById('val-freq').textContent = sim.freq.toFixed(1);
+    document.getElementById('val-angle').textContent = elAngleToggle.checked ? `${sim.angle}°` : 'desl.';
+    document.getElementById('val-quant').textContent = sim.quant === 0 ? '24-bit' : `q=${sim.quant}`;
+    document.getElementById('val-matte').textContent = sim.matte.toFixed(2);
+  }
+
+  function readControlsToCustom() {
+    sim.preset = 'custom';
+    sim.mode = parseInt(elMode.value, 10) || 0;
+    sim.speed = parseFloat(elSpeed.value) || 2.0;
+    sim.freq = parseFloat(elFreq.value) || 3.0;
+    sim.angle = parseInt(elAngle.value, 10) || 0;
+    sim.quant = parseInt(elQuant.value, 10) || 0;
+    sim.matte = parseFloat(elMatte.value) || 0;
+    sim.useCustomGrad = elUseGrad.checked;
+    sim.c1 = hexToRgb(elColor1.value);
+    sim.c2 = hexToRgb(elColor2.value);
+    syncLabels();
+    updateCliPreview();
+  }
+
+  elPreset.addEventListener('change', () => applyPreset(elPreset.value));
+  elMode.addEventListener('change', readControlsToCustom);
+  elSpeed.addEventListener('input', () => {
+    sim.speed = parseFloat(elSpeed.value) || 2.0;
+    syncLabels();
+    updateCliPreview();
+  });
+  elFreq.addEventListener('input', () => {
+    sim.freq = parseFloat(elFreq.value) || 3.0;
+    syncLabels();
+    updateCliPreview();
+  });
+  elAngle.addEventListener('input', () => {
+    elAngleToggle.checked = true;
+    sim.angle = parseInt(elAngle.value, 10) || 0;
+    syncLabels();
+    updateCliPreview();
+  });
+  elAngleToggle.addEventListener('change', () => {
+    syncLabels();
+    updateCliPreview();
+  });
+  elQuant.addEventListener('input', () => {
+    sim.quant = parseInt(elQuant.value, 10) || 0;
+    syncLabels();
+    updateCliPreview();
+  });
+  elMatte.addEventListener('input', () => {
+    sim.matte = parseFloat(elMatte.value) || 0;
+    syncLabels();
+    updateCliPreview();
+  });
+  elUseGrad.addEventListener('change', readControlsToCustom);
+  elColor1.addEventListener('input', () => {
+    elUseGrad.checked = true;
+    readControlsToCustom();
+  });
+  elColor2.addEventListener('input', () => {
+    elUseGrad.checked = true;
+    readControlsToCustom();
+  });
+
+  elReveal.addEventListener('change', () => {
+    sim.revealEffect = elReveal.value;
+    sim.revealProgress = 0;
+    updateCliPreview();
+  });
+
+  elAlwaysReveal.addEventListener('change', () => {
+    sim.alwaysReveal = elAlwaysReveal.checked;
+    if (sim.alwaysReveal && sim.revealEffect === 'none') {
+      sim.revealEffect = 'waves';
+      elReveal.value = 'waves';
+    }
+    sim.revealProgress = 0;
+    updateCliPreview();
+  });
+
+  btnReplayReveal.addEventListener('click', () => {
+    if (sim.revealEffect === 'none') {
+      sim.revealEffect = 'waves';
+      elReveal.value = 'waves';
+    }
+    sim.revealProgress = 0;
+    sim.seed = (sim.seed + 137) >>> 0;
+    updateCliPreview();
+    if (!sim.running) renderNow();
+  });
+
+  btnPause.addEventListener('click', () => {
+    sim.running = !sim.running;
+    btnPause.textContent = sim.running ? 'Pausar' : 'Continuar';
+    btnPause.classList.toggle('active', !sim.running);
+  });
+
+  document.querySelectorAll('[data-sample]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const k = btn.getAttribute('data-sample');
+      if (SAMPLES[k]) {
+        elInput.value = SAMPLES[k];
+        sim.revealProgress = 0;
+        if (!sim.running) renderNow();
+      }
+    });
+  });
+
+  function renderNow() {
+    const state = {
+      mode: sim.mode,
+      phase: sim.phase | 0,
+      freqFixed: Math.round((sim.freq / 10) * E.FIXED_ONE),
+      angleFixed: elAngleToggle.checked ? (sim.angle << 16) : -E.FIXED_ONE,
+      opacityFixed: 0,
+      quant: sim.quant,
+      matte: sim.matte,
+      useCustomGrad: sim.useCustomGrad,
+      c1: sim.c1,
+      c2: sim.c2,
+      off: sim.off,
+      revealEffect: sim.revealEffect,
+      revealProgress: sim.revealProgress,
+      seed: sim.seed
+    };
+    elOut.innerHTML = E.renderHtmlFrame(elInput.value || 'Termprism', state);
+  }
+
+  let lastTs = performance.now();
+  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (prefersReduced) {
+    sim.running = false;
+    sim.revealProgress = 1;
+    btnPause.textContent = 'Continuar';
+  }
+
+  applyPreset('cyberpunk');
+  elReveal.value = 'waves';
+  updateCliPreview();
+  renderNow();
+
+  function tick(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+    lastTs = now;
+    if (sim.running) {
+      const speedFixed = (sim.speed / 10) * E.FIXED_ONE;
+      sim.phase = (sim.phase + Math.round(speedFixed * dt * 16)) | 0;
+      if (sim.revealEffect !== 'none') {
+        const revSpeed = Math.max(0.35, sim.speed * 0.25);
+        sim.revealProgress += dt * revSpeed;
+        if (sim.revealProgress > 1.35) {
+          if (sim.alwaysReveal) {
+            sim.revealProgress = 0;
+            sim.seed = (sim.seed + 19) >>> 0;
+          } else {
+            sim.revealProgress = 1;
+          }
+        }
+      }
+      renderNow();
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();

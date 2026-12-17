@@ -1,5 +1,5 @@
 /*
- * NeonX — Terminal Shader Engine
+ * Termprism — Terminal Shader Engine
  * Copyright (C) 2026  inrryoff
  *
  * This program is free software: you can redistribute it and/or modify
@@ -21,12 +21,12 @@
 
 #include <stdint.h>
 #include <stdbool.h>
-#include "neonx.h"
+#include "termprism.h"
 #include "reveal.h"
 
 #define MAX_RENDER_THREADS 64
 
-struct neonx_options {
+struct termprism_options {
     ColorMode color_mode;
     bool static_mode;
     bool stream_mode;
@@ -60,9 +60,9 @@ struct neonx_options {
     const char *input_file;
 };
 
-void load_input_data(struct neonx_options *opts, Content *content_ptr);
-int run_stream_mode(const struct neonx_options *opts, Content *content_ptr);
-int run_buffered_mode(const struct neonx_options *opts, Content *content_ptr);
+void load_input_data(struct termprism_options *opts, Content *content_ptr);
+int run_stream_mode(const struct termprism_options *opts, Content *content_ptr);
+int run_buffered_mode(const struct termprism_options *opts, Content *content_ptr);
 void cleanup_and_exit(Content *content_ptr, int exit_code);
 
 #endif

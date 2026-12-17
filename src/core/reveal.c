@@ -1,5 +1,5 @@
 /*
- * NeonX — Terminal Shader Engine
+ * Termprism — Terminal Shader Engine
  * Copyright (C) 2026  inrryoff
  *
  * This program is free software: you can redistribute it and/or modify
@@ -16,7 +16,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "neonx.h"
+#include "termprism.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -127,7 +127,7 @@ static void init_waves_schedule(RevealEngine *eng) {
     for (int y = 0; y < eng->rows; y++) {
         size_t len = eng->row_lens[y];
         int32_t wave_arg = (int32_t)(((uint32_t)y * 29491U) + (eng->rng_seed & 0xFFFFU));
-        int32_t sin_v = neonx_fast_sin_fixed(wave_arg);
+        int32_t sin_v = termprism_fast_sin_fixed(wave_arg);
         int32_t wave_off = (sin_v * 4) / FIXED_ONE;
         for (size_t x = 0; x < len; x++) {
             RevealCell *c = &eng->cells[eng->row_offsets[y] + x];
@@ -281,8 +281,8 @@ static void init_wipe_schedule(RevealEngine *eng) {
     int64_t dy = 128;
     if (eng->angle_fixed >= 0) {
         int32_t rad = FIXED_MUL(eng->angle_fixed, DEG_TO_RAD_FIXED);
-        int32_t c_val = neonx_fast_sin_fixed(rad + FIXED_PI_2);
-        int32_t s_val = neonx_fast_sin_fixed(rad);
+        int32_t c_val = termprism_fast_sin_fixed(rad + FIXED_PI_2);
+        int32_t s_val = termprism_fast_sin_fixed(rad);
         dx = (int64_t)c_val >> 8;
         dy = (int64_t)s_val >> 8;
         if (dx == 0 && dy == 0) dx = 256;
@@ -397,7 +397,7 @@ static void init_expand_schedule(RevealEngine *eng) {
         for (size_t x = 0; x < len; x++) {
             if (!eng->cells[eng->row_offsets[y] + x].is_visible) continue;
             uint32_t adx = (uint32_t)((int)x > cx ? (int)x - cx : cx - (int)x);
-            uint32_t d = neonx_isqrt64((uint64_t)adx * (uint64_t)adx + (uint64_t)ady * (uint64_t)ady);
+            uint32_t d = termprism_isqrt64((uint64_t)adx * (uint64_t)adx + (uint64_t)ady * (uint64_t)ady);
             if (d > max_dist) max_dist = d;
         }
     }
@@ -409,7 +409,7 @@ static void init_expand_schedule(RevealEngine *eng) {
             RevealCell *c = &eng->cells[eng->row_offsets[y] + x];
             if (!c->is_visible) continue;
             uint32_t adx = (uint32_t)((int)x > cx ? (int)x - cx : cx - (int)x);
-            uint32_t d = neonx_isqrt64((uint64_t)adx * (uint64_t)adx + (uint64_t)ady * (uint64_t)ady);
+            uint32_t d = termprism_isqrt64((uint64_t)adx * (uint64_t)adx + (uint64_t)ady * (uint64_t)ady);
             uint32_t start = (uint32_t)(((uint64_t)d * 1150ULL) / (uint64_t)max_dist) + (c->seed & 0x3FU);
             c->start_ms = start;
             c->settle_ms = start + 380U;
@@ -508,7 +508,7 @@ static void init_rings_schedule(RevealEngine *eng) {
         for (size_t x = 0; x < len; x++) {
             if (!eng->cells[eng->row_offsets[y] + x].is_visible) continue;
             uint32_t adx = (uint32_t)((int)x > cx ? (int)x - cx : cx - (int)x);
-            uint32_t d = neonx_isqrt64((uint64_t)adx * (uint64_t)adx + (uint64_t)ady * (uint64_t)ady);
+            uint32_t d = termprism_isqrt64((uint64_t)adx * (uint64_t)adx + (uint64_t)ady * (uint64_t)ady);
             if (d > max_dist) max_dist = d;
         }
     }
@@ -522,7 +522,7 @@ static void init_rings_schedule(RevealEngine *eng) {
             if (!c->is_visible) continue;
             int dx = (int)x - cx;
             uint32_t adx = (uint32_t)(dx >= 0 ? dx : -dx);
-            uint32_t d = neonx_isqrt64((uint64_t)adx * (uint64_t)adx + (uint64_t)ady * (uint64_t)ady);
+            uint32_t d = termprism_isqrt64((uint64_t)adx * (uint64_t)adx + (uint64_t)ady * (uint64_t)ady);
             uint32_t spin = (cell_spin_phase(dx, dy) + d * 48U) & 0xFFU;
             uint32_t start = (uint32_t)(((uint64_t)d * 1120ULL) / (uint64_t)max_dist) + ((spin * 180U) >> 8);
             c->start_ms = start;
@@ -1127,7 +1127,7 @@ static void apply_reveal_tint(uint8_t tint_mode, uint8_t intensity, int *r, int 
     }
 }
 
-void reveal_render_line(const RevealEngine *eng, const NeonxContext *ctx,
+void reveal_render_line(const RevealEngine *eng, const TermprismContext *ctx,
                         int row_y, int32_t y_fixed, int32_t phase, int mode,
                         int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed,
                         RenderDriver *driver) {
@@ -1150,7 +1150,7 @@ void reveal_render_line(const RevealEngine *eng, const NeonxContext *ctx,
         if (vis) {
             int32_t rx = (int32_t)((uint32_t)x << FIXED_SHIFT);
             int r = 0, g = 0, b = 0;
-            neonx_ctx_eval_cell_color(ctx, rx, y_fixed, mode, cx_fixed, cy_fixed, max_dist_fixed, phase, &r, &g, &b);
+            termprism_ctx_eval_cell_color(ctx, rx, y_fixed, mode, cx_fixed, cy_fixed, max_dist_fixed, phase, &r, &g, &b);
             apply_reveal_tint(c->tint_mode, c->intensity, &r, &g, &b);
             if (r < 0) r = 0; else if (r > 255) r = 255;
             if (g < 0) g = 0; else if (g > 255) g = 255;

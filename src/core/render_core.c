@@ -1,5 +1,5 @@
 /*
- * NeonX — Terminal Shader Engine
+ * Termprism — Terminal Shader Engine
  * Copyright (C) 2026  inrryoff
  *
  * This program is free software: you can redistribute it and/or modify
@@ -16,59 +16,59 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "neonx.h"
+#include "termprism.h"
 #include <wchar.h>
 #include <string.h>
 #include <stdio.h>
 
-#define NEONX_CONTEXT_INITIALIZER { \
+#define TERMPRISM_CONTEXT_INITIALIZER { \
     19660, 0, -65536, 0, false, false, 32768, \
     0, 137233, 274466, false, \
     0, 0, 0, 0, 0, 0, \
     0, 0 \
 }
 
-static NeonxContext g_default_ctx = NEONX_CONTEXT_INITIALIZER;
+static TermprismContext g_default_ctx = TERMPRISM_CONTEXT_INITIALIZER;
 
-static void precalc_gradient_angle_ctx(NeonxContext *ctx) {
+static void precalc_gradient_angle_ctx(TermprismContext *ctx) {
     if (ctx->gradient_angle_fixed >= 0) {
         int32_t rad_fixed = (int32_t)(((int64_t)ctx->gradient_angle_fixed * DEG_TO_RAD_FIXED) >> FIXED_SHIFT);
-        ctx->grad_sin_fixed = neonx_fast_sin_fixed(rad_fixed);
-        ctx->grad_cos_fixed = neonx_fast_sin_fixed(neonx_wrap_add(rad_fixed, FIXED_PI_2));
+        ctx->grad_sin_fixed = termprism_fast_sin_fixed(rad_fixed);
+        ctx->grad_cos_fixed = termprism_fast_sin_fixed(termprism_wrap_add(rad_fixed, FIXED_PI_2));
     } else {
         ctx->grad_sin_fixed = 0;
         ctx->grad_cos_fixed = 0;
     }
 }
 
-void neonx_context_init(NeonxContext *ctx) {
+void termprism_context_init(TermprismContext *ctx) {
     if (!ctx) return;
-    static const NeonxContext defaults = NEONX_CONTEXT_INITIALIZER;
+    static const TermprismContext defaults = TERMPRISM_CONTEXT_INITIALIZER;
     *ctx = defaults;
 }
 
-const NeonxContext *neonx_default_context(void) {
+const TermprismContext *termprism_default_context(void) {
     return &g_default_ctx;
 }
 
-void neonx_ctx_set_vertical_opacity(NeonxContext *ctx, bool enabled) {
+void termprism_ctx_set_vertical_opacity(TermprismContext *ctx, bool enabled) {
     if (ctx) ctx->vertical_opacity_enabled = enabled;
 }
 
-void neonx_ctx_set_matte_mode(NeonxContext *ctx, bool enabled) {
+void termprism_ctx_set_matte_mode(TermprismContext *ctx, bool enabled) {
     if (ctx) ctx->matte_mode_enabled = enabled;
 }
 
-void neonx_ctx_set_matte_intensity(NeonxContext *ctx, int32_t intensity) {
+void termprism_ctx_set_matte_intensity(TermprismContext *ctx, int32_t intensity) {
     if (!ctx) return;
     if (intensity < 0) intensity = 0;
     if (intensity > FIXED_ONE) intensity = FIXED_ONE;
     ctx->matte_intensity_fixed = intensity;
 }
 
-void neonx_set_vertical_opacity(bool enabled) { neonx_ctx_set_vertical_opacity(&g_default_ctx, enabled); }
-void neonx_set_matte_mode(bool enabled) { neonx_ctx_set_matte_mode(&g_default_ctx, enabled); }
-void neonx_set_matte_intensity(int32_t intensity) { neonx_ctx_set_matte_intensity(&g_default_ctx, intensity); }
+void termprism_set_vertical_opacity(bool enabled) { termprism_ctx_set_vertical_opacity(&g_default_ctx, enabled); }
+void termprism_set_matte_mode(bool enabled) { termprism_ctx_set_matte_mode(&g_default_ctx, enabled); }
+void termprism_set_matte_intensity(int32_t intensity) { termprism_ctx_set_matte_intensity(&g_default_ctx, intensity); }
 
 static inline int clamp_channel(int v) {
     if (v < 0) return 0;
@@ -84,7 +84,7 @@ static void clamp_rgb(int *r, int *g, int *b) {
 
 void apply_border_opacity_fixed(int32_t x, int32_t y, int32_t cx, int32_t cy, int32_t max_dist, int32_t op, int *r, int *g, int *b) {
     if (op <= 0 || max_dist <= 0) return;
-    uint32_t dist = neonx_dist_pts_u32(x, y, cx, cy);
+    uint32_t dist = termprism_dist_pts_u32(x, y, cx, cy);
     int64_t ratio64 = ((int64_t)dist * FIXED_ONE) / (int64_t)max_dist;
     if (ratio64 > (int64_t)INT32_MAX) ratio64 = (int64_t)INT32_MAX;
     int32_t decay = FIXED_MUL((int32_t)ratio64, op);
@@ -113,35 +113,35 @@ static inline int quantize_channel(int v, int level) {
 }
 
 static int32_t shader_vertical_band(int32_t x, int32_t cx, int32_t phase, int32_t *intensity) {
-    uint64_t diff = neonx_abs_diff_u64(x, cx);
+    uint64_t diff = termprism_abs_diff_u64(x, cx);
     int64_t ratio64 = (cx == 0) ? 0 : (((int64_t)diff * FIXED_ONE) / (int64_t)cx);
     if (ratio64 > (int64_t)FIXED_ONE * 64) ratio64 = (int64_t)FIXED_ONE * 64;
     else if (ratio64 < -(int64_t)FIXED_ONE * 64) ratio64 = -(int64_t)FIXED_ONE * 64;
     int32_t val = FIXED_ONE - FIXED_MUL((int32_t)ratio64, 52428);
     *intensity = (val < 13107) ? 13107 : val;
-    return neonx_wrap_add(phase, FIXED_MUL(x, 6553));
+    return termprism_wrap_add(phase, FIXED_MUL(x, 6553));
 }
 
 static int32_t shader_horizontal_band(int32_t y, int32_t cy, int32_t phase, int32_t *intensity) {
-    uint64_t diff = neonx_abs_diff_u64(y, cy);
+    uint64_t diff = termprism_abs_diff_u64(y, cy);
     int64_t ratio64 = (cy == 0) ? 0 : (((int64_t)diff * FIXED_ONE) / (int64_t)cy);
     if (ratio64 > (int64_t)FIXED_ONE * 64) ratio64 = (int64_t)FIXED_ONE * 64;
     else if (ratio64 < -(int64_t)FIXED_ONE * 64) ratio64 = -(int64_t)FIXED_ONE * 64;
     int32_t val = FIXED_ONE - FIXED_MUL((int32_t)ratio64, 45875);
     *intensity = (val < 19660) ? 19660 : val;
-    return neonx_wrap_add(phase, FIXED_MUL(y, 13107));
+    return termprism_wrap_add(phase, FIXED_MUL(y, 13107));
 }
 
 static int32_t compute_shader_low_modes(int32_t x, int32_t y, int mode, int32_t cx, int32_t cy, int32_t phase, int32_t *intensity) {
     switch (mode) {
     case 1: return shader_sunset_fixed(x, y, phase);
     case 2: return phase;
-    case 3: return neonx_wrap_add(y >> 1, phase);
+    case 3: return termprism_wrap_add(y >> 1, phase);
     case 4: return shader_waves_fixed(x, y, phase);
     case 5: {
-        uint32_t dist_u = neonx_dist_pts_u32(x, y, cx, cy);
+        uint32_t dist_u = termprism_dist_pts_u32(x, y, cx, cy);
         int32_t dist_i = (dist_u > (uint32_t)INT32_MAX) ? INT32_MAX : (int32_t)dist_u;
-        return neonx_wrap_sub(dist_i, phase);
+        return termprism_wrap_sub(dist_i, phase);
     }
     case 6: return shader_plasma_fixed(x, y, phase);
     case 7: return shader_vertical_band(x, cx, phase, intensity);
@@ -153,43 +153,43 @@ static int32_t compute_shader_high_modes(int32_t x, int32_t y, int mode, int32_t
     switch (mode) {
     case 9:
         *intensity = ((x >> FIXED_SHIFT) % 2 == 0) ? FIXED_ONE : 39321;
-        return neonx_wrap_add(phase, FIXED_MUL(x, 6553));
+        return termprism_wrap_add(phase, FIXED_MUL(x, 6553));
     case 10: return shader_matrix_fixed(x, y, phase, intensity);
     case 11: return shader_pulse_fixed(x, y, cx, cy, phase, intensity);
     case 12: return shader_tunnel_fixed(x, y, cx, cy, phase);
     case 13: return shader_diamond_fixed(x, y, cx, cy, phase);
     case 14: return shader_turbulence_fixed(x, y, phase);
     case 15: return shader_scanline_fixed(x, y, phase, intensity);
-    default: return neonx_wrap_add3(phase, FIXED_MUL(x, 13107), FIXED_MUL(y, 6553));
+    default: return termprism_wrap_add3(phase, FIXED_MUL(x, 13107), FIXED_MUL(y, 6553));
     }
 }
 
-static void sample_raw_palette(const NeonxContext *ctx, int32_t base_phase, int *raw_r, int *raw_g, int *raw_b) {
+static void sample_raw_palette(const TermprismContext *ctx, int32_t base_phase, int *raw_r, int *raw_g, int *raw_b) {
     if (ctx->custom_gradient_enabled) {
-        int32_t s = neonx_fast_sin_fixed(base_phase);
+        int32_t s = termprism_fast_sin_fixed(base_phase);
         int32_t t = (s + FIXED_ONE) >> 1;
         *raw_r = (int)(((int64_t)ctx->color1_r * (FIXED_ONE - t) + (int64_t)ctx->color2_r * t) >> FIXED_SHIFT);
         *raw_g = (int)(((int64_t)ctx->color1_g * (FIXED_ONE - t) + (int64_t)ctx->color2_g * t) >> FIXED_SHIFT);
         *raw_b = (int)(((int64_t)ctx->color1_b * (FIXED_ONE - t) + (int64_t)ctx->color2_b * t) >> FIXED_SHIFT);
         return;
     }
-    int32_t sin_r = neonx_fast_sin_fixed(neonx_wrap_add(base_phase, ctx->phase_off_r));
-    int32_t sin_g = neonx_fast_sin_fixed(neonx_wrap_add(base_phase, ctx->phase_off_g));
-    int32_t sin_b = neonx_fast_sin_fixed(neonx_wrap_add(base_phase, ctx->phase_off_b));
+    int32_t sin_r = termprism_fast_sin_fixed(termprism_wrap_add(base_phase, ctx->phase_off_r));
+    int32_t sin_g = termprism_fast_sin_fixed(termprism_wrap_add(base_phase, ctx->phase_off_g));
+    int32_t sin_b = termprism_fast_sin_fixed(termprism_wrap_add(base_phase, ctx->phase_off_b));
     *raw_r = ((sin_r * 127) >> FIXED_SHIFT) + 128;
     *raw_g = ((sin_g * 127) >> FIXED_SHIFT) + 128;
     *raw_b = ((sin_b * 127) >> FIXED_SHIFT) + 128;
 }
 
-void neonx_ctx_get_color(const NeonxContext *ctx, int32_t x, int32_t y, int mode, int32_t cx, int32_t cy, int32_t phase, int *r, int *g, int *b) {
-    const NeonxContext *c = ctx ? ctx : &g_default_ctx;
+void termprism_ctx_get_color(const TermprismContext *ctx, int32_t x, int32_t y, int mode, int32_t cx, int32_t cy, int32_t phase, int *r, int *g, int *b) {
+    const TermprismContext *c = ctx ? ctx : &g_default_ctx;
     int32_t intensity = FIXED_ONE;
     int32_t p = (mode >= 1 && mode <= 8)
         ? compute_shader_low_modes(x, y, mode, cx, cy, phase, &intensity)
         : compute_shader_high_modes(x, y, mode, cx, cy, phase, &intensity);
 
     if (c->gradient_angle_fixed >= 0) {
-        p = neonx_wrap_add3(p, FIXED_MUL(c->grad_cos_fixed, x), FIXED_MUL(c->grad_sin_fixed, y));
+        p = termprism_wrap_add3(p, FIXED_MUL(c->grad_cos_fixed, x), FIXED_MUL(c->grad_sin_fixed, y));
     }
 
     int32_t base_phase = FIXED_MUL(c->freq_fixed, p);
@@ -213,39 +213,39 @@ void neonx_ctx_get_color(const NeonxContext *ctx, int32_t x, int32_t y, int mode
     }
 }
 
-void neonx_get_color(int32_t x, int32_t y, int mode, int32_t cx, int32_t cy, int32_t phase, int *r, int *g, int *b) {
-    neonx_ctx_get_color(&g_default_ctx, x, y, mode, cx, cy, phase, r, g, b);
+void termprism_get_color(int32_t x, int32_t y, int mode, int32_t cx, int32_t cy, int32_t phase, int *r, int *g, int *b) {
+    termprism_ctx_get_color(&g_default_ctx, x, y, mode, cx, cy, phase, r, g, b);
 }
 
-void neonx_ctx_set_frequency(NeonxContext *ctx, int32_t freq) {
+void termprism_ctx_set_frequency(TermprismContext *ctx, int32_t freq) {
     if (ctx) ctx->freq_fixed = freq;
 }
 
-void neonx_ctx_set_gradient_angle(NeonxContext *ctx, int32_t angle) {
+void termprism_ctx_set_gradient_angle(TermprismContext *ctx, int32_t angle) {
     if (!ctx) return;
     ctx->gradient_angle_fixed = angle;
     precalc_gradient_angle_ctx(ctx);
 }
 
-void neonx_ctx_set_opacity(NeonxContext *ctx, int32_t op) {
+void termprism_ctx_set_opacity(TermprismContext *ctx, int32_t op) {
     if (!ctx) return;
     if (op < 0) op = 0;
     if (op > FIXED_ONE) op = FIXED_ONE;
     ctx->opacity_fixed = op;
 }
 
-void neonx_ctx_set_quantization_level(NeonxContext *ctx, int level) {
+void termprism_ctx_set_quantization_level(TermprismContext *ctx, int level) {
     if (!ctx) return;
     if (level < 0) level = 0;
     if (level > 5) level = 5;
     ctx->quantization_level = level;
 }
 
-void neonx_ctx_set_quantization(NeonxContext *ctx, bool enable) {
-    neonx_ctx_set_quantization_level(ctx, enable ? 2 : 0);
+void termprism_ctx_set_quantization(TermprismContext *ctx, bool enable) {
+    termprism_ctx_set_quantization_level(ctx, enable ? 2 : 0);
 }
 
-void neonx_ctx_set_palette_offsets(NeonxContext *ctx, int32_t off_r, int32_t off_g, int32_t off_b) {
+void termprism_ctx_set_palette_offsets(TermprismContext *ctx, int32_t off_r, int32_t off_g, int32_t off_b) {
     if (!ctx) return;
     ctx->phase_off_r = off_r;
     ctx->phase_off_g = off_g;
@@ -253,7 +253,7 @@ void neonx_ctx_set_palette_offsets(NeonxContext *ctx, int32_t off_r, int32_t off
     ctx->custom_gradient_enabled = false;
 }
 
-void neonx_ctx_reset_palette(NeonxContext *ctx) {
+void termprism_ctx_reset_palette(TermprismContext *ctx) {
     if (!ctx) return;
     ctx->phase_off_r = 0;
     ctx->phase_off_g = 137233;
@@ -261,7 +261,7 @@ void neonx_ctx_reset_palette(NeonxContext *ctx) {
     ctx->custom_gradient_enabled = false;
 }
 
-void neonx_ctx_set_custom_gradient(NeonxContext *ctx, int r1, int g1, int b1, int r2, int g2, int b2) {
+void termprism_ctx_set_custom_gradient(TermprismContext *ctx, int r1, int g1, int b1, int r2, int g2, int b2) {
     if (!ctx) return;
     ctx->color1_r = clamp_channel(r1);
     ctx->color1_g = clamp_channel(g1);
@@ -272,14 +272,14 @@ void neonx_ctx_set_custom_gradient(NeonxContext *ctx, int r1, int g1, int b1, in
     ctx->custom_gradient_enabled = true;
 }
 
-void neonx_set_frequency(int32_t freq) { neonx_ctx_set_frequency(&g_default_ctx, freq); }
-void neonx_set_gradient_angle(int32_t angle) { neonx_ctx_set_gradient_angle(&g_default_ctx, angle); }
-void neonx_set_opacity(int32_t op) { neonx_ctx_set_opacity(&g_default_ctx, op); }
-void neonx_set_quantization_level(int level) { neonx_ctx_set_quantization_level(&g_default_ctx, level); }
-void neonx_set_quantization(bool enable) { neonx_ctx_set_quantization(&g_default_ctx, enable); }
-void neonx_set_palette_offsets(int32_t off_r, int32_t off_g, int32_t off_b) { neonx_ctx_set_palette_offsets(&g_default_ctx, off_r, off_g, off_b); }
-void neonx_reset_palette(void) { neonx_ctx_reset_palette(&g_default_ctx); }
-void neonx_set_custom_gradient(int r1, int g1, int b1, int r2, int g2, int b2) { neonx_ctx_set_custom_gradient(&g_default_ctx, r1, g1, b1, r2, g2, b2); }
+void termprism_set_frequency(int32_t freq) { termprism_ctx_set_frequency(&g_default_ctx, freq); }
+void termprism_set_gradient_angle(int32_t angle) { termprism_ctx_set_gradient_angle(&g_default_ctx, angle); }
+void termprism_set_opacity(int32_t op) { termprism_ctx_set_opacity(&g_default_ctx, op); }
+void termprism_set_quantization_level(int level) { termprism_ctx_set_quantization_level(&g_default_ctx, level); }
+void termprism_set_quantization(bool enable) { termprism_ctx_set_quantization(&g_default_ctx, enable); }
+void termprism_set_palette_offsets(int32_t off_r, int32_t off_g, int32_t off_b) { termprism_ctx_set_palette_offsets(&g_default_ctx, off_r, off_g, off_b); }
+void termprism_reset_palette(void) { termprism_ctx_reset_palette(&g_default_ctx); }
+void termprism_set_custom_gradient(int r1, int g1, int b1, int r2, int g2, int b2) { termprism_ctx_set_custom_gradient(&g_default_ctx, r1, g1, b1, r2, g2, b2); }
 
 static void render_uncolored_line(const wchar_t *line, size_t line_len, RenderDriver *driver) {
     for (size_t x = 0; x < line_len; x++) {
@@ -287,7 +287,7 @@ static void render_uncolored_line(const wchar_t *line, size_t line_len, RenderDr
     }
 }
 
-static void apply_matte_filter(const NeonxContext *ctx, int *r, int *g, int *b) {
+static void apply_matte_filter(const TermprismContext *ctx, int *r, int *g, int *b) {
     int32_t factor = FIXED_ONE - ctx->matte_intensity_fixed;
     if (factor < 0) factor = 0;
     if (factor > FIXED_ONE) factor = FIXED_ONE;
@@ -296,14 +296,14 @@ static void apply_matte_filter(const NeonxContext *ctx, int *r, int *g, int *b) 
     *b = (int)(((int64_t)(*b) * factor) >> FIXED_SHIFT) + ((10 * (FIXED_ONE - factor)) >> FIXED_SHIFT);
 }
 
-static void apply_line_opacity(const NeonxContext *ctx, int32_t rx, int32_t ry,
+static void apply_line_opacity(const TermprismContext *ctx, int32_t rx, int32_t ry,
                                int32_t cx_fixed, int32_t cy_fixed,
                                int32_t max_dist_fixed, int *r, int *g, int *b) {
     if (!ctx->vertical_opacity_enabled) {
         apply_border_opacity_fixed(rx, 0, cx_fixed, 0, max_dist_fixed, ctx->opacity_fixed, r, g, b);
         return;
     }
-    uint64_t dy = neonx_abs_diff_u64(ry, cy_fixed);
+    uint64_t dy = termprism_abs_diff_u64(ry, cy_fixed);
     int64_t ratio64 = (max_dist_fixed > 0) ? (((int64_t)dy * FIXED_ONE) / (int64_t)max_dist_fixed) : 0;
     if (ratio64 > (int64_t)INT32_MAX / 2) ratio64 = (int64_t)INT32_MAX / 2;
     int32_t decay = FIXED_MUL((int32_t)(ratio64 * 2), ctx->opacity_fixed);
@@ -318,10 +318,10 @@ static inline bool is_visible_cell(wchar_t ch) {
     return ch != L' ' && ch != L'\t' && ch != L'\r' && ch != L'\n';
 }
 
-void neonx_ctx_eval_cell_color(const NeonxContext *ctx, int32_t rx, int32_t ry, int mode, int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed, int32_t phase, int *r, int *g, int *b) {
-    const NeonxContext *c = ctx ? ctx : &g_default_ctx;
+void termprism_ctx_eval_cell_color(const TermprismContext *ctx, int32_t rx, int32_t ry, int mode, int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed, int32_t phase, int *r, int *g, int *b) {
+    const TermprismContext *c = ctx ? ctx : &g_default_ctx;
     int rr = 0, gg = 0, bb = 0;
-    neonx_ctx_get_color(c, rx, ry, mode, cx_fixed, cy_fixed, phase, &rr, &gg, &bb);
+    termprism_ctx_get_color(c, rx, ry, mode, cx_fixed, cy_fixed, phase, &rr, &gg, &bb);
 
     if (c->matte_mode_enabled) {
         apply_matte_filter(c, &rr, &gg, &bb);
@@ -335,20 +335,20 @@ void neonx_ctx_eval_cell_color(const NeonxContext *ctx, int32_t rx, int32_t ry, 
     *b = bb;
 }
 
-void neonx_ctx_render_line(const NeonxContext *ctx, wchar_t *line, size_t line_len, int32_t y_fixed, int32_t phase, int mode, int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed, RenderDriver *driver) {
+void termprism_ctx_render_line(const TermprismContext *ctx, wchar_t *line, size_t line_len, int32_t y_fixed, int32_t phase, int mode, int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed, RenderDriver *driver) {
     if (!line || !driver) return;
     if (driver->color_mode == COLOR_NONE) {
         render_uncolored_line(line, line_len, driver);
         return;
     }
 
-    const NeonxContext *c = ctx ? ctx : &g_default_ctx;
+    const TermprismContext *c = ctx ? ctx : &g_default_ctx;
     int last_r = -1, last_g = -1, last_b = -1;
 
     for (size_t x = 0; x < line_len; x++) {
         int32_t rx = (int32_t)((uint32_t)x << FIXED_SHIFT);
         int r = 0, g = 0, b = 0;
-        neonx_ctx_eval_cell_color(c, rx, y_fixed, mode, cx_fixed, cy_fixed, max_dist_fixed, phase, &r, &g, &b);
+        termprism_ctx_eval_cell_color(c, rx, y_fixed, mode, cx_fixed, cy_fixed, max_dist_fixed, phase, &r, &g, &b);
 
         if (is_visible_cell(line[x]) && (r != last_r || g != last_g || b != last_b)) {
             driver->set_color(driver, r, g, b);
@@ -359,6 +359,6 @@ void neonx_ctx_render_line(const NeonxContext *ctx, wchar_t *line, size_t line_l
     driver->reset_color(driver);
 }
 
-void neonx_render_line(wchar_t *line, size_t line_len, int32_t y_fixed, int32_t phase, int mode, int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed, RenderDriver *driver) {
-    neonx_ctx_render_line(&g_default_ctx, line, line_len, y_fixed, phase, mode, cx_fixed, cy_fixed, max_dist_fixed, driver);
+void termprism_render_line(wchar_t *line, size_t line_len, int32_t y_fixed, int32_t phase, int mode, int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed, RenderDriver *driver) {
+    termprism_ctx_render_line(&g_default_ctx, line, line_len, y_fixed, phase, mode, cx_fixed, cy_fixed, max_dist_fixed, driver);
 }

@@ -1,5 +1,5 @@
 /*
- * NeonX — Terminal Shader Engine
+ * Termprism — Terminal Shader Engine
  * Copyright (C) 2026  inrryoff
  *
  * This program is free software: you can redistribute it and/or modify
@@ -22,7 +22,7 @@
 #define _XOPEN_SOURCE 700
 #define _DEFAULT_SOURCE
 
-#include "neonx.h"
+#include "termprism.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -214,7 +214,7 @@ static size_t decode_utf8_seq(const uint8_t *p, size_t avail, uint32_t *out_cp) 
     return len;
 }
 
-void load_input_data(struct neonx_options *opts, Content *content_ptr) {
+void load_input_data(struct termprism_options *opts, Content *content_ptr) {
     g_tty_escapes_active = (opts->color_mode != COLOR_NONE);
 
 #ifdef _WIN32
@@ -743,9 +743,9 @@ typedef struct {
     bool stream_mode;
     RenderSlice slices[MAX_RENDER_THREADS];
 
-    const struct neonx_options *opts;
+    const struct termprism_options *opts;
     const Content *content;
-    NeonxContext render_ctx;
+    TermprismContext render_ctx;
     const RevealEngine *reveal_eng;
     int line_base;
     int32_t phase;
@@ -778,8 +778,8 @@ typedef struct {
     int slice_idx;
 } WorkerArg;
 
-static void render_slice_range(RenderSlice *slice, const struct neonx_options *opts,
-                               const NeonxContext *render_ctx,
+static void render_slice_range(RenderSlice *slice, const struct termprism_options *opts,
+                               const TermprismContext *render_ctx,
                                const RevealEngine *reveal_eng,
                                const Content *content, int32_t phase,
                                int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed) {
@@ -800,7 +800,7 @@ static void render_slice_range(RenderSlice *slice, const struct neonx_options *o
             reveal_render_line(reveal_eng, render_ctx, y, y_fixed, phase, opts->anim_mode,
                                cx_fixed, cy_fixed, max_dist_fixed, &driver);
         } else {
-            neonx_ctx_render_line(render_ctx, line, line_len, y_fixed, phase, opts->anim_mode,
+            termprism_ctx_render_line(render_ctx, line, line_len, y_fixed, phase, opts->anim_mode,
                                   cx_fixed, cy_fixed, max_dist_fixed, &driver);
         }
         if (use_ansi) {
@@ -811,8 +811,8 @@ static void render_slice_range(RenderSlice *slice, const struct neonx_options *o
     }
 }
 
-static void render_stream_slice_range(RenderSlice *slice, const struct neonx_options *opts,
-                                      const NeonxContext *render_ctx,
+static void render_stream_slice_range(RenderSlice *slice, const struct termprism_options *opts,
+                                      const TermprismContext *render_ctx,
                                       const Content *content, int line_base,
                                       int32_t base_phase, int32_t speed_fixed) {
     slice->out.len = 0;
@@ -825,11 +825,11 @@ static void render_stream_slice_range(RenderSlice *slice, const struct neonx_opt
         size_t len = content->line_lens[k];
         int32_t y_fixed = (int32_t)(line_base + k) << FIXED_SHIFT;
         int32_t cx_fixed = ((int32_t)len << FIXED_SHIFT) >> 1;
-        int32_t max_dist_fixed = neonx_fast_dist_fixed(cx_fixed, cy_fixed);
+        int32_t max_dist_fixed = termprism_fast_dist_fixed(cx_fixed, cy_fixed);
         int32_t phase_k = (int32_t)(((uint32_t)base_phase +
                                      (uint32_t)k * (uint32_t)speed_fixed) & 0x7FFFFFFFU);
 
-        neonx_ctx_render_line(render_ctx, line, len, y_fixed, phase_k, opts->anim_mode,
+        termprism_ctx_render_line(render_ctx, line, len, y_fixed, phase_k, opts->anim_mode,
                               cx_fixed, cy_fixed, max_dist_fixed, &driver);
         slice_append_bytes(&slice->out, "\n", 1);
     }
@@ -859,7 +859,7 @@ static void *render_worker_proc(void *raw_arg)
         seen_gen = pool->job_gen;
         int active_slices = pool->active_slices;
         bool stream_mode = pool->stream_mode;
-        const struct neonx_options *opts = pool->opts;
+        const struct termprism_options *opts = pool->opts;
         const Content *content = pool->content;
         int line_base = pool->line_base;
         int32_t phase = pool->phase;
@@ -881,7 +881,7 @@ static void *render_worker_proc(void *raw_arg)
         seen_gen = pool->job_gen;
         int active_slices = pool->active_slices;
         bool stream_mode = pool->stream_mode;
-        const struct neonx_options *opts = pool->opts;
+        const struct termprism_options *opts = pool->opts;
         const Content *content = pool->content;
         int line_base = pool->line_base;
         int32_t phase = pool->phase;
@@ -929,10 +929,10 @@ static void *render_worker_proc(void *raw_arg)
 
 static int detect_cpu_threads(void) {
     int cpus = 1;
-    const char *env_threads = getenv("NEONX_THREADS");
+    const char *env_threads = getenv("TERMPRISM_THREADS");
     if (env_threads && *env_threads) {
         int64_t parsed = 0;
-        if (neonx_str_to_int(env_threads, 1, AUTO_MAX_RENDER_THREADS, &parsed)) {
+        if (termprism_str_to_int(env_threads, 1, AUTO_MAX_RENDER_THREADS, &parsed)) {
             cpus = (int)parsed;
         }
     } else {
@@ -957,7 +957,7 @@ static int detect_cpu_threads(void) {
     return cpus;
 }
 
-static int detect_worker_threads(const struct neonx_options *opts, int line_count) {
+static int detect_worker_threads(const struct termprism_options *opts, int line_count) {
     if (opts && opts->thread_count > 0) {
         int forced = opts->thread_count;
         if (forced > MAX_RENDER_THREADS) forced = MAX_RENDER_THREADS;
@@ -1192,7 +1192,7 @@ static bool ensure_stream_line_slots(Content *c, int *cap, int needed) {
     return true;
 }
 
-static int select_stream_threads(const struct neonx_options *opts, int cpu_cap, int batch_lines, size_t batch_chars) {
+static int select_stream_threads(const struct termprism_options *opts, int cpu_cap, int batch_lines, size_t batch_chars) {
     if (batch_lines <= 1) return 1;
     if (opts->thread_count > 0) {
         int forced = opts->thread_count;
@@ -1213,7 +1213,7 @@ static int select_stream_threads(const struct neonx_options *opts, int cpu_cap, 
 }
 
 static int process_stream_batch(RenderPool *pool, WorkerArg args[MAX_RENDER_THREADS],
-                                const struct neonx_options *opts, const Content *batch,
+                                const struct termprism_options *opts, const Content *batch,
                                 int cpu_cap, int *line_count, int32_t *phase, size_t batch_chars) {
     if (batch->count <= 0) return 0;
 
@@ -1258,7 +1258,7 @@ static int process_stream_batch(RenderPool *pool, WorkerArg args[MAX_RENDER_THRE
     return 0;
 }
 
-int run_stream_mode(const struct neonx_options *opts, Content *content_ptr) {
+int run_stream_mode(const struct termprism_options *opts, Content *content_ptr) {
     bool use_ansi = (opts->color_mode != COLOR_NONE);
     g_tty_escapes_active = use_ansi;
     bool utf8_fast = detect_utf8_locale();
@@ -1273,7 +1273,7 @@ int run_stream_mode(const struct neonx_options *opts, Content *content_ptr) {
     memset(&pool, 0, sizeof(pool));
     pool.stream_mode = true;
     pool.opts = opts;
-    pool.render_ctx = *neonx_default_context();
+    pool.render_ctx = *termprism_default_context();
     WorkerArg args[MAX_RENDER_THREADS];
 
     int line_count = 0;
@@ -1594,7 +1594,7 @@ int run_stream_mode(const struct neonx_options *opts, Content *content_ptr) {
     return exit_status;
 }
 
-int run_buffered_mode(const struct neonx_options *opts, Content *content_ptr) {
+int run_buffered_mode(const struct termprism_options *opts, Content *content_ptr) {
     if (content_ptr->count <= 0) return 0;
 
     g_utf8_fast = detect_utf8_locale();
@@ -1627,11 +1627,11 @@ int run_buffered_mode(const struct neonx_options *opts, Content *content_ptr) {
     pool.num_threads = active_slices;
     pool.active_slices = active_slices;
     pool.opts = opts;
-    pool.render_ctx = *neonx_default_context();
+    pool.render_ctx = *termprism_default_context();
     pool.content = content_ptr;
     pool.cx_fixed = ((int32_t)max_w << FIXED_SHIFT) >> 1;
     pool.cy_fixed = ((int32_t)content_ptr->count << FIXED_SHIFT) >> 1;
-    pool.max_dist_fixed = neonx_fast_dist_fixed(pool.cx_fixed, pool.cy_fixed);
+    pool.max_dist_fixed = termprism_fast_dist_fixed(pool.cx_fixed, pool.cy_fixed);
 
     int base_rows = content_ptr->count / active_slices;
     int extra_rows = content_ptr->count % active_slices;
@@ -1688,7 +1688,7 @@ int run_buffered_mode(const struct neonx_options *opts, Content *content_ptr) {
         if (opts->duration_us > 0 && elapsed_us >= opts->duration_us) {
             break;
         }
-        int32_t phase = neonx_compute_elapsed_phase(opts->phase_fixed, opts->speed_fixed, elapsed_us);
+        int32_t phase = termprism_compute_elapsed_phase(opts->phase_fixed, opts->speed_fixed, elapsed_us);
         pool.phase = phase;
         if (use_reveal) {
             uint64_t v_ms = opts->static_mode

@@ -1,4 +1,4 @@
-name: NeonX Bot
+name: Termprism Bot
 
 on:
   push:
@@ -67,12 +67,12 @@ permissions:
   models: read
 
 concurrency:
-  group: neonx-bot-${{ github.ref }}
+  group: termprism-bot-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   run-bot:
-    name: 🤖 NeonX AI Bot
+    name: 🤖 Termprism AI Bot
     if: >-
       inputs.is_workflow_call == true ||
       github.event_name == 'workflow_dispatch' ||
@@ -166,13 +166,13 @@ jobs:
             fi
           fi
 
-          NOTES_ARTIFACT="neonx-bot-notes-${TAG}"
+          NOTES_ARTIFACT="termprism-bot-notes-${TAG}"
           echo "mode=${MODE}" >> "$GITHUB_OUTPUT"
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "diff_range=${DIFF_RANGE}" >> "$GITHUB_OUTPUT"
           echo "notes_artifact=${NOTES_ARTIFACT}" >> "$GITHUB_OUTPUT"
-          echo "NeonX Bot -> mode=${MODE}, version=${VER}, tag=${TAG}, diff=${DIFF_RANGE:-auto}"
+          echo "Termprism Bot -> mode=${MODE}, version=${VER}, tag=${TAG}, diff=${DIFF_RANGE:-auto}"
 
       - name: 🤖 Executar Análise IA (CHANGELOG & README)
         env:

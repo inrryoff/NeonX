@@ -1,8 +1,8 @@
 #!/bin/bash
-# integration_test.sh - Testes de integração portáteis para NeonX
+# integration_test.sh - Testes de integração portáteis para Termprism
 # Focado em Termux, Linux, macOS e Windows (via Git Bash/MSYS2)
 
-# * NeonX — Terminal Shader Engine
+# * Termprism — Terminal Shader Engine
 # * Copyright (C) 2026  inrryoff
 # *
 # * This program is free software: you can redistribute it and/or modify
@@ -23,7 +23,7 @@ PROJECT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 cd -- "$PROJECT_DIR" || exit 1
 
 BIN_DIR="${BIN_DIR:-./build}"
-PROJECT_NAME="neonx"
+PROJECT_NAME="tprism"
 
 # Cores para saída
 GREEN='\033[0;32m'
@@ -57,7 +57,7 @@ test_cmd() {
     fi
 }
 
-echo -e "${YELLOW}--- Iniciando Testes de Integração NeonX ---${NC}"
+echo -e "${YELLOW}--- Iniciando Testes de Integração Termprism ---${NC}"
 
 # 1. Informações Básicas
 test_cmd "Help flag" "$BIN --help"
@@ -107,8 +107,8 @@ test_cmd "Out-of-range --fo returns error" "! bash -c \"echo 'TEST' | $BIN --fo 
 # 7. Color Modes, Positional File, Gradient Pair e Transição Buffered->Stream sem perda
 test_cmd "Basic color mode (-b) emits 16-color SGR only" "out=\$(printf 'COLOR_BASIC_TEST\n' | $BIN -b -S); echo \"\$out\" | grep -Eq \$'\\033\\[(3|9)[0-7]m' && ! echo \"\$out\" | grep -q \$'\\033\\[38;2;'"
 test_cmd "256 color mode (--256) emits 256-color SGR only" "out=\$(printf 'COLOR_256_TEST\n' | $BIN --256 -S); echo \"\$out\" | grep -q \$'\\033\\[38;5;' && ! echo \"\$out\" | grep -q \$'\\033\\[38;2;'"
-test_cmd "Positional file (neonx banner.txt -S)" "$BIN banner.txt -S --no-ansi | grep -q '.'"
-test_cmd "Missing positional file returns error" "! $BIN __arquivo_inexistente_neonx__.txt -S"
+test_cmd "Positional file (tprism banner.txt -S)" "$BIN banner.txt -S --no-ansi | grep -q '.'"
+test_cmd "Missing positional file returns error" "! $BIN __arquivo_inexistente_termprism__.txt -S"
 test_cmd "Partial --color1 without --color2 returns error" "! bash -c \"echo 'TEST' | $BIN --color1 '#FF0000' -S\""
 test_cmd "Buffered-to-stream fallback (-max-lines 100) preserves all 500 lines" "test \"\$(seq 1 500 | $BIN -max-lines 100 -P 0 --no-ansi 2>/dev/null | wc -l)\" -eq 500 && test \"\$(seq 1 500 | $BIN -max-lines 100 -P 0 --no-ansi 2>/dev/null | sed -n '100p')\" = '100' && test \"\$(seq 1 500 | $BIN -max-lines 100 -P 0 --no-ansi 2>/dev/null | tail -n 1)\" = '500'"
 

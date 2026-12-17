@@ -1,4 +1,4 @@
-name: NeonX Release
+name: Termprism Release
 
 on:
   push:
@@ -37,7 +37,7 @@ permissions:
   models: read
 
 concurrency:
-  group: neonx-release
+  group: termprism-release
   cancel-in-progress: false
 
 jobs:
@@ -195,7 +195,7 @@ jobs:
               ')"
             fi
             {
-              echo "## NeonX ${TAG} (${REL_VERSION})"
+              echo "## Termprism ${TAG} (${REL_VERSION})"
               echo ""
               if [ -n "$BASE_REF" ]; then
                 echo "### Mudanças desde ${BASE_REF}"
@@ -228,26 +228,26 @@ jobs:
         run: |
           echo "Versão esperada: $EXPECTED_VER"
 
-          ./build/neonx_linux-x64 -v --no-ansi | grep -Fq "$EXPECTED_VER"
-          seq 1 200 | ./build/neonx_linux-x64 -S | grep -q "200"
-          readelf -l ./build/neonx_android-arm32 | grep -Fq "/system/bin/linker"
-          readelf -l ./build/neonx_android-arm64 | grep -Fq "/system/bin/linker64"
-          unzip -Z1 bzip/neonx_android-arm32.zip | grep -qx "neonx"
-          unzip -Z1 bzip/neonx_android-arm64.zip | grep -qx "neonx"
+          ./build/tprism_linux-x64 -v --no-ansi | grep -Fq "$EXPECTED_VER"
+          seq 1 200 | ./build/tprism_linux-x64 -S | grep -q "200"
+          readelf -l ./build/tprism_android-arm32 | grep -Fq "/system/bin/linker"
+          readelf -l ./build/tprism_android-arm64 | grep -Fq "/system/bin/linker64"
+          unzip -Z1 bzip/termprism_android-arm32.zip | grep -qx "tprism"
+          unzip -Z1 bzip/termprism_android-arm64.zip | grep -qx "tprism"
           test "$(tr -d '[:space:]' < version.txt)" = "$EXPECTED_VER"
 
           expected_zips=(
-            "bzip/neonx_linux-x64.zip"
-            "bzip/neonx_linux-x86.zip"
-            "bzip/neonx_linux-arm64.zip"
-            "bzip/neonx_linux-arm32.zip"
-            "bzip/neonx_android-arm64.zip"
-            "bzip/neonx_android-arm32.zip"
-            "bzip/neonx_windows-x64.zip"
-            "bzip/neonx_windows-x86.zip"
-            "bzip/neonx_macos-arm64.zip"
-            "bzip/neonx_macos-x64.zip"
-            "bzip/neonx_wasm.zip"
+            "bzip/termprism_linux-x64.zip"
+            "bzip/termprism_linux-x86.zip"
+            "bzip/termprism_linux-arm64.zip"
+            "bzip/termprism_linux-arm32.zip"
+            "bzip/termprism_android-arm64.zip"
+            "bzip/termprism_android-arm32.zip"
+            "bzip/termprism_windows-x64.zip"
+            "bzip/termprism_windows-x86.zip"
+            "bzip/termprism_macos-arm64.zip"
+            "bzip/termprism_macos-x64.zip"
+            "bzip/termprism_wasm.zip"
           )
           for z in "${expected_zips[@]}"; do
             if [ ! -s "$z" ]; then
@@ -263,7 +263,7 @@ jobs:
       - name: 📦 Salvar Artefatos no Workflow
         uses: actions/upload-artifact@v4
         with:
-          name: neonx-release-${{ steps.meta.outputs.version }}
+          name: termprism-release-${{ steps.meta.outputs.version }}
           path: |
             bzip/*.zip
             bzip/SHA256SUMS.txt
@@ -271,12 +271,12 @@ jobs:
       - name: 📝 Salvar Notas Fallback
         uses: actions/upload-artifact@v4
         with:
-          name: neonx-release-notes-${{ steps.meta.outputs.tag }}
+          name: termprism-release-notes-${{ steps.meta.outputs.tag }}
           path: release_notes.md
           retention-days: 5
 
   bot:
-    name: 🤖 NeonX Bot (Release Docs & Changelog)
+    name: 🤖 Termprism Bot (Release Docs & Changelog)
     needs: build
     if: >-
       needs.build.result == 'success' &&
@@ -312,7 +312,7 @@ jobs:
       - name: 📦 Baixar Pacotes da Release
         uses: actions/download-artifact@v4
         with:
-          name: neonx-release-${{ needs.build.outputs.version }}
+          name: termprism-release-${{ needs.build.outputs.version }}
           path: bzip
 
       - name: 📝 Baixar Notas do Bot
@@ -326,7 +326,7 @@ jobs:
         if: needs.bot.result != 'success'
         uses: actions/download-artifact@v4
         with:
-          name: neonx-release-notes-${{ needs.build.outputs.tag }}
+          name: termprism-release-notes-${{ needs.build.outputs.tag }}
           path: .
 
       - name: 🔖 Garantir version.txt e Criar Tag
@@ -359,7 +359,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.build.outputs.tag }}
-          name: NeonX ${{ needs.build.outputs.tag }}
+          name: Termprism ${{ needs.build.outputs.tag }}
           body_path: release_notes.md
           draft: false
           prerelease: false

@@ -1,5 +1,5 @@
 /*
- * NeonX — Terminal Shader Engine
+ * Termprism — Terminal Shader Engine
  * Copyright (C) 2026  inrryoff
  *
  * This program is free software: you can redistribute it and/or modify
@@ -16,12 +16,12 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "neonx.h"
+#include "termprism.h"
 
 int32_t shader_sunset_fixed(int32_t x, int32_t y, int32_t phase) {
-    int32_t p1 = neonx_wrap_add(FIXED_MUL(x, 9830), phase);
-    int32_t p2 = neonx_wrap_add(FIXED_MUL(y, 9830), phase >> 1);
-    return neonx_fast_sin_fixed(p1) + neonx_fast_sin_fixed(p2);
+    int32_t p1 = termprism_wrap_add(FIXED_MUL(x, 9830), phase);
+    int32_t p2 = termprism_wrap_add(FIXED_MUL(y, 9830), phase >> 1);
+    return termprism_fast_sin_fixed(p1) + termprism_fast_sin_fixed(p2);
 }
 
 /*
@@ -37,8 +37,8 @@ static int32_t pseudo_rand(int32_t x, int32_t y, int32_t phase) {
 }
 
 int32_t shader_matrix_fixed(int32_t x, int32_t y, int32_t phase, int32_t *intensity) {
-    int32_t p = neonx_wrap_add3(phase, FIXED_MUL(x, 6553), FIXED_MUL(y, 6553));
-    int32_t pulse = FIXED_MUL(neonx_fast_sin_fixed(FIXED_MUL(phase, 3)), 9830) + 55705;
+    int32_t p = termprism_wrap_add3(phase, FIXED_MUL(x, 6553), FIXED_MUL(y, 6553));
+    int32_t pulse = FIXED_MUL(termprism_fast_sin_fixed(FIXED_MUL(phase, 3)), 9830) + 55705;
     int32_t y_int = y >> FIXED_SHIFT;
     int32_t phase_int = (FIXED_MUL(phase, 5)) >> FIXED_SHIFT;
     int32_t y_mod_int = (y_int - phase_int) % 10;
@@ -51,34 +51,34 @@ int32_t shader_matrix_fixed(int32_t x, int32_t y, int32_t phase, int32_t *intens
 }
 
 int32_t shader_pulse_fixed(int32_t x, int32_t y, int32_t cx, int32_t cy, int32_t phase, int32_t *intensity) {
-    uint32_t dist_u = neonx_dist_pts_u32(x, y, cx, cy);
+    uint32_t dist_u = termprism_dist_pts_u32(x, y, cx, cy);
     int64_t diff = (int64_t)dist_u - (int64_t)phase;
     int32_t p = (int32_t)(uint64_t)diff;
-    int32_t sin_val = neonx_fast_sin_fixed((int32_t)(uint64_t)(diff >> 1));
+    int32_t sin_val = termprism_fast_sin_fixed((int32_t)(uint64_t)(diff >> 1));
     *intensity = (sin_val + FIXED_ONE) >> 1;
     *intensity = FIXED_MUL(*intensity, 52428) + 13107;
     return p;
 }
 
 int32_t shader_waves_fixed(int32_t x, int32_t y, int32_t phase) {
-    return neonx_wrap_add3(
+    return termprism_wrap_add3(
         FIXED_MUL(y, 52428),
-        FIXED_MUL(neonx_fast_sin_fixed(FIXED_MUL(x, 19660)), 196608),
+        FIXED_MUL(termprism_fast_sin_fixed(FIXED_MUL(x, 19660)), 196608),
         phase
     );
 }
 
 int32_t shader_plasma_fixed(int32_t x, int32_t y, int32_t phase) {
-    int32_t py = neonx_wrap_add(FIXED_MUL(y, 13107), FIXED_PI_2);
+    int32_t py = termprism_wrap_add(FIXED_MUL(y, 13107), FIXED_PI_2);
     int32_t wave = FIXED_MUL(
-        FIXED_MUL(neonx_fast_sin_fixed(FIXED_MUL(x, 13107)), neonx_fast_sin_fixed(py)),
+        FIXED_MUL(termprism_fast_sin_fixed(FIXED_MUL(x, 13107)), termprism_fast_sin_fixed(py)),
         655360
     );
-    return neonx_wrap_add(wave, phase);
+    return termprism_wrap_add(wave, phase);
 }
 
 int32_t shader_tunnel_fixed(int32_t x, int32_t y, int32_t cx, int32_t cy, int32_t phase) {
-    uint32_t dist_u = neonx_dist_pts_u32(x, y, cx, cy);
+    uint32_t dist_u = termprism_dist_pts_u32(x, y, cx, cy);
     if (dist_u == 0U) dist_u = 1U;
     int64_t inv = ((int64_t)FIXED_ONE << 14) / (int64_t)dist_u;
     int64_t dx = (int64_t)x - (int64_t)cx;
@@ -91,17 +91,17 @@ int32_t shader_tunnel_fixed(int32_t x, int32_t y, int32_t cx, int32_t cy, int32_
 }
 
 int32_t shader_diamond_fixed(int32_t x, int32_t y, int32_t cx, int32_t cy, int32_t phase) {
-    uint64_t dx = neonx_abs_diff_u64(x, cx);
-    uint64_t dy = neonx_abs_diff_u64(y, cy);
+    uint64_t dx = termprism_abs_diff_u64(x, cx);
+    uint64_t dy = termprism_abs_diff_u64(y, cy);
     uint32_t sum = (uint32_t)(dx + dy);
     return (int32_t)(sum - (uint32_t)phase);
 }
 
 int32_t shader_turbulence_fixed(int32_t x, int32_t y, int32_t phase) {
     int32_t phase2 = (int32_t)((uint32_t)phase << 1);
-    int32_t h1 = neonx_fast_sin_fixed(neonx_wrap_add3(FIXED_MUL(x, 13107), FIXED_MUL(y,  6553), phase));
-    int32_t h2 = neonx_fast_sin_fixed(neonx_wrap_add3(FIXED_MUL(x, 26214), FIXED_MUL(y, 13107), phase2));
-    int32_t h3 = neonx_fast_sin_fixed(neonx_wrap_add3(FIXED_MUL(x,  6553), FIXED_MUL(y, 26214), phase >> 1));
+    int32_t h1 = termprism_fast_sin_fixed(termprism_wrap_add3(FIXED_MUL(x, 13107), FIXED_MUL(y,  6553), phase));
+    int32_t h2 = termprism_fast_sin_fixed(termprism_wrap_add3(FIXED_MUL(x, 26214), FIXED_MUL(y, 13107), phase2));
+    int32_t h3 = termprism_fast_sin_fixed(termprism_wrap_add3(FIXED_MUL(x,  6553), FIXED_MUL(y, 26214), phase >> 1));
     return h1 / 2 + h2 / 4 + h3 / 4;
 }
 
@@ -119,6 +119,6 @@ int32_t shader_scanline_fixed(int32_t x, int32_t y, int32_t phase, int32_t *inte
     } else {
         *intensity = 32768;
     }
-    return neonx_wrap_add(phase, FIXED_MUL(x, 6553));
+    return termprism_wrap_add(phase, FIXED_MUL(x, 6553));
 }
 

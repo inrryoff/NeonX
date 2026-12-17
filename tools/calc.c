@@ -1,5 +1,5 @@
 /*
- * NeonX — Terminal Shader Engine
+ * Termprism — Terminal Shader Engine
  * Copyright (C) 2026  inrryoff
  *
  * This program is free software: you can redistribute it and/or modify
@@ -33,7 +33,7 @@ static void print_swatch(int r, int g, int b) {
 
 static void print_fixed(const char *s) {
     bool ok = false;
-    int32_t f = neonx_str_to_fixed(s, &ok);
+    int32_t f = termprism_str_to_fixed(s, &ok);
     if (!ok) {
         printf("\n  Valor numérico inválido: %s\n\n", s ? s : "(null)");
         return;
@@ -52,7 +52,7 @@ static void print_fixed(const char *s) {
 
 static void print_degrees(const char *s) {
     bool ok = false;
-    int32_t deg_fixed = neonx_str_to_fixed(s, &ok);
+    int32_t deg_fixed = termprism_str_to_fixed(s, &ok);
     if (!ok) {
         printf("\n  Valor em graus inválido: %s\n\n", s ? s : "(null)");
         return;
@@ -135,7 +135,7 @@ static void list_all_palettes(void) {
         for (size_t i = 0; i < NUM_PALETTE; i++) {
             if (strcmp(palette_table[i].family, families[f]) == 0) {
                 int pr, pg, pb;
-                neonx_parse_hex_color(palette_table[i].hex, &pr, &pg, &pb);
+                termprism_parse_hex_color(palette_table[i].hex, &pr, &pg, &pb);
                 printf("    ");
                 print_swatch(pr, pg, pb);
                 printf(" %-14s  %s   off_r=%-7d off_g=%-7d off_b=%d\n",
@@ -168,7 +168,7 @@ static void print_palette(const char *color) {
             for (size_t j = 0; j < NUM_PALETTE; j++) {
                 if (strcmp(palette_table[j].family, palette_table[i].family) == 0) {
                     int pr, pg, pb;
-                    neonx_parse_hex_color(palette_table[j].hex, &pr, &pg, &pb);
+                    termprism_parse_hex_color(palette_table[j].hex, &pr, &pg, &pb);
                     printf("    ");
                     print_swatch(pr, pg, pb);
                     printf(" %s   off_r=%-7d off_g=%-7d off_b=%d\n",
@@ -191,7 +191,7 @@ static void print_palette(const char *color) {
                 found = 1;
             }
             int pr, pg, pb;
-            neonx_parse_hex_color(palette_table[i].hex, &pr, &pg, &pb);
+            termprism_parse_hex_color(palette_table[i].hex, &pr, &pg, &pb);
             printf("    ");
             print_swatch(pr, pg, pb);
             printf(" %s   off_r=%-7d off_g=%-7d off_b=%d\n",
@@ -211,7 +211,7 @@ static void print_palette(const char *color) {
 
 static void print_hex(const char *hex) {
     int r, g, b;
-    if (!neonx_parse_hex_color(hex, &r, &g, &b)) {
+    if (!termprism_parse_hex_color(hex, &r, &g, &b)) {
         printf("\n  Formato inválido. Use: ./calc hex \"#RRGGBB\"\n\n");
         return;
     }
@@ -227,7 +227,7 @@ static void print_hex(const char *hex) {
     int best_dist = INT32_MAX;
     for (size_t i = 0; i < NUM_PALETTE; i++) {
         int pr, pg, pb;
-        neonx_parse_hex_color(palette_table[i].hex, &pr, &pg, &pb);
+        termprism_parse_hex_color(palette_table[i].hex, &pr, &pg, &pb);
         int dr = r - pr, dg = g - pg, db = b - pb;
         int dist = dr*dr + dg*dg + db*db;
         if (dist < best_dist) { best_dist = dist; best = i; }
@@ -249,7 +249,7 @@ static void print_hex(const char *hex) {
 // ── ajuda ──────────────────────────────────────────────────────────────────
 
 static void print_help(void) {
-    printf("\n  calc — Calculadora de Ponto Fixo NeonX\n\n");
+    printf("\n  calc — Calculadora de Ponto Fixo Termprism\n\n");
     printf("  Uso:\n\n");
     printf("    ./calc <valor>              → decimal para Q16.16\n");
     printf("    ./calc <graus> --graus      → graus para campo angle\n");

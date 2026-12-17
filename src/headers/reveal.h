@@ -1,5 +1,5 @@
 /*
- * NeonX — Terminal Shader Engine
+ * Termprism — Terminal Shader Engine
  * Copyright (C) 2026  inrryoff
  *
  * This program is free software: you can redistribute it and/or modify
@@ -125,7 +125,7 @@ void reveal_engine_free(RevealEngine *eng);
 uint64_t reveal_virtual_ms(uint64_t elapsed_us, int32_t speed_fixed);
 void reveal_engine_step(RevealEngine *eng, uint64_t virtual_ms);
 
-void reveal_render_line(const RevealEngine *eng, const NeonxContext *ctx,
+void reveal_render_line(const RevealEngine *eng, const TermprismContext *ctx,
                         int row_y, int32_t y_fixed, int32_t phase, int mode,
                         int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed,
                         RenderDriver *driver);

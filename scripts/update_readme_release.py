@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Automate NeonX release notes, CHANGELOG.md, and README.md using Git diff + GitHub Models (or Gemini fallback)."""
+"""Automate Termprism release notes, CHANGELOG.md, and README.md using Git diff + GitHub Models (or Gemini fallback)."""
 
 from __future__ import annotations
 
@@ -346,7 +346,7 @@ def validate_changelog_markdown(text: str) -> str | None:
 def build_changelog_prompt(version: str, diff_label: str, source_text: str, is_beta: bool = False) -> str:
     kind = "versão beta (pré-lançamento)" if is_beta else "versão oficial"
     return (
-        f"Você é o engenheiro de release responsável pelo CHANGELOG oficial do projeto NeonX (engine de shaders de terminal em C).\n"
+        f"Você é o engenheiro de release responsável pelo CHANGELOG oficial do projeto Termprism (engine de shaders de terminal em C).\n"
         f"Analise o histórico de commits, estatísticas de arquivos e o **diff real de código** referente ao intervalo `{diff_label}` "
         f"para gerar a seção da {kind} **{version}** no `CHANGELOG.md`.\n\n"
         f"Regras obrigatórias:\n"
@@ -366,7 +366,7 @@ def build_update_current_changelog_prompt(
     diff_context: str,
 ) -> str:
     return (
-        f"Você é o bot de documentação do projeto NeonX (engine de shaders de terminal em C).\n"
+        f"Você é o bot de documentação do projeto Termprism (engine de shaders de terminal em C).\n"
         f"Você NÃO está criando uma nova versão. Sua tarefa é **atualizar e enriquecer** a seção existente "
         f"da versão atual **{version}** no `CHANGELOG.md`, mantendo os itens válidos já documentados e "
         f"incorporando as mudanças recentes (documentação, CI/CD, scripts ou código) abaixo.\n\n"
@@ -384,7 +384,7 @@ def build_update_current_changelog_prompt(
 
 def build_readme_prompt(version: str, diff_label: str, source_text: str) -> str:
     return (
-        f"Você é o bot de release do projeto NeonX (engine de shaders de terminal em C).\n"
+        f"Você é o bot de release do projeto Termprism (engine de shaders de terminal em C).\n"
         f"Com base nas mudanças consolidadas da versão **{version}** (`{diff_label}`), "
         f"gere de 1 a 6 tópicos resumidos (preferencialmente 4 a 6 se houver várias mudanças) "
         f"em Português (pt-BR) para a seção 'Novidades da versão' do `README.md`.\n\n"
@@ -426,7 +426,7 @@ def _github_models_generate(prompt: str, token: str, max_tokens: int = 1200) -> 
             headers={
                 "Content-Type": "application/json",
                 "Accept": "application/json",
-                "User-Agent": "NeonX-Release-Bot/1.0",
+                "User-Agent": "Termprism-Release-Bot/1.0",
                 "Authorization": f"Bearer {token}",
             },
             method="POST",
@@ -785,7 +785,7 @@ def update_readme_content(readme_text: str, version: str, bullets: list[str]) ->
 
 
 def _parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Automate NeonX CHANGELOG.md, README.md, and release notes.")
+    parser = argparse.ArgumentParser(description="Automate Termprism CHANGELOG.md, README.md, and release notes.")
     parser.add_argument(
         "--mode",
         choices=["release", "beta", "update-current"],
@@ -879,8 +879,8 @@ def _resolve_tokens(no_ai: bool) -> tuple[str, str]:
         return "", ""
     gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    print(f"[neonx-bot] GitHub Models (GITHUB_TOKEN): {'sim' if gh_token else 'não'}")
-    print(f"[neonx-bot] Gemini API (GEMINI_API_KEY): {'sim' if gemini_key else 'não'}")
+    print(f"[termprism-bot] GitHub Models (GITHUB_TOKEN): {'sim' if gh_token else 'não'}")
+    print(f"[termprism-bot] Gemini API (GEMINI_API_KEY): {'sim' if gemini_key else 'não'}")
     return gh_token, gemini_key
 
 
@@ -903,9 +903,9 @@ def _write_final_outputs(
         kind_label = f" (Beta — {args.version})" if args.mode == "beta" else f" ({args.version})"
         range_line = f"\n> Comparação: `{diff_label}`\n" if ".." in diff_label else "\n"
         Path(args.write_notes).write_text(
-            f"## NeonX {args.tag}{kind_label}\n{range_line}\n{changelog_section}\n", encoding="utf-8"
+            f"## Termprism {args.tag}{kind_label}\n{range_line}\n{changelog_section}\n", encoding="utf-8"
         )
-        print(f"[neonx-bot] Notas atualizadas em {args.write_notes}")
+        print(f"[termprism-bot] Notas atualizadas em {args.write_notes}")
 
 
 def _load_diff_and_notes(
@@ -918,7 +918,7 @@ def _load_diff_and_notes(
         repo_dir, args.diff_range, args.tag, args.tag.lstrip("v"),
         mode=args.mode, has_existing_section=bool(existing_cl_section),
     )
-    print(f"[neonx-bot] Modo: {args.mode} | Versão: {cl_version} | Comparação: {diff_label}")
+    print(f"[termprism-bot] Modo: {args.mode} | Versão: {cl_version} | Comparação: {diff_label}")
 
     diff_context = collect_repo_diff_context(
         repo_dir, base_ref, head_ref, diff_label, include_readme=(args.mode == "update-current")

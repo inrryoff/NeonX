@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# * NeonX — Terminal Shader Engine
+# * Termprism — Terminal Shader Engine
 # * Copyright (C) 2026  inrryoff
 # *
 # * This program is free software: you can redistribute it and/or modify
@@ -17,11 +17,11 @@
 # * along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 # =====================================================
-# NeonX Builder
+# Termprism Builder
 # =====================================================
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-cd -- "$SCRIPT_DIR" || { echo "Erro: não foi possível acessar o diretório do NeonX ($SCRIPT_DIR)." >&2; exit 1; }
+cd -- "$SCRIPT_DIR" || { echo "Erro: não foi possível acessar o diretório do Termprism ($SCRIPT_DIR)." >&2; exit 1; }
 
 if [[ "$OSTYPE" == "msys"* || "$OSTYPE" == "cygwin"* || "$OSTYPE" == "win32"* || "$(uname 2>/dev/null)" == *"MINGW"* ]]; then
     NULL_DEV="NUL"
@@ -81,7 +81,8 @@ CORE_DIR="$SRC_DIR/core"
 TOOLS_DIR="tools"
 OUTPUT_DIR="build"
 ZIP_DIR="bzip"
-PROJECT_NAME="neonx"
+PROJECT_NAME="termprism"
+BIN_NAME="tprism"
 
 BUILD_REPORT_KEYS=()
 BUILD_REPORT_VALUES=()
@@ -104,7 +105,7 @@ update_build_report() {
 
 finish_report() {
     echo -e "\n${CYAN}╔════════════════════════════════════════════════════╗${NC}"
-    echo -e "${CYAN}║             ${YELLOW}RELATÓRIO DE BUILD NEONX${NC}               ${CYAN}║${NC}"
+    echo -e "${CYAN}║           ${YELLOW}RELATÓRIO DE BUILD TERMPRISM${NC}             ${CYAN}║${NC}"
     echo -e "${CYAN}╠════════════════════════════════════════════════════╣${NC}"
     for i in "${!BUILD_REPORT_KEYS[@]}"; do
         local key="${BUILD_REPORT_KEYS[$i]}"
@@ -139,7 +140,7 @@ create_temp_dir() {
     if command -v mktemp &> "$NULL_DEV"; then
         mktemp -d
     else
-        local temp_dir="/tmp/neonx.$$"
+        local temp_dir="/tmp/termprism.$$"
         mkdir -p "$temp_dir"
         echo "$temp_dir"
     fi
@@ -161,8 +162,8 @@ create_zip() {
         [[ -f "${base_path}.js" ]] && cp "${base_path}.js" "$tmp_dir/"
         (cd "$tmp_dir" && zip -q "$zip_name" *) || { rm -rf "$tmp_dir"; return 1; }
     else
-        local internal_bin_name="$PROJECT_NAME"
-        [[ "$is_windows" == "true" ]] && internal_bin_name="${PROJECT_NAME}.exe"
+        local internal_bin_name="$BIN_NAME"
+        [[ "$is_windows" == "true" ]] && internal_bin_name="${BIN_NAME}.exe"
         cp "$binary_path" "$tmp_dir/$internal_bin_name" || { rm -rf "$tmp_dir"; return 1; }
         chmod +x "$tmp_dir/$internal_bin_name" 2> "$NULL_DEV" || true
         (cd "$tmp_dir" && zip -q "$zip_name" *) || { rm -rf "$tmp_dir"; return 1; }
@@ -200,22 +201,22 @@ compile_wasm() {
     local out_wasm="$OUTPUT_DIR/${PROJECT_NAME}.wasm"
     emcc -O2 -s WASM=1 \
       -s EXPORTED_FUNCTIONS='[
-        "_neonx_wasm_init",
-        "_neonx_wasm_get_color",
-        "_neonx_wasm_set_frequency",
-        "_neonx_wasm_set_gradient_angle",
-        "_neonx_wasm_set_opacity",
-        "_neonx_wasm_set_quantization",
-        "_neonx_wasm_set_quantization_level",
-        "_neonx_wasm_set_custom_gradient",
-        "_neonx_wasm_reset_palette",
-        "_neonx_wasm_set_palette_offsets",
-        "_neonx_wasm_set_preset",
-        "_neonx_apply_colors",
-        "_neonx_wasm_render_canvas",
-        "_neonx_wasm_set_vertical_opacity",
-        "_neonx_wasm_set_matte_mode",
-        "_neonx_wasm_set_matte_intensity",
+        "_termprism_wasm_init",
+        "_termprism_wasm_get_color",
+        "_termprism_wasm_set_frequency",
+        "_termprism_wasm_set_gradient_angle",
+        "_termprism_wasm_set_opacity",
+        "_termprism_wasm_set_quantization",
+        "_termprism_wasm_set_quantization_level",
+        "_termprism_wasm_set_custom_gradient",
+        "_termprism_wasm_reset_palette",
+        "_termprism_wasm_set_palette_offsets",
+        "_termprism_wasm_set_preset",
+        "_termprism_apply_colors",
+        "_termprism_wasm_render_canvas",
+        "_termprism_wasm_set_vertical_opacity",
+        "_termprism_wasm_set_matte_mode",
+        "_termprism_wasm_set_matte_intensity",
         "_malloc",
         "_free"
       ]' \
@@ -298,12 +299,12 @@ compile_android_tool() {
         return 1
     fi
 
-    local final_bin="$OUTPUT_DIR/${PROJECT_NAME}_${label}"
+    local final_bin="$OUTPUT_DIR/${BIN_NAME}_${label}"
     local obj_math="$OUTPUT_DIR/math_fixed_${label}.o"
     local obj_seff="$OUTPUT_DIR/shader_effects_${label}.o"
     local obj_rend="$OUTPUT_DIR/render_core_${label}.o"
     local obj_rev="$OUTPUT_DIR/reveal_${label}.o"
-    local core_a="$OUTPUT_DIR/libneonx_core_${label}.a"
+    local core_a="$OUTPUT_DIR/libtermprism_core_${label}.a"
 
     local ndk_cflags="-O3 -fno-math-errno -DNDEBUG -fPIE -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wno-unused-result $BASE_WARN_CFLAGS -Wno-unused-command-line-argument"
     local ndk_ldflags="-fPIE -pie -Wl,-z,relro,-z,now -Wl,--as-needed -lm"
@@ -399,7 +400,7 @@ compile_tool() {
     local obj_seff="$OUTPUT_DIR/shader_effects_${label}.o"
     local obj_rend="$OUTPUT_DIR/render_core_${label}.o"
     local obj_rev="$OUTPUT_DIR/reveal_${label}.o"
-    local core_lib_name="libneonx_core_${label}.a"
+    local core_lib_name="libtermprism_core_${label}.a"
     local core_a="$OUTPUT_DIR/$core_lib_name"
 
     if [[ "$is_native" == "true" ]]; then
@@ -537,7 +538,7 @@ android_labels=("android-arm64" "android-arm32")
 compile_zig_all() {
     local rc=0
     for i in "${!targets[@]}"; do
-        if ! compile_tool "${targets[$i]}" "$PROJECT_NAME" "${labels[$i]}" "false"; then
+        if ! compile_tool "${targets[$i]}" "$BIN_NAME" "${labels[$i]}" "false"; then
             rc=1
         fi
     done
@@ -610,7 +611,7 @@ if [[ $# -gt 0 ]]; then
 
                 "$FUZZ_SMOKE_BIN" || { print_error "Fuzz smoke falhou"; exit 1; }
 
-                compile_tool "native" "$PROJECT_NAME" "native" "true" || { finish_report; exit 1; }
+                compile_tool "native" "$BIN_NAME" "native" "true" || { finish_report; exit 1; }
                 if [[ -f tests/integration_test.sh ]]; then
                     chmod +x tests/integration_test.sh
                     ./tests/integration_test.sh || { finish_report; exit 1; }
@@ -624,7 +625,7 @@ if [[ $# -gt 0 ]]; then
                 ;;
             --native)
                 CLI_ACTION=1
-                compile_tool "native" "$PROJECT_NAME" "native" "true" || CLI_FAIL=1
+                compile_tool "native" "$BIN_NAME" "native" "true" || CLI_FAIL=1
                 ;;
             --wasm)
                 CLI_ACTION=1
@@ -640,7 +641,7 @@ if [[ $# -gt 0 ]]; then
                 ;;
             --all)
                 CLI_ACTION=1
-                compile_tool "native" "$PROJECT_NAME" "native" "true" || CLI_FAIL=1
+                compile_tool "native" "$BIN_NAME" "native" "true" || CLI_FAIL=1
                 compile_wasm || CLI_FAIL=1
                 compile_zig_all || CLI_FAIL=1
                 compile_android_all || CLI_FAIL=1
@@ -663,8 +664,8 @@ fi
 
 show_menu() {
     local largura_interna=50
-    local cabecalho="${YELLOW}NeonX Builder${NC}"
-    local cabecalho_sem_cor="NeonX Builder"
+    local cabecalho="${YELLOW}Termprism Builder${NC}"
+    local cabecalho_sem_cor="Termprism Builder"
     local tamanho_cabecalho=${#cabecalho_sem_cor}
     local espacos_cabecalho=$((largura_interna - tamanho_cabecalho - 8))
     if (( espacos_cabecalho < 0 )); then espacos_cabecalho=0; fi
@@ -681,7 +682,7 @@ show_menu() {
     echo -e "${CYAN}${linha_versao}${NC}"
     echo -e "${CYAN}╠════════════════════════════════════════════════════╣${NC}"
     echo -e "${CYAN}║${NC} 1. Build Nativa (Local)                            ${CYAN}║${NC}"
-    echo -e "${CYAN}║${NC} 2. WebAssembly (NeonX wasm)                        ${CYAN}║${NC}"
+    echo -e "${CYAN}║${NC} 2. WebAssembly (Termprism wasm)                    ${CYAN}║${NC}"
     echo -e "${CYAN}║${NC} 3. Linux x64 (Musl) via Zig                        ${CYAN}║${NC}"
     echo -e "${CYAN}║${NC} 4. Linux x86 (Musl) via Zig                        ${CYAN}║${NC}"
     echo -e "${CYAN}║${NC} 5. Linux ARM64 (Musl) via Zig                      ${CYAN}║${NC}"
@@ -701,11 +702,11 @@ while true; do
     show_menu
     read -p "Opção: " opt
     case $opt in
-        1) compile_tool "native" "$PROJECT_NAME" "native" "true"; finish_report; break ;;
+        1) compile_tool "native" "$BIN_NAME" "native" "true"; finish_report; break ;;
         2) compile_wasm; finish_report; break ;;
         [3-9]|10)
             idx=$((opt-3))
-            compile_tool "${targets[$idx]}" "$PROJECT_NAME" "${labels[$idx]}" "false"
+            compile_tool "${targets[$idx]}" "$BIN_NAME" "${labels[$idx]}" "false"
             finish_report
             break
             ;;
@@ -715,7 +716,7 @@ while true; do
             break
             ;;
         12)
-            compile_tool "native" "$PROJECT_NAME" "native" "true"
+            compile_tool "native" "$BIN_NAME" "native" "true"
             compile_wasm
             compile_zig_all
             compile_android_all

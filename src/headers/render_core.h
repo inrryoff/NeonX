@@ -1,5 +1,5 @@
 /*
- * NeonX — Terminal Shader Engine
+ * Termprism — Terminal Shader Engine
  * Copyright (C) 2026  inrryoff
  *
  * This program is free software: you can redistribute it and/or modify
@@ -25,7 +25,7 @@
 #include <wchar.h>
 #include "render_driver.h"
 
-typedef struct NeonxContext {
+typedef struct TermprismContext {
     int32_t freq_fixed;
     int32_t opacity_fixed;
     int32_t gradient_angle_fixed;
@@ -44,40 +44,40 @@ typedef struct NeonxContext {
 
     int32_t grad_cos_fixed;
     int32_t grad_sin_fixed;
-} NeonxContext;
+} TermprismContext;
 
-void neonx_context_init(NeonxContext *ctx);
-const NeonxContext *neonx_default_context(void);
+void termprism_context_init(TermprismContext *ctx);
+const TermprismContext *termprism_default_context(void);
 
-void neonx_ctx_get_color(const NeonxContext *ctx, int32_t x, int32_t y, int mode, int32_t cx, int32_t cy, int32_t phase, int *r, int *g, int *b);
-void neonx_ctx_eval_cell_color(const NeonxContext *ctx, int32_t rx, int32_t ry, int mode, int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed, int32_t phase, int *r, int *g, int *b);
-void neonx_ctx_render_line(const NeonxContext *ctx, wchar_t *line, size_t line_len, int32_t y_fixed, int32_t phase, int mode, int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed, RenderDriver *driver);
-void neonx_ctx_set_frequency(NeonxContext *ctx, int32_t freq);
-void neonx_ctx_set_gradient_angle(NeonxContext *ctx, int32_t angle);
-void neonx_ctx_set_opacity(NeonxContext *ctx, int32_t op);
-void neonx_ctx_set_palette_offsets(NeonxContext *ctx, int32_t off_r, int32_t off_g, int32_t off_b);
-void neonx_ctx_reset_palette(NeonxContext *ctx);
-void neonx_ctx_set_custom_gradient(NeonxContext *ctx, int r1, int g1, int b1, int r2, int g2, int b2);
-void neonx_ctx_set_quantization(NeonxContext *ctx, bool enable);
-void neonx_ctx_set_quantization_level(NeonxContext *ctx, int level);
-void neonx_ctx_set_vertical_opacity(NeonxContext *ctx, bool enable);
-void neonx_ctx_set_matte_mode(NeonxContext *ctx, bool enabled);
-void neonx_ctx_set_matte_intensity(NeonxContext *ctx, int32_t intensity);
+void termprism_ctx_get_color(const TermprismContext *ctx, int32_t x, int32_t y, int mode, int32_t cx, int32_t cy, int32_t phase, int *r, int *g, int *b);
+void termprism_ctx_eval_cell_color(const TermprismContext *ctx, int32_t rx, int32_t ry, int mode, int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed, int32_t phase, int *r, int *g, int *b);
+void termprism_ctx_render_line(const TermprismContext *ctx, wchar_t *line, size_t line_len, int32_t y_fixed, int32_t phase, int mode, int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed, RenderDriver *driver);
+void termprism_ctx_set_frequency(TermprismContext *ctx, int32_t freq);
+void termprism_ctx_set_gradient_angle(TermprismContext *ctx, int32_t angle);
+void termprism_ctx_set_opacity(TermprismContext *ctx, int32_t op);
+void termprism_ctx_set_palette_offsets(TermprismContext *ctx, int32_t off_r, int32_t off_g, int32_t off_b);
+void termprism_ctx_reset_palette(TermprismContext *ctx);
+void termprism_ctx_set_custom_gradient(TermprismContext *ctx, int r1, int g1, int b1, int r2, int g2, int b2);
+void termprism_ctx_set_quantization(TermprismContext *ctx, bool enable);
+void termprism_ctx_set_quantization_level(TermprismContext *ctx, int level);
+void termprism_ctx_set_vertical_opacity(TermprismContext *ctx, bool enable);
+void termprism_ctx_set_matte_mode(TermprismContext *ctx, bool enabled);
+void termprism_ctx_set_matte_intensity(TermprismContext *ctx, int32_t intensity);
 
-void neonx_get_color(int32_t x, int32_t y, int mode, int32_t cx, int32_t cy, int32_t phase, int *r, int *g, int *b);
-void neonx_render_line(wchar_t *line, size_t line_len, int32_t y_fixed, int32_t phase, int mode, int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed, RenderDriver *driver);
+void termprism_get_color(int32_t x, int32_t y, int mode, int32_t cx, int32_t cy, int32_t phase, int *r, int *g, int *b);
+void termprism_render_line(wchar_t *line, size_t line_len, int32_t y_fixed, int32_t phase, int mode, int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed, RenderDriver *driver);
 void apply_border_opacity_fixed(int32_t x, int32_t y, int32_t cx, int32_t cy, int32_t max_dist, int32_t op, int *r, int *g, int *b);
-void neonx_set_frequency(int32_t freq);
-void neonx_set_gradient_angle(int32_t angle);
-void neonx_set_opacity(int32_t op);
-void neonx_set_palette_offsets(int32_t off_r, int32_t off_g, int32_t off_b);
-void neonx_reset_palette(void);
-void neonx_set_custom_gradient(int r1, int g1, int b1, int r2, int g2, int b2);
-void neonx_set_quantization(bool enable);
-void neonx_set_quantization_level(int level);
-void neonx_set_vertical_opacity(bool enable);
-void neonx_set_matte_mode(bool enabled);
-void neonx_set_matte_intensity(int32_t intensity);
+void termprism_set_frequency(int32_t freq);
+void termprism_set_gradient_angle(int32_t angle);
+void termprism_set_opacity(int32_t op);
+void termprism_set_palette_offsets(int32_t off_r, int32_t off_g, int32_t off_b);
+void termprism_reset_palette(void);
+void termprism_set_custom_gradient(int r1, int g1, int b1, int r2, int g2, int b2);
+void termprism_set_quantization(bool enable);
+void termprism_set_quantization_level(int level);
+void termprism_set_vertical_opacity(bool enable);
+void termprism_set_matte_mode(bool enabled);
+void termprism_set_matte_intensity(int32_t intensity);
 
 #endif
 

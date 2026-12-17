@@ -1,4 +1,4 @@
-name: NeonX CI Pipeline
+name: Termprism CI Pipeline
 
 on:
   push:
@@ -72,8 +72,8 @@ jobs:
           fi
           if [ -n "$NDK_PATH" ] && [ -x "$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang" ]; then
             ANDROID_NDK_HOME="$NDK_PATH" make android-arm64 android-arm32 WERROR=1
-            readelf -l ./build/neonx_android-arm32 | grep -Fq "/system/bin/linker"
-            readelf -l ./build/neonx_android-arm64 | grep -Fq "/system/bin/linker64"
+            readelf -l ./build/tprism_android-arm32 | grep -Fq "/system/bin/linker"
+            readelf -l ./build/tprism_android-arm64 | grep -Fq "/system/bin/linker64"
           fi
 
       - name: 🧨 Fuzzing Contínuo (libFuzzer no Linux)
@@ -85,8 +85,8 @@ jobs:
       - name: 🧪 Validação de Versão, Fuzzing Leve e i18n
         shell: bash
         run: |
-          BIN="./build/neonx"
-          if [ "${{ runner.os }}" = "Windows" ]; then BIN="./build/neonx.exe"; fi
+          BIN="./build/tprism"
+          if [ "${{ runner.os }}" = "Windows" ]; then BIN="./build/tprism.exe"; fi
 
           EXPECTED_VER="$(sh scripts/resolve_version.sh --mode=beta)"
           ACTUAL_VER="$($BIN -v --no-ansi)"

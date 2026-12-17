@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Termprism — Motor de Shaders e Revelação para Terminal</title>
+  <meta name="description" content="Termprism (binário tprism): a evolução do NeonX em C puro com aritmética Q16.16, 16 modos de shader, 31 presets, 14 efeitos de revelação e suporte nativo multiplataforma." />
+  <link rel="icon" type="image/png" href="assets/termprism-ico.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body id="top">
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#top" class="brand-wordmark">Termprism</a>
+
+      <nav class="header-nav" aria-label="Navegação principal">
+        <a href="#renascimento">O Renascimento</a>
+        <a href="#simulador">Simulador</a>
+        <a href="#arquitetura">Arquitetura</a>
+        <a href="#instalar">Instalar</a>
+      </nav>
+
+      <a href="#simulador" class="header-cta">Testar no Navegador</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <div class="kicker">Termprism · O Renascimento em C puro</div>
+            <h1 class="hero-title">De colorizador em linha a motor procedural para terminal.</h1>
+            <p class="hero-desc">
+              Nascido no Termux como NeonX e reconstruído como <strong>Termprism</strong>, o projeto une matemática de ponto fixo Q16.16, renderização multithread por quadro completo e o binário direto <code>tprism</code> em uma engine sem dependências externas.
+            </p>
+
+            <div class="hero-actions">
+              <a href="#simulador" class="btn-primary">Abrir Simulador Interativo</a>
+              <a href="#instalar" class="btn-secondary">Instalar tprism</a>
+            </div>
+
+            <div class="cli-quickbar">
+              <code id="hero-cli-sample">cat banner.txt | tprism -e waves --preset cyberpunk</code>
+              <button type="button" class="copy-mini" data-copy-target="hero-cli-sample">Copiar</button>
+            </div>
+          </div>
+
+          <div class="hero-media">
+            <img
+              src="assets/hero-prism.jpg"
+              alt="Prisma óptico refratando feixes espectrais sobre superfície escura de laboratório"
+              referrerpolicy="no-referrer"
+            />
+            <div class="media-scrim">
+              <p class="media-caption">
+                <strong>Quadro completo em vez de linha a linha.</strong> Cada frame calcula coordenadas 2D, paleta RGB e estados de revelação antes de emitir uma única escrita atômica.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="metrics-strip">
+          <div class="metric-cell">
+            <div class="metric-num">16</div>
+            <div class="metric-label">Modos de shader procedurais</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-num">31</div>
+            <div class="metric-label">Presets temáticos calibrados</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-num">14</div>
+            <div class="metric-label">Efeitos de revelação + loop -wr</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-num">0</div>
+            <div class="metric-label">Operações de float no núcleo C</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="renascimento" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div class="kicker">01. A Evolução NeonX para Termprism</div>
+          <h2 class="section-title">Por que o projeto renasceu com nova arquitetura e nome único.</h2>
+          <p class="section-sub">
+            A mudança vai além da marca: separa claramente a engine e biblioteca C (<strong>Termprism</strong>) do executável diário no terminal (<strong>tprism</strong>).
+          </p>
+        </div>
+
+        <div class="segmented-bar" role="tablist" aria-label="Capítulos da evolução">
+          <button type="button" class="seg-btn" data-chapter="origem">01. Origem no Termux</button>
+          <button type="button" class="seg-btn" data-chapter="q16">02. Ponto Fixo Q16.16</button>
+          <button type="button" class="seg-btn" data-chapter="neonx">03. Era NeonX</button>
+          <button type="button" class="seg-btn active" data-chapter="renascimento">04. Renascimento Termprism</button>
+        </div>
+
+        <div class="story-grid">
+          <article class="story-card">
+            <div>
+              <div class="story-meta" id="story-meta">Capítulo 04 · O Renascimento</div>
+              <h3 id="story-title">Identidade única, biblioteca reentrante e binário enxuto</h3>
+              <p id="story-body" style="margin-top: 12px;"></p>
+            </div>
+            <div class="story-diff">
+              <div class="story-diff-col">
+                <h4 id="story-before-title">Antes</h4>
+                <p id="story-before-body"></p>
+              </div>
+              <div class="story-diff-col">
+                <h4 id="story-after-title">Agora</h4>
+                <p id="story-after-body"></p>
+              </div>
+            </div>
+          </article>
+
+          <div class="story-photo">
+            <img
+              src="assets/studio-craft.jpg"
+              alt="Ambiente de desenvolvimento minimalista dedicado à engenharia de software em C"
+              referrerpolicy="no-referrer"
+            />
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Capacidade técnica</th>
+                <th>lolcat (Ruby)</th>
+                <th>lolcat-c (C)</th>
+                <th>grc (Python)</th>
+                <th class="col-highlight">Termprism (tprism)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Arquitetura de emissão</td>
+                <td>Linha a linha</td>
+                <td>Linha a linha</td>
+                <td>Regex por linha</td>
+                <td class="col-highlight">Quadro 2D completo + writev</td>
+              </tr>
+              <tr>
+                <td>Modos e efeitos</td>
+                <td>1 gradiente</td>
+                <td>1 gradiente</td>
+                <td>Regras estáticas</td>
+                <td class="col-highlight">16 shaders + 14 revelações</td>
+              </tr>
+              <tr>
+                <td>Presets e cores</td>
+                <td>Hue básico</td>
+                <td>Fixo</td>
+                <td>Paleta ANSI</td>
+                <td class="col-highlight">31 presets + hex (--c1 / --c2)</td>
+              </tr>
+              <tr>
+                <td>Matemática do núcleo</td>
+                <td>Float Ruby</td>
+                <td>Float C</td>
+                <td>Sem shader</td>
+                <td class="col-highlight">Ponto fixo Q16.16 (zero float)</td>
+              </tr>
+              <tr>
+                <td>Concorrência e fluxo</td>
+                <td>Single-thread</td>
+                <td>Single-thread</td>
+                <td>Single-thread</td>
+                <td class="col-highlight">Pool até 64 threads + stream -L</td>
+              </tr>
+              <tr>
+                <td>Biblioteca C e WASM</td>
+                <td>Não possui</td>
+                <td>CLI apenas</td>
+                <td>Não possui</td>
+                <td class="col-highlight">termprism.h + TermprismContext + WASM</td>
+              </tr>
+              <tr>
+                <td>Alvos suportados</td>
+                <td>Ruby VM</td>
+                <td>POSIX básico</td>
+                <td>Python 3</td>
+                <td class="col-highlight">Linux, Android Bionic, macOS, Windows, WASM</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="simulador" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div class="kicker">02. Laboratório ao Vivo</div>
+          <h2 class="section-title">Teste shaders, presets e efeitos de revelação em tempo real.</h2>
+          <p class="section-sub">
+            Esta prévia executa exatamente a lógica Q16.16 dos 16 shaders, 31 presets e 14 matrizes de revelação diretamente no navegador, gerando o comando correspondente para o binário <code>tprism</code>.
+          </p>
+        </div>
+
+        <div class="sandbox-shell">
+          <div class="sandbox-toolbar">
+            <div class="sandbox-title">Simulador Q16.16 do Terminal</div>
+            <div class="sandbox-actions">
+              <button type="button" class="tool-btn" data-sample="banner">Banner Termprism</button>
+              <button type="button" class="tool-btn" data-sample="logs">Stream de Logs</button>
+              <button type="button" class="tool-btn" data-sample="shield">Bloco Compacto</button>
+              <button type="button" class="tool-btn" id="sim-replay-reveal">Reproduzir Revelação</button>
+              <button type="button" class="tool-btn" id="sim-toggle-play">Pausar</button>
+            </div>
+          </div>
+
+          <div class="sandbox-workspace">
+            <div class="terminal-stage">
+              <div class="terminal-canvas-wrap">
+                <pre id="term-output" aria-live="off"></pre>
+              </div>
+
+              <div class="terminal-input-bar">
+                <div class="input-bar-top">
+                  <label for="term-input">Texto de entrada (edite ao vivo)</label>
+                </div>
+                <textarea id="term-input" spellcheck="false"></textarea>
+              </div>
+            </div>
+
+            <aside class="controls-panel" aria-label="Parâmetros do shader">
+              <div class="ctrl-field">
+                <label class="ctrl-label" for="sim-preset"><span>Preset Temático (--preset)</span></label>
+                <select id="sim-preset" class="ctrl-select"></select>
+              </div>
+
+              <div class="ctrl-field">
+                <label class="ctrl-label" for="sim-mode"><span>Modo de Shader (-m)</span></label>
+                <select id="sim-mode" class="ctrl-select"></select>
+              </div>
+
+              <div class="ctrl-field">
+                <label class="ctrl-label" for="sim-reveal"><span>Revelação de Caracteres (-e)</span></label>
+                <select id="sim-reveal" class="ctrl-select"></select>
+              </div>
+
+              <div class="switch-row">
+                <span>Loop contínuo de revelação (-wr)</span>
+                <input type="checkbox" id="sim-wr" class="switch-input" />
+              </div>
+
+              <div class="ctrl-row-2">
+                <div class="ctrl-field">
+                  <label class="ctrl-label" for="sim-speed"><span>Velocidade (-s)</span><span class="ctrl-val" id="val-speed">2.0</span></label>
+                  <input type="range" id="sim-speed" class="ctrl-range" min="0.2" max="10" step="0.2" value="2" />
+                </div>
+                <div class="ctrl-field">
+                  <label class="ctrl-label" for="sim-freq"><span>Frequência (-f)</span><span class="ctrl-val" id="val-freq">3.0</span></label>
+                  <input type="range" id="sim-freq" class="ctrl-range" min="0.2" max="10" step="0.2" value="3" />
+                </div>
+              </div>
+
+              <div class="ctrl-field">
+                <div class="ctrl-label">
+                  <label for="sim-angle">Ângulo do Vetor (-A)</label>
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <input type="checkbox" id="sim-angle-on" class="switch-input" aria-label="Ativar ângulo customizado" />
+                    <span class="ctrl-val" id="val-angle">desl.</span>
+                  </div>
+                </div>
+                <input type="range" id="sim-angle" class="ctrl-range" min="0" max="360" step="5" value="45" />
+              </div>
+
+              <div class="ctrl-row-2">
+                <div class="ctrl-field">
+                  <label class="ctrl-label" for="sim-quant"><span>Quantizar (-q)</span><span class="ctrl-val" id="val-quant">24-bit</span></label>
+                  <input type="range" id="sim-quant" class="ctrl-range" min="0" max="5" step="1" value="0" />
+                </div>
+                <div class="ctrl-field">
+                  <label class="ctrl-label" for="sim-matte"><span>Fosco (--fo)</span><span class="ctrl-val" id="val-matte">0.00</span></label>
+                  <input type="range" id="sim-matte" class="ctrl-range" min="0" max="0.95" step="0.05" value="0" />
+                </div>
+              </div>
+
+              <div class="switch-row">
+                <span>Gradiente Hex (--c1 / --c2)</span>
+                <div class="color-pair">
+                  <input type="checkbox" id="sim-use-grad" class="switch-input" aria-label="Usar gradiente hex customizado" />
+                  <input type="color" id="sim-c1" value="#00e5b0" aria-label="Cor inicial" />
+                  <input type="color" id="sim-c2" value="#38bdf8" aria-label="Cor final" />
+                </div>
+              </div>
+            </aside>
+          </div>
+
+          <div class="sandbox-cli-bar">
+            <code id="sim-cli-cmd">cat banner.txt | tprism --preset cyberpunk -e waves</code>
+            <button type="button" class="copy-mini" data-copy-target="sim-cli-cmd">Copiar comando</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="arquitetura" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div class="kicker">03. Engenharia Interna</div>
+          <h2 class="section-title">C puro sem dependências, desenhado para determinismo e baixa latência.</h2>
+          <p class="section-sub">
+            Cada camada foi construída com foco em segurança de memória, zero alocações no loop de renderização e portabilidade real entre desktop, celular e navegador.
+          </p>
+        </div>
+
+        <div class="bento-grid">
+          <article class="bento-card bento-wide">
+            <div class="bento-index">01 · Núcleo Matemático</div>
+            <h3>Aritmética de Ponto Fixo Q16.16</h3>
+            <p>
+              Todos os shaders, rotações, decaimentos e curvas trigonométricas operam com inteiros de 32 e 64 bits (65536 = 1.0) sobre uma LUT senoidal gerada por série de Taylor de 7ª ordem. Isso elimina variações de FPU entre x86, ARM64, ARM32 e WebAssembly.
+            </p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-index">02 · Concorrência</div>
+            <h3>RenderPool + writev atômico</h3>
+            <p>
+              Textos maiores dividem linhas em fatias paralelas entre threads persistentes, com cache por pixel adjacente e emissão em lote via writev para zerar flickering no TTY.
+            </p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-index">03 · Biblioteca Pública</div>
+            <h3>termprism.h e TermprismContext</h3>
+            <p>
+              Contextos isolados permitem que múltiplas threads renderizem presets e gradientes distintos simultaneamente através da interface abstrata RenderDriver.
+            </p>
+          </article>
+
+          <article class="bento-card bento-wide">
+            <div class="bento-index">04 · Efeitos Temporais & CI</div>
+            <h3>14 matrizes de revelação, Android NDK nativo e sanitizers</h3>
+            <p>
+              Os modos de revelação operam em matriz 2D independente da taxa de quadros, com modo contínuo (-wr). Cada release passa por compilação com -Werror, testes unitários, fuzzing de parser, ASan/UBSan e validação Bionic ELF para Termux.
+            </p>
+          </article>
+        </div>
+
+        <div class="code-panel">
+          <div class="code-panel-head">
+            <div class="segmented-bar" role="tablist" aria-label="Exemplos de uso">
+              <button type="button" class="seg-btn active" data-code-tab="cli">Uso na CLI (tprism)</button>
+              <button type="button" class="seg-btn" data-code-tab="clib">Biblioteca C (termprism.h)</button>
+              <button type="button" class="seg-btn" data-code-tab="wasm">WebAssembly (JS)</button>
+            </div>
+            <button type="button" class="copy-mini" data-copy-target="arch-code-pre">Copiar código</button>
+          </div>
+          <pre id="arch-code-pre" class="code-pre"></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="instalar" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div class="kicker">04. Distribuição Oficial</div>
+          <h2 class="section-title">Instale o binário tprism na sua plataforma em segundos.</h2>
+          <p class="section-sub">
+            Os pacotes comprimidos usam o nome completo do projeto (<code>termprism_*.zip</code>) e extraem diretamente o executável <code>tprism</code> pronto para uso no PATH.
+          </p>
+        </div>
+
+        <div class="code-panel">
+          <div class="code-panel-head">
+            <div class="segmented-bar" role="tablist" aria-label="Sistemas suportados">
+              <button type="button" class="seg-btn active" data-os-tab="linux">Linux</button>
+              <button type="button" class="seg-btn" data-os-tab="android">Android (Termux)</button>
+              <button type="button" class="seg-btn" data-os-tab="macos">macOS</button>
+              <button type="button" class="seg-btn" data-os-tab="win_ps">Windows PowerShell</button>
+              <button type="button" class="seg-btn" data-os-tab="source">Compilar da Fonte</button>
+            </div>
+            <button type="button" class="copy-mini" data-copy-target="install-code-pre">Copiar comandos</button>
+          </div>
+          <pre id="install-code-pre" class="code-pre"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>Termprism · Binário CLI <code>tprism</code> · Licença GPLv3 · © 2026 inrryoff</div>
+      <div class="footer-links">
+        <a href="https://github.com/inrryoff/Termprism" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/inrryoff/Termprism/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://t.me/inrryoff" target="_blank" rel="noopener noreferrer">Telegram</a>
+        <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener noreferrer">GPL v3</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

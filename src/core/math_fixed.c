@@ -1,5 +1,5 @@
 /*
- * NeonX — Terminal Shader Engine
+ * Termprism — Terminal Shader Engine
  * Copyright (C) 2026  inrryoff
  *
  * This program is free software: you can redistribute it and/or modify
@@ -16,7 +16,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "neonx.h"
+#include "termprism.h"
 #include <time.h>
 #include <stdlib.h>
 #include <string.h>
@@ -74,18 +74,18 @@ static uint32_t secure_random_u32(void) {
 #endif
 }
 
-int32_t neonx_random_phase(void) {
+int32_t termprism_random_phase(void) {
     uint32_t r = secure_random_u32();
     return (int32_t)(r & 0x3FFFFFFF);
 }
 
-void neonx_init_lut(void) {
+void termprism_init_lut(void) {
     for (int i = 0; i < LUT_SIZE; i++) {
         sin_lut_fixed[i] = cordic_sin_init(i);
     }
 }
 
-uint32_t neonx_isqrt64(uint64_t n) {
+uint32_t termprism_isqrt64(uint64_t n) {
     uint64_t root = 0;
     uint64_t bit = 1ULL << 62;
     while (bit > n) bit >>= 2;
@@ -101,15 +101,15 @@ uint32_t neonx_isqrt64(uint64_t n) {
     return (uint32_t)root;
 }
 
-int32_t neonx_fast_dist_fixed(int32_t dx, int32_t dy) {
+int32_t termprism_fast_dist_fixed(int32_t dx, int32_t dy) {
     uint64_t adx = (uint64_t)(dx < 0 ? -(int64_t)dx : (int64_t)dx);
     uint64_t ady = (uint64_t)(dy < 0 ? -(int64_t)dy : (int64_t)dy);
     uint64_t sq = (adx * adx) + (ady * ady);
-    uint32_t res = neonx_isqrt64(sq);
+    uint32_t res = termprism_isqrt64(sq);
     return (res > (uint32_t)INT32_MAX) ? INT32_MAX : (int32_t)res;
 }
 
-int32_t neonx_fast_sin_fixed(int32_t x_fixed) {
+int32_t termprism_fast_sin_fixed(int32_t x_fixed) {
     bool neg = (x_fixed < 0);
     uint32_t ux = neg ? (uint32_t)(-(int64_t)x_fixed) : (uint32_t)x_fixed;
     int64_t scaled = ((int64_t)ux * (int64_t)RAD_TO_INDEX_FIXED) >> FIXED_SHIFT;
@@ -169,7 +169,7 @@ static void parse_fixed_frac_part(const char **sp, int32_t *frac_out, int32_t *d
     *div_out = fd;
 }
 
-int32_t neonx_str_to_fixed(const char *s, bool *ok) {
+int32_t termprism_str_to_fixed(const char *s, bool *ok) {
     bool neg = false;
     if (!s || !(s = skip_ws_and_sign(s, &neg))) {
         if (ok) *ok = false;
@@ -199,9 +199,9 @@ int32_t neonx_str_to_fixed(const char *s, bool *ok) {
     return result;
 }
 
-int32_t neonx_parse_scaled_rate(const char *s, bool *ok) {
+int32_t termprism_parse_scaled_rate(const char *s, bool *ok) {
     bool parse_ok = false;
-    int32_t user_fixed = neonx_str_to_fixed(s, &parse_ok);
+    int32_t user_fixed = termprism_str_to_fixed(s, &parse_ok);
     /* Accepted user range: 0.001 (65) .. 10.0 (10 * FIXED_ONE), mapped to /10 internally (0.0001 .. 1.0) */
     if (!parse_ok || user_fixed < 65 || user_fixed > (10 * FIXED_ONE)) {
         if (ok) *ok = false;
@@ -241,7 +241,7 @@ static bool finalize_signed_range(uint64_t acc, bool neg, int64_t min_val, int64
     return true;
 }
 
-bool neonx_str_to_int(const char *s, int64_t min_val, int64_t max_val, int64_t *out) {
+bool termprism_str_to_int(const char *s, int64_t min_val, int64_t max_val, int64_t *out) {
     bool neg = false;
     if (!s || min_val > max_val) return false;
     s = skip_ws_and_sign(s, &neg);
@@ -254,7 +254,7 @@ bool neonx_str_to_int(const char *s, int64_t min_val, int64_t max_val, int64_t *
     return finalize_signed_range(acc, neg, min_val, max_val, out);
 }
 
-bool neonx_parse_hex_color(const char *hex, int *r, int *g, int *b) {
+bool termprism_parse_hex_color(const char *hex, int *r, int *g, int *b) {
     if (!hex || !r || !g || !b) return false;
     if (hex[0] == '#') hex++;
     if (strlen(hex) != 6) return false;
@@ -272,7 +272,7 @@ bool neonx_parse_hex_color(const char *hex, int *r, int *g, int *b) {
     return true;
 }
 
-int32_t neonx_compute_elapsed_phase(int32_t base_phase, int32_t speed_fixed, uint64_t elapsed_us) {
+int32_t termprism_compute_elapsed_phase(int32_t base_phase, int32_t speed_fixed, uint64_t elapsed_us) {
     if (speed_fixed == 0 || elapsed_us == 0) {
         return (int32_t)((uint32_t)base_phase & 0x7FFFFFFFU);
     }

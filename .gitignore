@@ -1,7 +1,7 @@
-neonx.js
+termprism.js
 GEMINI.md
-neonx.wasm
-MakeNeonX.sh
+termprism.wasm
+MakeTermprism.sh
 tools/calc
 tools/calc.exe
 build/

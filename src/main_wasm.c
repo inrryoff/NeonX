@@ -1,5 +1,5 @@
 /*
- * NeonX — Terminal Shader Engine
+ * Termprism — Terminal Shader Engine
  * Copyright (C) 2026  inrryoff
  *
  * This program is free software: you can redistribute it and/or modify
@@ -22,7 +22,7 @@
 #include <string.h>
 #include <wchar.h>
 #include <locale.h>
-#include "neonx.h"
+#include "termprism.h"
 
 typedef struct {
     char *ptr;
@@ -104,74 +104,74 @@ static char *wasm_buffer = NULL;
 static size_t wasm_buffer_size = 0;
 
 EMSCRIPTEN_KEEPALIVE
-void neonx_wasm_init(void) {
+void termprism_wasm_init(void) {
     setlocale(LC_ALL, "C.UTF-8");
-    neonx_init_lut();
+    termprism_init_lut();
 }
 
 EMSCRIPTEN_KEEPALIVE
-void neonx_wasm_set_vertical_opacity(int enabled) {
-    neonx_set_vertical_opacity(enabled ? 1 : 0);
+void termprism_wasm_set_vertical_opacity(int enabled) {
+    termprism_set_vertical_opacity(enabled ? 1 : 0);
 }
 
 EMSCRIPTEN_KEEPALIVE
-void neonx_wasm_set_matte_mode(int enabled) {
-    neonx_set_matte_mode(enabled ? 1 : 0);
+void termprism_wasm_set_matte_mode(int enabled) {
+    termprism_set_matte_mode(enabled ? 1 : 0);
 }
 
 EMSCRIPTEN_KEEPALIVE
-void neonx_wasm_set_matte_intensity(int32_t intensity) {
-    neonx_set_matte_intensity(intensity);
+void termprism_wasm_set_matte_intensity(int32_t intensity) {
+    termprism_set_matte_intensity(intensity);
 }
 
 EMSCRIPTEN_KEEPALIVE
-void neonx_wasm_get_color(int32_t x, int32_t y, int mode, int32_t cx, int32_t cy, int32_t phase, int *r, int *g, int *b) {
-    neonx_get_color(x, y, mode, cx, cy, phase, r, g, b);
+void termprism_wasm_get_color(int32_t x, int32_t y, int mode, int32_t cx, int32_t cy, int32_t phase, int *r, int *g, int *b) {
+    termprism_get_color(x, y, mode, cx, cy, phase, r, g, b);
 }
 
 EMSCRIPTEN_KEEPALIVE
-void neonx_wasm_set_frequency(int32_t freq) { neonx_set_frequency(freq); }
+void termprism_wasm_set_frequency(int32_t freq) { termprism_set_frequency(freq); }
 
 EMSCRIPTEN_KEEPALIVE
-void neonx_wasm_set_gradient_angle(int32_t angle) { neonx_set_gradient_angle(angle); }
+void termprism_wasm_set_gradient_angle(int32_t angle) { termprism_set_gradient_angle(angle); }
 
 EMSCRIPTEN_KEEPALIVE
-void neonx_wasm_set_opacity(int32_t op) { neonx_set_opacity(op); }
+void termprism_wasm_set_opacity(int32_t op) { termprism_set_opacity(op); }
 
 EMSCRIPTEN_KEEPALIVE
-void neonx_wasm_set_quantization(bool enable) { neonx_set_quantization(enable); }
+void termprism_wasm_set_quantization(bool enable) { termprism_set_quantization(enable); }
 
 EMSCRIPTEN_KEEPALIVE
-void neonx_wasm_set_quantization_level(int level) { neonx_set_quantization_level(level); }
+void termprism_wasm_set_quantization_level(int level) { termprism_set_quantization_level(level); }
 
 EMSCRIPTEN_KEEPALIVE
-void neonx_wasm_set_custom_gradient(int r1, int g1, int b1, int r2, int g2, int b2) {
-    neonx_set_custom_gradient(r1, g1, b1, r2, g2, b2);
+void termprism_wasm_set_custom_gradient(int r1, int g1, int b1, int r2, int g2, int b2) {
+    termprism_set_custom_gradient(r1, g1, b1, r2, g2, b2);
 }
 
 EMSCRIPTEN_KEEPALIVE
-void neonx_wasm_reset_palette(void) { neonx_reset_palette(); }
+void termprism_wasm_reset_palette(void) { termprism_reset_palette(); }
 
 EMSCRIPTEN_KEEPALIVE
-void neonx_wasm_set_palette_offsets(int32_t r, int32_t g, int32_t b) {
-    neonx_set_palette_offsets(r, g, b);
+void termprism_wasm_set_palette_offsets(int32_t r, int32_t g, int32_t b) {
+    termprism_set_palette_offsets(r, g, b);
 }
 
 EMSCRIPTEN_KEEPALIVE
-bool neonx_wasm_set_preset(const char* name, int* out_mode, int32_t* out_speed) {
-    struct neonx_options opts = {0};
+bool termprism_wasm_set_preset(const char* name, int* out_mode, int32_t* out_speed) {
+    struct termprism_options opts = {0};
     if (shaders_set_preset(name, &opts)) {
         *out_mode = opts.anim_mode;
         *out_speed = opts.speed_fixed;
-        neonx_set_frequency(opts.freq_fixed);
-        neonx_set_gradient_angle(opts.angle_fixed);
+        termprism_set_frequency(opts.freq_fixed);
+        termprism_set_gradient_angle(opts.angle_fixed);
         return true;
     }
     return false;
 }
 
 EMSCRIPTEN_KEEPALIVE
-char* neonx_apply_colors(const char* input_text, int mode, int width, int height, int32_t phase) {
+char* termprism_apply_colors(const char* input_text, int mode, int width, int height, int32_t phase) {
     if (!input_text) return NULL;
     
     size_t needed = strlen(input_text) * 48 + 1024;
@@ -187,7 +187,7 @@ char* neonx_apply_colors(const char* input_text, int mode, int width, int height
     
     int32_t cx = (int32_t)width << (FIXED_SHIFT - 1);
     int32_t cy = (int32_t)height << (FIXED_SHIFT - 1);
-    int32_t max_dist = neonx_fast_dist_fixed(cx, cy);
+    int32_t max_dist = termprism_fast_dist_fixed(cx, cy);
     
     size_t wlen = mbstowcs(NULL, input_text, 0);
     if (wlen == (size_t)-1) return NULL;
@@ -202,7 +202,7 @@ char* neonx_apply_colors(const char* input_text, int mode, int width, int height
             wchar_t saved = winput[i];
             winput[i] = L'\0';
             size_t line_len = (size_t)(&winput[i] - line_start);
-            neonx_render_line(line_start, line_len, (int32_t)grid_y << FIXED_SHIFT, phase, mode, cx, cy, max_dist, &driver);
+            termprism_render_line(line_start, line_len, (int32_t)grid_y << FIXED_SHIFT, phase, mode, cx, cy, max_dist, &driver);
             if (saved == L'\n') {
                 wasm_put_char(&driver, L'\n');
                 grid_y++;
@@ -217,7 +217,7 @@ char* neonx_apply_colors(const char* input_text, int mode, int width, int height
 }
 
 EMSCRIPTEN_KEEPALIVE
-void neonx_wasm_render_canvas(uint8_t* buffer, int width, int height, int mode, int32_t phase) {
+void termprism_wasm_render_canvas(uint8_t* buffer, int width, int height, int mode, int32_t phase) {
     if (!buffer || width <= 0 || height <= 0) return;
     int32_t cx = (int32_t)width << (FIXED_SHIFT - 1);
     int32_t cy = (int32_t)height << (FIXED_SHIFT - 1);
@@ -226,7 +226,7 @@ void neonx_wasm_render_canvas(uint8_t* buffer, int width, int height, int mode, 
         int32_t y_fixed = (int32_t)y << FIXED_SHIFT;
         for (int x = 0; x < width; x++) {
             int r, g, b;
-            neonx_get_color((int32_t)x << FIXED_SHIFT, y_fixed, mode, cx, cy, phase, &r, &g, &b);
+            termprism_get_color((int32_t)x << FIXED_SHIFT, y_fixed, mode, cx, cy, phase, &r, &g, &b);
             
             int idx = (y * width + x) * 4;
             buffer[idx] = (uint8_t)r;

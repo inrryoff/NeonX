@@ -1,6 +1,6 @@
-# Guia de Contribuição, Arquitetura e Desenvolvimento — NeonX 🌈
+# Guia de Contribuição, Arquitetura e Desenvolvimento — Termprism 🌈
 
-Bem-vindo(a) ao **NeonX**! Este documento centraliza tudo o que você precisa para contribuir com o projeto — desde reportar bugs e melhorar textos até entender a arquitetura interna da engine em C puro, programar novos shaders e seguir os padrões obrigatórios de segurança e performance.
+Bem-vindo(a) ao **Termprism**! Este documento centraliza tudo o que você precisa para contribuir com o projeto — desde reportar bugs e melhorar textos até entender a arquitetura interna da engine em C puro, programar novos shaders e seguir os padrões obrigatórios de segurança e performance.
 
 ## 📑 Sumário
 
@@ -10,15 +10,15 @@ Bem-vindo(a) ao **NeonX**! Este documento centraliza tudo o que você precisa pa
   - [3. Sugerindo Presets, Paletas e Melhorias](#3-sugerindo-presets-paletas-e-melhorias)
   - [4. Fluxo de Pull Request e Tags de Automação](#4-fluxo-de-pull-request-e-tags-de-automação)
 - [Parte 2 — Para Desenvolvedores (Arquitetura & Programação)](#-parte-2--para-desenvolvedores)
-  - [1. Arquitetura do NeonX](#1-arquitetura-do-neonx)
-  - [2. Desenvolvendo no NeonX (Guia Prático)](#2-desenvolvendo-no-neonx-guia-prático)
-  - [3. Boas Práticas de Programação do NeonX](#3-boas-práticas-de-programação-do-neonx)
+  - [1. Arquitetura do Termprism](#1-arquitetura-do-termprism)
+  - [2. Desenvolvendo no Termprism (Guia Prático)](#2-desenvolvendo-no-termprism-guia-prático)
+  - [3. Boas Práticas de Programação do Termprism](#3-boas-práticas-de-programação-do-termprism)
 
 ---
 
 # 🤝 Parte 1 — Para Usuários e Contribuidores
 
-Você não precisa saber programar em C para ajudar o NeonX a evoluir. Contribuições de uso real, testes em terminais diferentes, documentação e novas ideias de visuais são essenciais!
+Você não precisa saber programar em C para ajudar o Termprism a evoluir. Contribuições de uso real, testes em terminais diferentes, documentação e novas ideias de visuais são essenciais!
 
 ## 1. Reportando Bugs e Problemas Conhecidos
 
@@ -26,15 +26,15 @@ Antes de abrir uma **Issue**, confira os comportamentos esperados e casos conhec
 
 | Sintoma / Situação | Causa Esperada ou Solução Rápida |
 | --- | --- |
-| **O terminal exibe um aviso de uso e fecha** | O NeonX protege contra travamento em TTY interativo quando não recebe dados via pipe (`\|`) ou arquivo. Use `echo "Olá" \| neonx` ou `neonx banner.txt`. |
-| **Saída sai sem cores ao redirecionar (`>` ou `\|`)** | Quando `STDOUT` não é um terminal (ex.: `neonx --help > ajuda.txt`), o NeonX desativa escapes ANSI automaticamente para não sujar arquivos com códigos de cor. |
+| **O terminal exibe um aviso de uso e fecha** | O Termprism protege contra travamento em TTY interativo quando não recebe dados via pipe (`\|`) ou arquivo. Use `echo "Olá" \| tprism` ou `tprism banner.txt`. |
+| **Saída sai sem cores ao redirecionar (`>` ou `\|`)** | Quando `STDOUT` não é um terminal (ex.: `tprism --help > ajuda.txt`), o Termprism desativa escapes ANSI automaticamente para não sujar arquivos com códigos de cor. |
 | **Cores estranhas em terminais antigos ou SSH simples** | O modo padrão usa TrueColor 24-bit. Se seu terminal não suportar 24-bit, teste `--256` (`-2`) ou `--basic` (`-b`). |
 | **Texto animado em múltiplas linhas no Windows / Termux** | Verifique se a codificação está em UTF-8 (`LANG=C.UTF-8` ou `en_US.UTF-8`). |
 
 Se o problema persistir, abra uma **Issue** no GitHub incluindo:
 1. **Sistema e terminal:** Linux/Windows/macOS/Android-Termux + qual emulador de terminal usou.
-2. **Versão instalada:** saída exata de `neonx -v --no-ansi`.
-3. **Comando reproduzível:** ex.: `cat banner.txt | neonx -m 11 --preset matrix`.
+2. **Versão instalada:** saída exata de `tprism -v --no-ansi`.
+3. **Comando reproduzível:** ex.: `cat banner.txt | tprism -m 11 --preset matrix`.
 4. **Comportamento observado vs. esperado** (prints ou texto copiado ajudam muito).
 
 ## 2. Melhorando a Documentação (PRs de Docs)
@@ -54,7 +54,7 @@ Quer ver um novo tema visual no `--preset`? Você pode testar combinações dire
 
 ```bash
 # Exemplo testando um gradiente customizado no modo onda (4)
-cat banner.txt | neonx -m 4 --c1 "#00ffcc" --c2 "#7b2cbf" -s 1.2 -f 0.8
+cat banner.txt | tprism -m 4 --c1 "#00ffcc" --c2 "#7b2cbf" -s 1.2 -f 0.8
 ```
 
 Envie na sugestão:
@@ -84,9 +84,9 @@ Envie na sugestão:
 
 # ⚙️ Parte 2 — Para Desenvolvedores
 
-## 1. Arquitetura do NeonX
+## 1. Arquitetura do Termprism
 
-O NeonX foi projetado como uma **engine de renderização procedural 2D para terminal**, e não como um colorizador linha a linha. Todo o quadro é calculado, convertido em escapes ANSI compactos em memória e emitido de uma única vez.
+O Termprism foi projetado como uma **engine de renderização procedural 2D para terminal**, e não como um colorizador linha a linha. Todo o quadro é calculado, convertido em escapes ANSI compactos em memória e emitido de uma única vez.
 
 ### Princípios Fundamentais de Design
 
@@ -105,14 +105,14 @@ O NeonX foi projetado como uma **engine de renderização procedural 2D para ter
 ### Estrutura Completa de Arquivos
 
 ```text
-NeonX/
+Termprism/
 ├── src/
 │   ├── headers/                  # Contratos e API pública/interna (.h)
-│   │   ├── neonx.h               # Cabeçalho mestre único (inclui todo o núcleo)
+│   │   ├── termprism.h           # Cabeçalho mestre único (inclui todo o núcleo)
 │   │   ├── cli.h                 # Struct de opções e parser de argumentos CLI
 │   │   ├── math_fixed.h          # Macros Q16.16, LUTs, parsers numéricos e tempo
 │   │   ├── msgs.h                # Chaves e helpers de i18n (pt / en)
-│   │   ├── render.h              # struct neonx_options + modos buffered/stream
+│   │   ├── render.h              # struct termprism_options + modos buffered/stream
 │   │   ├── render_core.h         # Configuradores de estado e renderização de linha/pixel
 │   │   ├── render_driver.h       # Interface abstrata RenderDriver e ColorMode
 │   │   ├── shader_effects.h      # Assinaturas puras dos shaders procedurais
@@ -124,9 +124,9 @@ NeonX/
 │   │   ├── math_fixed.c          # LUT de seno, isqrt64, fast_dist, parsers e fase temporal
 │   │   ├── msgs.c                # Mensagens localizadas em Português e Inglês
 │   │   ├── render.c              # Leitura 128 KiB, RenderPool, SliceBuf, writev e stream -L
-│   │   ├── render_core.c         # neonx_get_color(), neonx_render_line(), gradiente, -q e matte
+│   │   ├── render_core.c         # termprism_get_color(), termprism_render_line(), gradiente, -q e matte
 │   │   ├── shader_effects.c      # Fórmulas Q16.16 dos 16 modos de shader (0..15)
-│   │   ├── shaders.c             # Tabela presets[] (31 presets) e aplicação em neonx_options
+│   │   ├── shaders.c             # Tabela presets[] (31 presets) e aplicação em termprism_options
 │   │   └── terminal.c            # Termios/VT Windows, nanosleep, sigint e detect_color_mode
 │   ├── main.c                    # Entrypoint CLI nativo, orquestração e lifecycle
 │   └── main_wasm.c               # Ponte Emscripten / bindings WebAssembly
@@ -165,13 +165,13 @@ NeonX/
                                        │
                                        ▼
                      Avanço de fase por tempo real monotônico
-                     (neonx_compute_elapsed_phase: -s desacoplado de -F)
+                     (termprism_compute_elapsed_phase: -s desacoplado de -F)
                                        │
                                        ▼
                     RenderPool (divide linhas em fatias entre 1..N threads)
                                        │
                                        ▼
-              neonx_render_line() ──► neonx_get_color() ──► shader_effects.c
+              termprism_render_line() ──► termprism_get_color() ──► shader_effects.c
                │    ▲                                              │
                │    └──── gradiente/paleta + matte + opacidade + quantização (-q 1..5)
                ▼
@@ -183,7 +183,7 @@ NeonX/
 
 ---
 
-## 2. Desenvolvendo no NeonX (Guia Prático)
+## 2. Desenvolvendo no Termprism (Guia Prático)
 
 ### Compilação Local e Alvos do `Makefile` / `build.sh`
 
@@ -213,12 +213,12 @@ make calc
 make clean
 ```
 
-### Usando o Core como Biblioteca C (`neonx.h`)
+### Usando o Core como Biblioteca C (`termprism.h`)
 
-Inclua apenas `"neonx.h"` e implemente os três callbacks do `RenderDriver`:
+Inclua apenas `"termprism.h"` e implemente os três callbacks do `RenderDriver`:
 
 ```c
-#include "neonx.h"
+#include "termprism.h"
 
 typedef struct {
     int last_r, last_g, last_b;
@@ -242,8 +242,8 @@ static void meu_put_char(RenderDriver *self, wchar_t c) {
 }
 
 void exemplo_render(void) {
-    neonx_init_lut();
-    neonx_set_frequency(19660); /* ~0.3 em Q16.16 */
+    termprism_init_lut();
+    termprism_set_frequency(19660); /* ~0.3 em Q16.16 */
 
     MeuCtx ctx = { -1, -1, -1 };
     RenderDriver driver = {
@@ -254,18 +254,18 @@ void exemplo_render(void) {
         .color_mode  = COLOR_TRUE
     };
 
-    wchar_t texto[] = L"NeonX Engine";
-    neonx_render_line(texto, 12, 0, 0, 0, 6 << FIXED_SHIFT, 0, 12 << FIXED_SHIFT, &driver);
+    wchar_t texto[] = L"Termprism Engine";
+    termprism_render_line(texto, 16, 0, 0, 0, 8 << FIXED_SHIFT, 0, 16 << FIXED_SHIFT, &driver);
 
     /* Para múltiplos contextos isolados em paralelo (thread-safe): */
-    NeonxContext s1, s2;
-    neonx_context_init(&s1);
-    neonx_context_init(&s2);
-    struct neonx_options o1 = {0}, o2 = {0};
+    TermprismContext s1, s2;
+    termprism_context_init(&s1);
+    termprism_context_init(&s2);
+    struct termprism_options o1 = {0}, o2 = {0};
     shaders_ctx_set_preset("matrix", &o1, &s1);
     shaders_ctx_set_preset("fire", &o2, &s2);
-    neonx_ctx_render_line(&s1, texto, 12, 0, 0, o1.anim_mode, 6 << FIXED_SHIFT, 0, 12 << FIXED_SHIFT, &driver);
-    neonx_ctx_render_line(&s2, texto, 12, 0, 0, o2.anim_mode, 6 << FIXED_SHIFT, 0, 12 << FIXED_SHIFT, &driver);
+    termprism_ctx_render_line(&s1, texto, 16, 0, 0, o1.anim_mode, 8 << FIXED_SHIFT, 0, 16 << FIXED_SHIFT, &driver);
+    termprism_ctx_render_line(&s2, texto, 16, 0, 0, o2.anim_mode, 8 << FIXED_SHIFT, 0, 16 << FIXED_SHIFT, &driver);
 }
 ```
 
@@ -277,8 +277,8 @@ Siga exatamente esta sequência de arquivos para manter CLI, Core, WASM e Testes
    ```c
    int32_t shader_meu_efeito_fixed(int32_t x, int32_t y, int32_t phase);
    ```
-2. **`src/core/shader_effects.c`:** implemente a matemática exclusivamente com inteiros `int32_t`/`int64_t` e helpers como `neonx_fast_sin_fixed` e `neonx_fast_dist_fixed`.
-3. **`src/core/render_core.c`:** adicione o novo `case` no `switch (mode)` dentro de `neonx_get_color(...)`, ajustando `p` e `intensity` (em `[0, FIXED_ONE]`).
+2. **`src/core/shader_effects.c`:** implemente a matemática exclusivamente com inteiros `int32_t`/`int64_t` e helpers como `termprism_fast_sin_fixed` e `termprism_fast_dist_fixed`.
+3. **`src/core/render_core.c`:** adicione o novo `case` no `switch (mode)` dentro de `termprism_get_color(...)`, ajustando `p` e `intensity` (em `[0, FIXED_ONE]`).
 4. **`src/headers/shaders.h`:** atualize `#define MAX_ANIM_MODE 16` (incrementando o limite máximo aceito por `-m` e validado em `cli.c`).
 5. **`src/core/msgs.c`:** atualize o texto de ajuda (`pt` e `en`) listando o novo modo.
 6. **`tests/unit/test_comprehensive.c` e `tests/integration_test.sh`:** adicione casos cobrindo o novo modo e teste com `make test` e `make sanitize`.
@@ -299,7 +299,7 @@ Siga exatamente esta sequência de arquivos para manter CLI, Core, WASM e Testes
 
 ---
 
-## 3. Boas Práticas de Programação do NeonX
+## 3. Boas Práticas de Programação do Termprism
 
 Estas regras são verificadas por flags rígidas do compilador (`-Wall -Wextra -Wconversion -Wsign-conversion -Wformat=2`), `ASan + UBSan` e `libFuzzer`:
 
@@ -317,7 +317,7 @@ Estas regras são verificadas por flags rígidas do compilador (`-Wall -Wextra -
 4. **Divisões seguras e limites explícitos:**
    Nunca divida sem checar `divisor == 0`. Para proporções em Q16.16, promova o numerador antes de dividir: `((int64_t)num << FIXED_SHIFT) / den`. Sempre aplique clamping nos canais RGB (`[0, 255]`) e intensidades (`[0, FIXED_ONE]`).
 5. **Reutilize os parsers e funções trigonométricas do núcleo:**
-   Em vez de usar `atoi`/`strtol`/`atof`, utilize `neonx_str_to_fixed`, `neonx_parse_scaled_rate`, `neonx_str_to_int` e `neonx_parse_hex_color` (`src/headers/math_fixed.h`), que já possuem proteção contra overflow e estão cobertos por fuzzing em `tests/fuzz/fuzz_parser.c`.
+   Em vez de usar `atoi`/`strtol`/`atof`, utilize `termprism_str_to_fixed`, `termprism_parse_scaled_rate`, `termprism_str_to_int` e `termprism_parse_hex_color` (`src/headers/math_fixed.h`), que já possuem proteção contra overflow e estão cobertos por fuzzing em `tests/fuzz/fuzz_parser.c`.
 6. **Preserve a velocidade do Loop Quente (`render.c` e `render_core.c`):**
    - Nunca chame `wcslen`, `malloc` ou `snprintf` por pixel/frame dentro do loop de renderização.
    - Use `content->line_lens[i]` pré-calculado.
@@ -327,4 +327,4 @@ Estas regras são verificadas por flags rígidas do compilador (`-Wall -Wextra -
 
 ---
 
-**Obrigado por contribuir para o NeonX!** 🚀
+**Obrigado por contribuir para o Termprism!** 🚀

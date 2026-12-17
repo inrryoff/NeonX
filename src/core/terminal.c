@@ -1,5 +1,5 @@
 /*
- * NeonX — Terminal Shader Engine
+ * Termprism — Terminal Shader Engine
  * Copyright (C) 2026  inrryoff
  *
  * This program is free software: you can redistribute it and/or modify
@@ -19,7 +19,7 @@
 #define _XOPEN_SOURCE 700
 #define _DEFAULT_SOURCE
 
-#include "neonx.h"
+#include "termprism.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <wchar.h>
@@ -131,9 +131,9 @@ void free_content(Content *c) {
 void print_version(bool disable_ansi) {
     if (!disable_ansi && !is_stdout_terminal()) disable_ansi = true;
     if (disable_ansi) {
-        printf("NeonX v%s\n", VERSION);
+        printf("Termprism v%s\n", VERSION);
     } else {
-        printf("%s v%s\n", LOGO_NEONX, VERSION);
+        printf("%s v%s\n", LOGO_TERMPRISM, VERSION);
     }
 }
 

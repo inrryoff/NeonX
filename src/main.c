@@ -1,5 +1,5 @@
 /*
- * NeonX — Terminal Shader Engine
+ * Termprism — Terminal Shader Engine
  * Copyright (C) 2026  inrryoff
  *
  * This program is free software: you can redistribute it and/or modify
@@ -19,7 +19,7 @@
 #define _XOPEN_SOURCE 700
 #define _DEFAULT_SOURCE
 
-#include "neonx.h"
+#include "termprism.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -42,7 +42,7 @@ static void init_system_context(void) {
         setlocale(LC_ALL, "en_US.UTF-8");
     }
 #endif
-    neonx_init_lut();
+    termprism_init_lut();
     srand((unsigned int)time(NULL));
 
 #ifndef _WIN32
@@ -57,7 +57,7 @@ static void init_system_context(void) {
 #endif
 }
 
-static int handle_info_commands(const struct neonx_options *opts) {
+static int handle_info_commands(const struct termprism_options *opts) {
     if (opts->show_help_flag)    { show_help(opts->disable_ansi); return 0; }
     if (opts->show_version_flag) { print_version(opts->disable_ansi); return 0; }
     return -1;
@@ -67,9 +67,9 @@ static void run_spin_tool(void) {
     const int32_t FIXED_TWO_PI = 0x0006487F, P_G = 0x0002182A, P_B = 0x00043054;
     for (int j = 0; j < 60; j++) {
         int32_t base = (FIXED_TWO_PI * 2 * j) / 60;
-        int r = ((neonx_fast_sin_fixed(base) * 127) / FIXED_ONE) + 128;
-        int g = ((neonx_fast_sin_fixed(base + P_G) * 127) / FIXED_ONE) + 128;
-        int b = ((neonx_fast_sin_fixed(base + P_B) * 127) / FIXED_ONE) + 128;
+        int r = ((termprism_fast_sin_fixed(base) * 127) / FIXED_ONE) + 128;
+        int g = ((termprism_fast_sin_fixed(base + P_G) * 127) / FIXED_ONE) + 128;
+        int b = ((termprism_fast_sin_fixed(base + P_B) * 127) / FIXED_ONE) + 128;
         printf("38;2;%d;%d;%d ", (r<0?0:(r>255?255:r)), (g<0?0:(g>255?255:g)), (b<0?0:(b>255?255:b)));
     }
     printf("\n");
@@ -78,21 +78,21 @@ static void run_spin_tool(void) {
 int main(int argc, char *argv[]) {
     init_system_context();
 
-    struct neonx_options opts;
-    neonx_cli_init_options(&opts, detect_color_mode());
+    struct termprism_options opts;
+    termprism_cli_init_options(&opts, detect_color_mode());
 
-    int parse_res = neonx_cli_parse_arguments(argc, argv, &opts);
+    int parse_res = termprism_cli_parse_arguments(argc, argv, &opts);
     if (parse_res != 0) {
         if (opts.show_help_flag) show_help(opts.disable_ansi);
         return parse_res;
     }
 
-    neonx_set_frequency(opts.freq_fixed);
-    neonx_set_gradient_angle(opts.angle_fixed);
-    neonx_set_quantization_level(opts.quantization_level);
+    termprism_set_frequency(opts.freq_fixed);
+    termprism_set_gradient_angle(opts.angle_fixed);
+    termprism_set_quantization_level(opts.quantization_level);
 
     if (opts.c1_set && opts.c2_set) {
-        neonx_set_custom_gradient(opts.c1_r, opts.c1_g, opts.c1_b, opts.c2_r, opts.c2_g, opts.c2_b);
+        termprism_set_custom_gradient(opts.c1_r, opts.c1_g, opts.c1_b, opts.c2_r, opts.c2_g, opts.c2_b);
     }
 
     int info_res = handle_info_commands(&opts);
@@ -124,7 +124,7 @@ int main(int argc, char *argv[]) {
     }
 
     if (!opts.phase_fixed_set) {
-        opts.phase_fixed = neonx_random_phase();
+        opts.phase_fixed = termprism_random_phase();
     }
     if (opts.random_effect) {
         opts.reveal_effect = reveal_pick_random((uint32_t)opts.phase_fixed);

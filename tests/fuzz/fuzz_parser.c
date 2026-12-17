@@ -1,5 +1,5 @@
 /*
- * NeonX — Terminal Shader Engine
+ * Termprism — Terminal Shader Engine
  * Copyright (C) 2026  inrryoff
  *
  * This program is free software: you can redistribute it and/or modify
@@ -22,7 +22,7 @@
 #include <string.h>
 #include <stdbool.h>
 
-#include "neonx.h"
+#include "termprism.h"
 
 static void fuzz_one_input(const uint8_t *data, size_t size) {
     if (size > 512) size = 512;
@@ -32,18 +32,18 @@ static void fuzz_one_input(const uint8_t *data, size_t size) {
     buf[size] = '\0';
 
     bool ok = false;
-    (void)neonx_str_to_fixed(buf, &ok);
-    (void)neonx_parse_scaled_rate(buf, &ok);
+    (void)termprism_str_to_fixed(buf, &ok);
+    (void)termprism_parse_scaled_rate(buf, &ok);
 
     int64_t iv = 0;
-    (void)neonx_str_to_int(buf, -100000, 1000000, &iv);
-    (void)neonx_str_to_int(buf, 1, 1000000, &iv);
+    (void)termprism_str_to_int(buf, -100000, 1000000, &iv);
+    (void)termprism_str_to_int(buf, 1, 1000000, &iv);
 
     int r = 0, g = 0, b = 0;
-    (void)neonx_parse_hex_color(buf, &r, &g, &b);
+    (void)termprism_parse_hex_color(buf, &r, &g, &b);
 
-    struct neonx_options opts;
-    neonx_cli_init_options(&opts, COLOR_TRUE);
+    struct termprism_options opts;
+    termprism_cli_init_options(&opts, COLOR_TRUE);
     (void)shaders_set_preset(buf, &opts);
     RevealEffectType rev_eff = REVEAL_NONE;
     (void)reveal_parse_effect(buf, &rev_eff);
@@ -57,9 +57,9 @@ static void fuzz_one_input(const uint8_t *data, size_t size) {
         int32_t cx = (int32_t)data[13] << FIXED_SHIFT;
         int32_t cy = (int32_t)data[14] << FIXED_SHIFT;
         int32_t max_dist = ((int32_t)data[15] + 1) << FIXED_SHIFT;
-        (void)neonx_fast_sin_fixed(x);
-        (void)neonx_fast_dist_fixed(x, y);
-        neonx_get_color(x, y, mode, cx, cy, phase, &r, &g, &b);
+        (void)termprism_fast_sin_fixed(x);
+        (void)termprism_fast_dist_fixed(x, y);
+        termprism_get_color(x, y, mode, cx, cy, phase, &r, &g, &b);
         apply_border_opacity_fixed(x, y, cx, cy, max_dist, FIXED_ONE / 2, &r, &g, &b);
     }
 }
@@ -68,7 +68,7 @@ static void fuzz_one_input(const uint8_t *data, size_t size) {
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     static bool lut_ready = false;
     if (!lut_ready) {
-        neonx_init_lut();
+        termprism_init_lut();
         lut_ready = true;
     }
     fuzz_one_input(data, size);
@@ -78,7 +78,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
 #include <stdio.h>
 
 int main(void) {
-    neonx_init_lut();
+    termprism_init_lut();
 
     const char *corpus[] = {
         "", " ", "0", "-0", "0.001", "10.0", "10.0001", "32767.99999", "-32768",

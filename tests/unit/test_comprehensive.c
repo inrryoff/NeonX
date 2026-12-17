@@ -1,5 +1,5 @@
 /*
- * NeonX — Terminal Shader Engine
+ * Termprism — Terminal Shader Engine
  * Copyright (C) 2026  inrryoff
  *
  * This program is free software: you can redistribute it and/or modify
@@ -75,41 +75,41 @@ static void test_math_sin_and_dist(void) {
     printf(CLR_B "=== Testando Matemática (Ponto Fixo & Precisão) ===\n" CLR_N);
     
     // Seno Precision
-    neonx_init_lut();
+    termprism_init_lut();
     for (int deg = 0; deg <= 360; deg += 45) {
         double rad = deg * M_PI / 180.0;
         int32_t angle = FLOAT_TO_FIXED(rad);
-        int32_t got = neonx_fast_sin_fixed(angle);
+        int32_t got = termprism_fast_sin_fixed(angle);
         int32_t expected = FLOAT_TO_FIXED(sin(rad));
         char ctx[64]; snprintf(ctx, sizeof(ctx), "sin(%d°)", deg);
         assert_fixed_near("Math Sin", got, expected, 200, ctx);
     }
 
-    int32_t large_sin = neonx_fast_sin_fixed(10000 << FIXED_SHIFT);
+    int32_t large_sin = termprism_fast_sin_fixed(10000 << FIXED_SHIFT);
     int32_t large_sin_exp = FLOAT_TO_FIXED(sin(10000.0));
     assert_fixed_near("Math Sin Large Phase", large_sin, large_sin_exp, 500, "sin(10000.0 rad)");
 
-    int32_t neg_sin = neonx_fast_sin_fixed(-FLOAT_TO_FIXED(M_PI / 2.0));
+    int32_t neg_sin = termprism_fast_sin_fixed(-FLOAT_TO_FIXED(M_PI / 2.0));
     assert_fixed_near("Math Sin Negative", neg_sin, -FIXED_ONE, 50, "sin(-pi/2)");
 
     // SQRT & Dist (Overflow Check)
     // Coordenadas que geram d^2 > 2^32, mas o resultado cabe em int32
     int32_t large_val = 20000 << FIXED_SHIFT; // 20000.0
-    int32_t dist = neonx_fast_dist_fixed(large_val, large_val);
+    int32_t dist = termprism_fast_dist_fixed(large_val, large_val);
     // dist = sqrt(20000^2 + 20000^2) = 28284.27
     int32_t expected_dist = FLOAT_TO_FIXED(28284.2712);
     assert_fixed_near("Math Dist Overflow", dist, expected_dist, 100, "Large coordinates (20k, 20k)");
 
-    int32_t extreme_dist = neonx_fast_dist_fixed(INT32_MIN, INT32_MIN);
+    int32_t extreme_dist = termprism_fast_dist_fixed(INT32_MIN, INT32_MIN);
     assert_int_equal("Math Dist Extreme Clamp", extreme_dist == INT32_MAX ? 1 : 0, 1, "INT32_MIN clamp");
 
     // SQRT Pequena e Extremos
-    dist = neonx_fast_dist_fixed(10, 10);
+    dist = termprism_fast_dist_fixed(10, 10);
     assert_fixed_near("Math Dist Small", dist, 14, 1, "Small coordinates (10, 10 units)");
-    assert_int_equal("isqrt64(0)", (int)neonx_isqrt64(0), 0, "Zero input");
-    assert_int_equal("isqrt64(1)", (int)neonx_isqrt64(1), 1, "One input");
-    if (neonx_isqrt64(UINT64_MAX) != 4294967295U) {
-        printf(CLR_R "FAIL: isqrt64(UINT64_MAX)" CLR_N " | Got: %u\n", neonx_isqrt64(UINT64_MAX));
+    assert_int_equal("isqrt64(0)", (int)termprism_isqrt64(0), 0, "Zero input");
+    assert_int_equal("isqrt64(1)", (int)termprism_isqrt64(1), 1, "One input");
+    if (termprism_isqrt64(UINT64_MAX) != 4294967295U) {
+        printf(CLR_R "FAIL: isqrt64(UINT64_MAX)" CLR_N " | Got: %u\n", termprism_isqrt64(UINT64_MAX));
         total_errors++;
     }
 }
@@ -117,43 +117,43 @@ static void test_math_sin_and_dist(void) {
 static void test_fixed_and_int_parsing(void) {
     // Unified Fixed-Point & Integer Parsing
     bool ok = false;
-    int32_t parsed = neonx_str_to_fixed("12.5", &ok);
-    assert_int_equal("Parse 12.5 ok", ok ? 1 : 0, 1, "neonx_str_to_fixed valid");
+    int32_t parsed = termprism_str_to_fixed("12.5", &ok);
+    assert_int_equal("Parse 12.5 ok", ok ? 1 : 0, 1, "termprism_str_to_fixed valid");
     assert_fixed_near("Parse 12.5 val", parsed, FLOAT_TO_FIXED(12.5), 2, "12.5");
-    neonx_str_to_fixed("99999", &ok);
-    assert_int_equal("Parse overflow reject", ok ? 1 : 0, 0, "neonx_str_to_fixed > 32767");
-    neonx_str_to_fixed(".", &ok);
+    termprism_str_to_fixed("99999", &ok);
+    assert_int_equal("Parse overflow reject", ok ? 1 : 0, 0, "termprism_str_to_fixed > 32767");
+    termprism_str_to_fixed(".", &ok);
     assert_int_equal("Parse bare dot reject", ok ? 1 : 0, 0, "reject '.'");
-    neonx_str_to_fixed("-.", &ok);
+    termprism_str_to_fixed("-.", &ok);
     assert_int_equal("Parse neg dot reject", ok ? 1 : 0, 0, "reject '-.'");
-    neonx_str_to_fixed("12.5 abc", &ok);
+    termprism_str_to_fixed("12.5 abc", &ok);
     assert_int_equal("Parse trailing junk reject", ok ? 1 : 0, 0, "reject '12.5 abc'");
 
     int64_t int_val = 0;
-    bool int_ok = neonx_str_to_int("50000", 100, 1000000, &int_val);
-    assert_int_equal("Parse int 50000 ok", int_ok ? 1 : 0, 1, "neonx_str_to_int");
+    bool int_ok = termprism_str_to_int("50000", 100, 1000000, &int_val);
+    assert_int_equal("Parse int 50000 ok", int_ok ? 1 : 0, 1, "termprism_str_to_int");
     assert_int_equal("Parse int 50000 val", (int)int_val, 50000, "50000");
-    assert_int_equal("Parse int reject float", neonx_str_to_int("1.5", 0, 100, &int_val) ? 1 : 0, 0, "reject 1.5");
-    assert_int_equal("Parse int reject neg on pos min", neonx_str_to_int("-5", 1, 100, &int_val) ? 1 : 0, 0, "reject -5 when min=1");
-    assert_int_equal("Parse int reject trailing junk", neonx_str_to_int("10 abc", 0, 100, &int_val) ? 1 : 0, 0, "reject '10 abc'");
+    assert_int_equal("Parse int reject float", termprism_str_to_int("1.5", 0, 100, &int_val) ? 1 : 0, 0, "reject 1.5");
+    assert_int_equal("Parse int reject neg on pos min", termprism_str_to_int("-5", 1, 100, &int_val) ? 1 : 0, 0, "reject -5 when min=1");
+    assert_int_equal("Parse int reject trailing junk", termprism_str_to_int("10 abc", 0, 100, &int_val) ? 1 : 0, 0, "reject '10 abc'");
 }
 
 static void test_rate_and_hex_parsing(void) {
     bool rate_ok = false;
-    assert_int_equal("Scaled rate 0.001", neonx_parse_scaled_rate("0.001", &rate_ok), 7, "0.001 -> ~0.0001");
+    assert_int_equal("Scaled rate 0.001", termprism_parse_scaled_rate("0.001", &rate_ok), 7, "0.001 -> ~0.0001");
     assert_int_equal("Scaled rate 0.001 ok", rate_ok ? 1 : 0, 1, "0.001 valid");
-    assert_fixed_near("Scaled rate 1.0", neonx_parse_scaled_rate("1", &rate_ok), FLOAT_TO_FIXED(0.1), 2, "1 -> 0.1");
-    assert_fixed_near("Scaled rate 1.5", neonx_parse_scaled_rate("1.5", &rate_ok), FLOAT_TO_FIXED(0.15), 2, "1.5 -> 0.15");
-    assert_fixed_near("Scaled rate 10.0", neonx_parse_scaled_rate("10", &rate_ok), FIXED_ONE, 1, "10 -> 1.0");
-    neonx_parse_scaled_rate("0.0005", &rate_ok);
+    assert_fixed_near("Scaled rate 1.0", termprism_parse_scaled_rate("1", &rate_ok), FLOAT_TO_FIXED(0.1), 2, "1 -> 0.1");
+    assert_fixed_near("Scaled rate 1.5", termprism_parse_scaled_rate("1.5", &rate_ok), FLOAT_TO_FIXED(0.15), 2, "1.5 -> 0.15");
+    assert_fixed_near("Scaled rate 10.0", termprism_parse_scaled_rate("10", &rate_ok), FIXED_ONE, 1, "10 -> 1.0");
+    termprism_parse_scaled_rate("0.0005", &rate_ok);
     assert_int_equal("Scaled rate < 0.001 reject", rate_ok ? 1 : 0, 0, "reject 0.0005");
-    neonx_parse_scaled_rate("10.1", &rate_ok);
+    termprism_parse_scaled_rate("10.1", &rate_ok);
     assert_int_equal("Scaled rate > 10.0 reject", rate_ok ? 1 : 0, 0, "reject 10.1");
-    neonx_parse_scaled_rate("-1", &rate_ok);
+    termprism_parse_scaled_rate("-1", &rate_ok);
     assert_int_equal("Scaled rate < 0 reject", rate_ok ? 1 : 0, 0, "reject -1");
 
     int hr = 0, hg = 0, hb = 0;
-    bool hex_ok = neonx_parse_hex_color("#FF8020", &hr, &hg, &hb);
+    bool hex_ok = termprism_parse_hex_color("#FF8020", &hr, &hg, &hb);
     assert_int_equal("Parse hex ok", hex_ok ? 1 : 0, 1, "#FF8020");
     assert_int_equal("Parse hex R", hr, 255, "R");
     assert_int_equal("Parse hex G", hg, 128, "G");
@@ -194,7 +194,7 @@ static void test_render_logic(void) {
     // Caso: Clamping [0, 255] em todos os 16 modos (incluindo Tunnel no centro)
     for (int mode = 0; mode <= 15; mode++) {
         int mr = -1, mg = -1, mb = -1;
-        neonx_get_color(cx, cy, mode, cx, cy, 0, &mr, &mg, &mb);
+        termprism_get_color(cx, cy, mode, cx, cy, 0, &mr, &mg, &mb);
         if (mr < 0 || mr > 255 || mg < 0 || mg > 255 || mb < 0 || mb > 255) {
             printf(CLR_R "FAIL: Mode %d RGB out of range (%d, %d, %d)\n" CLR_N, mode, mr, mg, mb);
             total_errors++;
@@ -226,10 +226,10 @@ static void test_shaders(void) {
 static void test_cli_parser(void) {
     printf(CLR_B "=== Testando Parser CLI (cli.c) ===\n" CLR_N);
 
-    struct neonx_options opts;
-    neonx_cli_init_options(&opts, COLOR_TRUE);
-    char *argv_mode[] = {"neonx", "-m", "12", "--no-ansi", "-max-lines", "500"};
-    int rc = neonx_cli_parse_arguments((int)(sizeof(argv_mode) / sizeof(argv_mode[0])), argv_mode, &opts);
+    struct termprism_options opts;
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_mode[] = {"tprism", "-m", "12", "--no-ansi", "-max-lines", "500"};
+    int rc = termprism_cli_parse_arguments((int)(sizeof(argv_mode) / sizeof(argv_mode[0])), argv_mode, &opts);
     assert_int_equal("CLI Valid Parse RC", rc, 0, "Valid arguments return 0");
     assert_int_equal("CLI Mode Set", opts.anim_mode, 12, "-m 12 sets anim_mode=12");
     assert_int_equal("CLI Disable ANSI", opts.disable_ansi ? 1 : 0, 1, "--no-ansi sets disable_ansi");
@@ -237,30 +237,30 @@ static void test_cli_parser(void) {
     assert_int_equal("CLI Max Lines", g_max_lines_limit, 500, "-max-lines 500 updates g_max_lines_limit");
 
     /* Preset matrix overrides mode to 10 while preserving explicit -s/-f */
-    neonx_cli_init_options(&opts, COLOR_TRUE);
-    char *argv_ok[] = {"neonx", "-s", "1.0", "-f", "2.5", "--preset", "matrix"};
-    rc = neonx_cli_parse_arguments((int)(sizeof(argv_ok) / sizeof(argv_ok[0])), argv_ok, &opts);
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_ok[] = {"tprism", "-s", "1.0", "-f", "2.5", "--preset", "matrix"};
+    rc = termprism_cli_parse_arguments((int)(sizeof(argv_ok) / sizeof(argv_ok[0])), argv_ok, &opts);
     assert_int_equal("CLI Preset Parse RC", rc, 0, "Preset + rate flags return 0");
     assert_int_equal("CLI Matrix Mode", opts.anim_mode, 10, "--preset matrix sets anim_mode=10");
     assert_fixed_near("CLI Speed Scaled 1.0", opts.speed_fixed, 6553, 5, "-s 1.0 -> 0.1 fixed");
     assert_fixed_near("CLI Freq Scaled 2.5", opts.freq_fixed, 16384, 5, "-f 2.5 -> 0.25 fixed");
 
     /* Reject flag-eating on --lang */
-    neonx_cli_init_options(&opts, COLOR_TRUE);
-    char *argv_eat[] = {"neonx", "--lang", "-S"};
-    rc = neonx_cli_parse_arguments(3, argv_eat, &opts);
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_eat[] = {"tprism", "--lang", "-S"};
+    rc = termprism_cli_parse_arguments(3, argv_eat, &opts);
     assert_int_equal("CLI Reject Flag Eat", rc, 3, "--lang -S returns error 3");
 
     /* Reject out-of-range -s 10.5 */
-    neonx_cli_init_options(&opts, COLOR_TRUE);
-    char *argv_bad_s[] = {"neonx", "-s", "10.5"};
-    rc = neonx_cli_parse_arguments(3, argv_bad_s, &opts);
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_bad_s[] = {"tprism", "-s", "10.5"};
+    rc = termprism_cli_parse_arguments(3, argv_bad_s, &opts);
     assert_int_equal("CLI Reject -s 10.5", rc, 3, "-s 10.5 returns error 3");
 
     /* Unknown flag sets show_help_flag and returns 3 */
-    neonx_cli_init_options(&opts, COLOR_TRUE);
-    char *argv_unk[] = {"neonx", "--does-not-exist"};
-    rc = neonx_cli_parse_arguments(2, argv_unk, &opts);
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_unk[] = {"tprism", "--does-not-exist"};
+    rc = termprism_cli_parse_arguments(2, argv_unk, &opts);
     assert_int_equal("CLI Unknown Flag RC", rc, 3, "Unknown flag returns 3");
     assert_int_equal("CLI Unknown Flag Help", opts.show_help_flag ? 1 : 0, 1, "Unknown flag sets show_help_flag");
 
@@ -273,19 +273,19 @@ static void test_fps_decoupled_phase(void) {
     printf(CLR_B "=== Testando Fase Baseada em Tempo Real (FPS Desacoplado) ===\n" CLR_N);
 
     /* Em 1 segundo com velocidade padrão (13107 Q16.16/frame@60fps), o avanço total deve ser 60 * 13107 = 786420 */
-    int32_t p_1s = neonx_compute_elapsed_phase(1000, 13107, 1000000ULL);
+    int32_t p_1s = termprism_compute_elapsed_phase(1000, 13107, 1000000ULL);
     assert_int_equal("Phase 1s Default Speed", p_1s, 1000 + (60 * 13107), "1s advances 60 * speed_fixed regardless of FPS");
 
     /* Mesmo em -s 0.001 (speed_fixed=6) a 360 FPS (2777us/frame), 1s acumula 360 sem travar em 0 */
-    int32_t p_min_1s = neonx_compute_elapsed_phase(0, 6, 1000000ULL);
+    int32_t p_min_1s = termprism_compute_elapsed_phase(0, 6, 1000000ULL);
     assert_int_equal("Phase 1s Min Speed", p_min_1s, 360, "Min speed -s 0.001 advances cleanly at 1s");
 
     /* Em meio segundo (500ms) avança exatamente metade (30 * 13107) */
-    int32_t p_half = neonx_compute_elapsed_phase(0, 13107, 500000ULL);
+    int32_t p_half = termprism_compute_elapsed_phase(0, 13107, 500000ULL);
     assert_int_equal("Phase 500ms Parity", p_half, 30 * 13107, "500ms equals 30 frames at 60fps");
 
     /* Wrap-around mod 0x80000000 permanece não-negativo */
-    int32_t p_wrap = neonx_compute_elapsed_phase(0x7FFFFFF0, 65536, 1000000ULL);
+    int32_t p_wrap = termprism_compute_elapsed_phase(0x7FFFFFF0, 65536, 1000000ULL);
     assert_int_equal("Phase Wrap Non-Negative", p_wrap >= 0 ? 1 : 0, 1, "Wrapped phase stays in [0, 0x7FFFFFFF]");
 }
 
@@ -293,74 +293,74 @@ static void test_fps_decoupled_phase(void) {
 static void test_threads_quant_and_presets(void) {
     printf(CLR_B "=== Testando -j, Quantização (0-5), Scanline & Presets ===\n" CLR_N);
 
-    struct neonx_options opts;
+    struct termprism_options opts;
     /* -j valid / invalid */
-    neonx_cli_init_options(&opts, COLOR_TRUE);
-    char *argv_j[] = {"neonx", "-j", "8", "-S"};
-    int rc = neonx_cli_parse_arguments(4, argv_j, &opts);
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_j[] = {"tprism", "-j", "8", "-S"};
+    int rc = termprism_cli_parse_arguments(4, argv_j, &opts);
     assert_int_equal("CLI -j 8 RC", rc, 0, "-j 8 succeeds");
     assert_int_equal("CLI -j 8 value", opts.thread_count, 8, "thread_count == 8");
 
-    neonx_cli_init_options(&opts, COLOR_TRUE);
-    char *argv_j0[] = {"neonx", "-j", "0"};
-    assert_int_equal("CLI -j 0 Reject", neonx_cli_parse_arguments(3, argv_j0, &opts), 3, "-j 0 rejected");
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_j0[] = {"tprism", "-j", "0"};
+    assert_int_equal("CLI -j 0 Reject", termprism_cli_parse_arguments(3, argv_j0, &opts), 3, "-j 0 rejected");
 
-    neonx_cli_init_options(&opts, COLOR_TRUE);
-    char *argv_jhi[] = {"neonx", "-j", "65"};
-    assert_int_equal("CLI -j 65 Reject", neonx_cli_parse_arguments(3, argv_jhi, &opts), 3, "-j 65 rejected");
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_jhi[] = {"tprism", "-j", "65"};
+    assert_int_equal("CLI -j 65 Reject", termprism_cli_parse_arguments(3, argv_jhi, &opts), 3, "-j 65 rejected");
 
-    neonx_cli_init_options(&opts, COLOR_TRUE);
-    char *argv_jf[] = {"neonx", "-j", "2.5"};
-    assert_int_equal("CLI -j 2.5 Reject", neonx_cli_parse_arguments(3, argv_jf, &opts), 3, "-j 2.5 rejected");
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_jf[] = {"tprism", "-j", "2.5"};
+    assert_int_equal("CLI -j 2.5 Reject", termprism_cli_parse_arguments(3, argv_jf, &opts), 3, "-j 2.5 rejected");
 
     /* Quantization default, explicit levels 1..5, and out-of-range rejection */
-    neonx_cli_init_options(&opts, COLOR_TRUE);
+    termprism_cli_init_options(&opts, COLOR_TRUE);
     assert_int_equal("Default Quant Level", opts.quantization_level, 0, "Default quantization is 0 (24-bit)");
 
-    char *argv_qdef[] = {"neonx", "--quantized", "-S"};
-    assert_int_equal("CLI --quantized default RC", neonx_cli_parse_arguments(3, argv_qdef, &opts), 0, "--quantized -S succeeds");
+    char *argv_qdef[] = {"tprism", "--quantized", "-S"};
+    assert_int_equal("CLI --quantized default RC", termprism_cli_parse_arguments(3, argv_qdef, &opts), 0, "--quantized -S succeeds");
     assert_int_equal("CLI --quantized default level", opts.quantization_level, 2, "Default --quantized level is 2");
     assert_int_equal("CLI --quantized static flag", opts.static_mode ? 1 : 0, 1, "-S not eaten by --quantized");
 
     for (int lvl = 1; lvl <= 5; lvl++) {
         char num[4];
         snprintf(num, sizeof(num), "%d", lvl);
-        neonx_cli_init_options(&opts, COLOR_TRUE);
-        char *argv_ql[] = {"neonx", "-q", num};
-        assert_int_equal("CLI -q level RC", neonx_cli_parse_arguments(3, argv_ql, &opts), 0, "-q 1..5 succeeds");
+        termprism_cli_init_options(&opts, COLOR_TRUE);
+        char *argv_ql[] = {"tprism", "-q", num};
+        assert_int_equal("CLI -q level RC", termprism_cli_parse_arguments(3, argv_ql, &opts), 0, "-q 1..5 succeeds");
         assert_int_equal("CLI -q level val", opts.quantization_level, lvl, "quantization_level matches arg");
     }
 
-    neonx_cli_init_options(&opts, COLOR_TRUE);
-    char *argv_q0[] = {"neonx", "-q", "0"};
-    assert_int_equal("CLI -q 0 Reject", neonx_cli_parse_arguments(3, argv_q0, &opts), 3, "-q 0 rejected");
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_q0[] = {"tprism", "-q", "0"};
+    assert_int_equal("CLI -q 0 Reject", termprism_cli_parse_arguments(3, argv_q0, &opts), 3, "-q 0 rejected");
 
-    neonx_cli_init_options(&opts, COLOR_TRUE);
-    char *argv_q6[] = {"neonx", "-q", "6"};
-    assert_int_equal("CLI -q 6 Reject", neonx_cli_parse_arguments(3, argv_q6, &opts), 3, "-q 6 rejected");
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_q6[] = {"tprism", "-q", "6"};
+    assert_int_equal("CLI -q 6 Reject", termprism_cli_parse_arguments(3, argv_q6, &opts), 3, "-q 6 rejected");
 
     /* Verify faithful 24-bit colors when quantization=0 vs distinct levels 1..5 */
-    neonx_set_frequency(19660);
-    neonx_set_gradient_angle(-65536);
-    neonx_reset_palette();
-    neonx_set_quantization_level(0);
+    termprism_set_frequency(19660);
+    termprism_set_gradient_angle(-65536);
+    termprism_reset_palette();
+    termprism_set_quantization_level(0);
     int r0, g0, b0;
-    neonx_get_color(3 << FIXED_SHIFT, 2 << FIXED_SHIFT, 0, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 12345, &r0, &g0, &b0);
+    termprism_get_color(3 << FIXED_SHIFT, 2 << FIXED_SHIFT, 0, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 12345, &r0, &g0, &b0);
 
     /* Level 5 only outputs 4 values per channel: {0, 85, 170, 255} */
-    neonx_set_quantization_level(5);
+    termprism_set_quantization_level(5);
     for (int x = 0; x < 40; x++) {
         int rq, gq, bq;
-        neonx_get_color(x << FIXED_SHIFT, 2 << FIXED_SHIFT, 0, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 12345, &rq, &gq, &bq);
+        termprism_get_color(x << FIXED_SHIFT, 2 << FIXED_SHIFT, 0, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 12345, &rq, &gq, &bq);
         if ((rq % 85) != 0 || (gq % 85) != 0 || (bq % 85) != 0) {
             printf(CLR_R "FAIL: Quant level 5 non-multiple of 85 (%d, %d, %d)\n" CLR_N, rq, gq, bq);
             total_errors++;
             break;
         }
     }
-    neonx_set_quantization_level(0);
+    termprism_set_quantization_level(0);
     int r0_after, g0_after, b0_after;
-    neonx_get_color(3 << FIXED_SHIFT, 2 << FIXED_SHIFT, 0, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 12345, &r0_after, &g0_after, &b0_after);
+    termprism_get_color(3 << FIXED_SHIFT, 2 << FIXED_SHIFT, 0, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 12345, &r0_after, &g0_after, &b0_after);
     assert_int_equal("Quant 0 faithful R", r0_after, r0, "Restoring level 0 matches exact 24-bit R");
     assert_int_equal("Quant 0 faithful G", g0_after, g0, "Restoring level 0 matches exact 24-bit G");
     assert_int_equal("Quant 0 faithful B", b0_after, b0, "Restoring level 0 matches exact 24-bit B");
@@ -374,81 +374,81 @@ static void test_threads_quant_and_presets(void) {
     assert_int_equal("Scanline Smooth Edge >= 0.5", inten_edge >= 32768 ? 1 : 0, 1, "No dark trench below background 32768");
 
     /* Preset invariants: matrix & blood stay pure green / crimson, prism stays symmetric */
-    neonx_cli_init_options(&opts, COLOR_TRUE);
+    termprism_cli_init_options(&opts, COLOR_TRUE);
     shaders_set_preset("matrix", &opts);
-    neonx_set_frequency(opts.freq_fixed);
-    neonx_set_gradient_angle(opts.angle_fixed);
+    termprism_set_frequency(opts.freq_fixed);
+    termprism_set_gradient_angle(opts.angle_fixed);
     int mr, mg, mb;
-    neonx_get_color(10 << FIXED_SHIFT, 5 << FIXED_SHIFT, opts.anim_mode, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 65536, &mr, &mg, &mb);
+    termprism_get_color(10 << FIXED_SHIFT, 5 << FIXED_SHIFT, opts.anim_mode, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 65536, &mr, &mg, &mb);
     assert_int_equal("Preset Matrix Green Dominant", (mg > mr && mg > mb) ? 1 : 0, 1, "matrix green dominates without magenta");
 
-    neonx_cli_init_options(&opts, COLOR_TRUE);
+    termprism_cli_init_options(&opts, COLOR_TRUE);
     shaders_set_preset("prism", &opts);
-    neonx_set_frequency(opts.freq_fixed);
-    neonx_set_gradient_angle(opts.angle_fixed);
+    termprism_set_frequency(opts.freq_fixed);
+    termprism_set_gradient_angle(opts.angle_fixed);
     int pr1, pg1, pb1, pr2, pg2, pb2;
-    neonx_get_color(25 << FIXED_SHIFT, 12 << FIXED_SHIFT, opts.anim_mode, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 0, &pr1, &pg1, &pb1);
-    neonx_get_color(55 << FIXED_SHIFT, 12 << FIXED_SHIFT, opts.anim_mode, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 0, &pr2, &pg2, &pb2);
+    termprism_get_color(25 << FIXED_SHIFT, 12 << FIXED_SHIFT, opts.anim_mode, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 0, &pr1, &pg1, &pb1);
+    termprism_get_color(55 << FIXED_SHIFT, 12 << FIXED_SHIFT, opts.anim_mode, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 0, &pr2, &pg2, &pb2);
     assert_int_equal("Preset Prism X Symmetry R", pr1, pr2, "prism symmetric left/right");
     assert_int_equal("Preset Prism X Symmetry G", pg1, pg2, "prism symmetric left/right");
     assert_int_equal("Preset Prism X Symmetry B", pb1, pb2, "prism symmetric left/right");
 }
 
 static void test_cli_color_modes_and_contexts(void) {
-    printf(CLR_B "=== Testando --256/-b, Arquivo Posicional, Pares Gradient e NeonxContext ===\n" CLR_N);
+    printf(CLR_B "=== Testando --256/-b, Arquivo Posicional, Pares Gradient e TermprismContext ===\n" CLR_N);
 
-    struct neonx_options opts;
+    struct termprism_options opts;
 
     /* --256 / -2 e --basic / -b */
-    neonx_cli_init_options(&opts, COLOR_TRUE);
-    char *argv_256[] = {"neonx", "-2"};
-    assert_int_equal("CLI -2 RC", neonx_cli_parse_arguments(2, argv_256, &opts), 0, "-2 succeeds");
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_256[] = {"tprism", "-2"};
+    assert_int_equal("CLI -2 RC", termprism_cli_parse_arguments(2, argv_256, &opts), 0, "-2 succeeds");
     assert_int_equal("CLI -2 ColorMode", (int)opts.color_mode, (int)COLOR_256, "-2 sets COLOR_256");
 
-    neonx_cli_init_options(&opts, COLOR_TRUE);
-    char *argv_basic[] = {"neonx", "--basic", "banner.txt", "-S"};
-    assert_int_equal("CLI --basic file RC", neonx_cli_parse_arguments(4, argv_basic, &opts), 0, "--basic banner.txt succeeds");
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_basic[] = {"tprism", "--basic", "banner.txt", "-S"};
+    assert_int_equal("CLI --basic file RC", termprism_cli_parse_arguments(4, argv_basic, &opts), 0, "--basic banner.txt succeeds");
     assert_int_equal("CLI --basic ColorMode", (int)opts.color_mode, (int)COLOR_BASIC, "--basic sets COLOR_BASIC");
     assert_int_equal("CLI Positional File", (opts.input_file && strcmp(opts.input_file, "banner.txt") == 0) ? 1 : 0, 1, "banner.txt stored in input_file");
 
     /* Segundo argumento posicional solto deve retornar erro 3 */
-    neonx_cli_init_options(&opts, COLOR_TRUE);
-    char *argv_two_files[] = {"neonx", "a.txt", "b.txt"};
-    assert_int_equal("CLI Reject Two Positional", neonx_cli_parse_arguments(3, argv_two_files, &opts), 3, "Two positional files rejected");
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_two_files[] = {"tprism", "a.txt", "b.txt"};
+    assert_int_equal("CLI Reject Two Positional", termprism_cli_parse_arguments(3, argv_two_files, &opts), 3, "Two positional files rejected");
 
     /* --color1 sem --color2 e vice-versa devem falhar com erro 3 */
-    neonx_cli_init_options(&opts, COLOR_TRUE);
-    char *argv_c1_only[] = {"neonx", "--color1", "#FF0000"};
-    assert_int_equal("CLI Reject --color1 Alone", neonx_cli_parse_arguments(3, argv_c1_only, &opts), 3, "--color1 without --color2 rejected");
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_c1_only[] = {"tprism", "--color1", "#FF0000"};
+    assert_int_equal("CLI Reject --color1 Alone", termprism_cli_parse_arguments(3, argv_c1_only, &opts), 3, "--color1 without --color2 rejected");
 
-    neonx_cli_init_options(&opts, COLOR_TRUE);
-    char *argv_c2_only[] = {"neonx", "-c2", "#00FF00"};
-    assert_int_equal("CLI Reject -c2 Alone", neonx_cli_parse_arguments(3, argv_c2_only, &opts), 3, "-c2 without -c1 rejected");
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_c2_only[] = {"tprism", "-c2", "#00FF00"};
+    assert_int_equal("CLI Reject -c2 Alone", termprism_cli_parse_arguments(3, argv_c2_only, &opts), 3, "-c2 without -c1 rejected");
 
-    neonx_cli_init_options(&opts, COLOR_TRUE);
-    char *argv_c_pair[] = {"neonx", "-c1", "#FF0000", "-c2", "#00FF00"};
-    assert_int_equal("CLI Gradient Pair RC", neonx_cli_parse_arguments(5, argv_c_pair, &opts), 0, "-c1 + -c2 succeeds");
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_c_pair[] = {"tprism", "-c1", "#FF0000", "-c2", "#00FF00"};
+    assert_int_equal("CLI Gradient Pair RC", termprism_cli_parse_arguments(5, argv_c_pair, &opts), 0, "-c1 + -c2 succeeds");
 
-    /* Isolamento total entre múltiplas instâncias NeonxContext */
-    NeonxContext ctx_a, ctx_b;
-    neonx_context_init(&ctx_a);
-    neonx_context_init(&ctx_b);
-    struct neonx_options opt_a, opt_b;
-    neonx_cli_init_options(&opt_a, COLOR_TRUE);
-    neonx_cli_init_options(&opt_b, COLOR_TRUE);
+    /* Isolamento total entre múltiplas instâncias TermprismContext */
+    TermprismContext ctx_a, ctx_b;
+    termprism_context_init(&ctx_a);
+    termprism_context_init(&ctx_b);
+    struct termprism_options opt_a, opt_b;
+    termprism_cli_init_options(&opt_a, COLOR_TRUE);
+    termprism_cli_init_options(&opt_b, COLOR_TRUE);
     assert_int_equal("Ctx Preset Matrix", shaders_ctx_set_preset("matrix", &opt_a, &ctx_a) ? 1 : 0, 1, "ctx_a matrix ok");
     assert_int_equal("Ctx Preset Blood", shaders_ctx_set_preset("blood", &opt_b, &ctx_b) ? 1 : 0, 1, "ctx_b blood ok");
 
     int ar, ag, ab, br, bg, bb;
-    neonx_ctx_get_color(&ctx_a, 10 << FIXED_SHIFT, 5 << FIXED_SHIFT, opt_a.anim_mode, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 65536, &ar, &ag, &ab);
-    neonx_ctx_get_color(&ctx_b, 10 << FIXED_SHIFT, 5 << FIXED_SHIFT, opt_b.anim_mode, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 65536, &br, &bg, &bb);
+    termprism_ctx_get_color(&ctx_a, 10 << FIXED_SHIFT, 5 << FIXED_SHIFT, opt_a.anim_mode, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 65536, &ar, &ag, &ab);
+    termprism_ctx_get_color(&ctx_b, 10 << FIXED_SHIFT, 5 << FIXED_SHIFT, opt_b.anim_mode, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 65536, &br, &bg, &bb);
     assert_int_equal("Ctx A Green Dominant", (ag > ar && ag > ab) ? 1 : 0, 1, "ctx_a stays matrix green");
     assert_int_equal("Ctx B Red Dominant", (br > bg && br > bb) ? 1 : 0, 1, "ctx_b stays blood red without clobbering ctx_a");
 
     /* Alterar ctx_a para quantização 5 não afeta ctx_b nem o contexto padrão global */
-    neonx_ctx_set_quantization_level(&ctx_a, 5);
+    termprism_ctx_set_quantization_level(&ctx_a, 5);
     assert_int_equal("Ctx Quant Isolation", ctx_b.quantization_level, 0, "ctx_b remains unquantized");
-    assert_int_equal("Global Quant Isolation", neonx_default_context()->quantization_level, 0, "default context stays unaffected");
+    assert_int_equal("Global Quant Isolation", termprism_default_context()->quantization_level, 0, "default context stays unaffected");
 }
 
 
@@ -503,33 +503,33 @@ static void test_reveal_state_matrix(void) {
     assert_int_equal("Random effect range", (rnd1 >= REVEAL_WAVES && rnd1 < REVEAL_EFFECT_COUNT) ? 1 : 0, 1, "valid effect");
 
     /* CLI flags -e / --effect / -R / -wr / --always-reveal */
-    struct neonx_options opts;
-    neonx_cli_init_options(&opts, COLOR_TRUE);
-    char *argv_eff[] = {"neonx", "-e", "rain", "-s", "5.0"};
-    assert_int_equal("CLI -e rain RC", neonx_cli_parse_arguments(5, argv_eff, &opts), 0, "-e rain valid");
+    struct termprism_options opts;
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_eff[] = {"tprism", "-e", "rain", "-s", "5.0"};
+    assert_int_equal("CLI -e rain RC", termprism_cli_parse_arguments(5, argv_eff, &opts), 0, "-e rain valid");
     assert_int_equal("CLI -e rain value", (int)opts.reveal_effect, (int)REVEAL_RAIN, "REVEAL_RAIN set");
     assert_int_equal("CLI always_reveal default", opts.always_reveal ? 1 : 0, 0, "always_reveal off by default");
 
-    neonx_cli_init_options(&opts, COLOR_TRUE);
-    char *argv_rnd[] = {"neonx", "-R"};
-    assert_int_equal("CLI -R RC", neonx_cli_parse_arguments(2, argv_rnd, &opts), 0, "-R valid");
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_rnd[] = {"tprism", "-R"};
+    assert_int_equal("CLI -R RC", termprism_cli_parse_arguments(2, argv_rnd, &opts), 0, "-R valid");
     assert_int_equal("CLI -R flag", opts.random_effect ? 1 : 0, 1, "random_effect set");
 
-    neonx_cli_init_options(&opts, COLOR_TRUE);
-    char *argv_wr[] = {"neonx", "-wr", "-e", "vhstape"};
-    assert_int_equal("CLI -wr -e vhstape RC", neonx_cli_parse_arguments(4, argv_wr, &opts), 0, "-wr valid");
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_wr[] = {"tprism", "-wr", "-e", "vhstape"};
+    assert_int_equal("CLI -wr -e vhstape RC", termprism_cli_parse_arguments(4, argv_wr, &opts), 0, "-wr valid");
     assert_int_equal("CLI -wr flag", opts.always_reveal ? 1 : 0, 1, "always_reveal set by -wr");
     assert_int_equal("CLI -wr effect", (int)opts.reveal_effect, (int)REVEAL_VHSTAPE, "REVEAL_VHSTAPE set");
 
-    neonx_cli_init_options(&opts, COLOR_TRUE);
-    char *argv_wr_long[] = {"neonx", "--always-reveal", "-R"};
-    assert_int_equal("CLI --always-reveal -R RC", neonx_cli_parse_arguments(3, argv_wr_long, &opts), 0, "--always-reveal valid");
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_wr_long[] = {"tprism", "--always-reveal", "-R"};
+    assert_int_equal("CLI --always-reveal -R RC", termprism_cli_parse_arguments(3, argv_wr_long, &opts), 0, "--always-reveal valid");
     assert_int_equal("CLI --always-reveal flag", opts.always_reveal ? 1 : 0, 1, "always_reveal set by long flag");
     assert_int_equal("CLI --always-reveal + -R", opts.random_effect ? 1 : 0, 1, "random_effect set with --always-reveal");
 
-    neonx_cli_init_options(&opts, COLOR_TRUE);
-    char *argv_bad[] = {"neonx", "--effect", "bogus"};
-    assert_int_equal("CLI invalid effect RC", neonx_cli_parse_arguments(3, argv_bad, &opts), 3, "invalid effect fails");
+    termprism_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_bad[] = {"tprism", "--effect", "bogus"};
+    assert_int_equal("CLI invalid effect RC", termprism_cli_parse_arguments(3, argv_bad, &opts), 3, "invalid effect fails");
 
     /* Virtual speed scaling */
     uint64_t ms_def = reveal_virtual_ms(1000000ULL, 13107);
@@ -538,7 +538,7 @@ static void test_reveal_state_matrix(void) {
     assert_int_equal("Reveal 5x speed ms", (ms_fast >= 4990ULL && ms_fast <= 5010ULL) ? 1 : 0, 1, "5x virtual ms");
 
     /* State-matrix lifecycle across all 14 effects */
-    wchar_t line0[] = L"NEONX  2026";
+    wchar_t line0[] = L"TERMPRISM  2026";
     wchar_t line1[] = L"";
     wchar_t line2[] = L"  █▓▒░  OK";
     wchar_t *lines[3] = {line0, line1, line2};
@@ -547,10 +547,10 @@ static void test_reveal_state_matrix(void) {
     content.lines = lines;
     content.line_lens = lens;
     content.count = 3;
-    content.max_line_len = 11;
+    content.max_line_len = (int)lens[0];
 
-    NeonxContext nctx;
-    neonx_context_init(&nctx);
+    TermprismContext nctx;
+    termprism_context_init(&nctx);
 
     for (int e = (int)REVEAL_WAVES; e < (int)REVEAL_EFFECT_COUNT; e++) {
         RevealEngine eng;
@@ -628,7 +628,7 @@ static void test_reveal_state_matrix(void) {
 int main(int argc, char** argv) {
     (void)argc;
     (void)argv;
-    printf("--- Iniciando Suíte de Testes NeonX ---\n");
+    printf("--- Iniciando Suíte de Testes Termprism ---\n");
 
     test_math_comprehensive();
     test_render_logic();

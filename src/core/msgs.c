@@ -1,5 +1,5 @@
 /*
- * NeonX — Terminal Shader Engine
+ * Termprism — Terminal Shader Engine
  * Copyright (C) 2026  inrryoff
  *
  * This program is free software: you can redistribute it and/or modify
@@ -16,7 +16,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "neonx.h"
+#include "termprism.h"
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
@@ -79,11 +79,11 @@ static const MsgEntry mensagens[MSG_TOTAL] = {
         MSG_ERRO "Error opening file\n" RESET
     },
     [MSG_HELP_HEADER] = {
-        LOGO_NEONX DIM ITALIC " - Shader Engine de Terminal" RESET "\n",
-        LOGO_NEONX DIM ITALIC " - Terminal Shader Engine" RESET "\n"
+        LOGO_TERMPRISM DIM ITALIC " - Shader Engine de Terminal" RESET "\n",
+        LOGO_TERMPRISM DIM ITALIC " - Terminal Shader Engine" RESET "\n"
     },
     [MSG_HELP_TEXT] = {
-        "Uso: " BG_FOSCO " cat arquivo | neonx [opcoes] " RESET " ou " BG_FOSCO " neonx arquivo [opcoes] " RESET "\n\n"
+        "Uso: " BG_FOSCO " cat arquivo | tprism [opcoes] " RESET " ou " BG_FOSCO " tprism arquivo [opcoes] " RESET "\n\n"
         "  -m [0-15]          Define o estilo da animação\n"
         "  -e, --effect [nome] Efeito de revelação " MSG_CMD_DIM "(waves, beams, rain, decrypt, matrix, wipe, scattered, burn, expand, middleout, sweep, print, rings, vhstape)" RESET "\n"
         "  -R, --random-effect Seleciona aleatoriamente um efeito de revelação\n"
@@ -111,10 +111,10 @@ static const MsgEntry mensagens[MSG_TOTAL] = {
         "  --no-ansi          Desativa o uso de cores ANSI na saída\n"
         "  --spin             Gera códigos ANSI puros " MSG_CMD_DIM "(Para scripts)" RESET "\n"
         "  --lang [id]        Define o idioma " MSG_CMD_DIM "(pt, en)" RESET "\n"
-        "  -v, --version      Mostra a versão do NeonX\n"
+        "  -v, --version      Mostra a versão do Termprism\n"
         "  -h, --help         Exibe este painel de ajuda\n",
 
-        "Usage: " BG_FOSCO " cat file | neonx [options] " RESET " or " BG_FOSCO " neonx file [options] " RESET "\n\n"
+        "Usage: " BG_FOSCO " cat file | tprism [options] " RESET " or " BG_FOSCO " tprism file [options] " RESET "\n\n"
         "  -m [0-15]          Defines the animation style\n"
         "  -e, --effect [name] Character reveal effect " MSG_CMD_DIM "(waves, beams, rain, decrypt, matrix, wipe, scattered, burn, expand, middleout, sweep, print, rings, vhstape)" RESET "\n"
         "  -R, --random-effect Randomly selects a reveal effect\n"
@@ -142,7 +142,7 @@ static const MsgEntry mensagens[MSG_TOTAL] = {
         "  --no-ansi          Disables ANSI colors in output\n"
         "  --spin             Generates pure ANSI codes " MSG_CMD_DIM "(For scripts)" RESET "\n"
         "  --lang [id]        Overrides interface language " MSG_CMD_DIM "(pt, en)" RESET "\n"
-        "  -v, --version      Shows NeonX version\n"
+        "  -v, --version      Shows Termprism version\n"
         "  -h, --help         Displays this help panel\n"
     },
     [MSG_ERR_MISSING_VALUE] = {
