@@ -2,6 +2,35 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [2.4.15-STABLE] – 2026
+
+> Comparação base: `v2.4.14..v2.4.15`
+
+### Adicionado
+
+- **CI/CD / Android:** Implementada lógica de detecção automática do Android NDK (Termux Bionic) nos workflows de release e testes, com fallback automático para a versão `r27c` via `nttld/setup-ndk`.
+- **CI/CD / Testes:** Novo step de validação de cross-compilação para Android no Linux, garantindo a integridade dos binários via `readelf` (verificação de linkers `/system/bin/linker` e `linker64`).
+- **Build / Scripts:** Adicionada dependência do pacote `binutils` no ambiente de build para suporte a ferramentas de inspeção de binários.
+
+### Otimizado
+
+- **Build / Android:** Refinamento do processo de compilação Android, incluindo a limpeza preventiva de bibliotecas estáticas (`libneonx_core.a`) antes do arquivamento para evitar artefatos residuais.
+- **Build / Scripts:** Melhoria na robustez da função `create_zip` no `build.sh`, com verificações de erro rigorosas em cada etapa (cópia, chmod, compressão e movimentação) e validação de integridade do arquivo final.
+
+### Corrigido
+
+- **CI/CD / Release:** Ajustada a lógica de execução dos jobs de anúncio/bot para garantir que falhas ou cancelamentos em etapas não críticas não interrompam o fluxo principal de release.
+- **Build / Makefile:** Garantida a permissão de execução (`chmod +x`) nos binários gerados via cross-compilação Android.
+
+### Alterado
+
+- **Build / Arquitetura:** Removido o suporte para arquiteturas Android `x86` e `x64` no `Makefile` e `build.sh`, focando exclusivamente em `arm64` e `arm32` para dispositivos móveis.
+- **CI/CD / Workflow:** Atualizado o comando de build global para incluir a flag `--android` por padrão durante as etapas de compilação de todas as plataformas.
+
+### Removido
+
+- **Build / Android:** Suporte aos targets `android-x64` e `android-x86` e suas respectivas referências no template de build e geração de pacotes.
+
 # [2.4.14-STABLE] – 2026
 
 > Comparação base: `v2.4.13..v2.4.14`

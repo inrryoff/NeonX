@@ -1,6 +1,6 @@
 <!-- ────────────────────────────────────────────────
      NeonX — Colorizador de Terminal Profissional
-     README v2.4.14-STABLE
+     README v2.4.15-STABLE
      ──────────────────────────────────────────────── -->
 
 <div align="center">
@@ -13,7 +13,7 @@
 **Um Shader Engine de Terminal Profissional
 rápido, bonito e multi‑plataforma**
 
-[![Versão](https://img.shields.io/badge/version-2.4.14--STABLE-blue?style=flat-square)](https://github.com/inrryoff/NeonX/releases)
+[![Versão](https://img.shields.io/badge/version-2.4.15--STABLE-blue?style=flat-square)](https://github.com/inrryoff/NeonX/releases)
 [![NeonX Web](https://img.shields.io/badge/NeonX-Web_Demo-0a0a0f?style=flat-square&logo=terminal&logoColor=00ffcc)](https://neonx-web.netlify.app/)
 [![Plataformas](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Android%20%7C%20Windows%20%7C%20WASM-brightgreen?style=flat-square)]()
 [![Licença](https://img.shields.io/badge/license-GPL%20v3-red?style=flat-square)](./LICENSE)
@@ -119,9 +119,13 @@ Associam automaticamente modo de shader + paleta RGB + ângulo. Exemplos: `cyber
 ---
 
 
-## 🆕 Novidades da v2.4.14-STABLE
+## 🆕 Novidades da v2.4.15-STABLE
 
-- **Permissões no build Android** — garantida a permissão de execução no binário final antes do empacotamento `.zip` em `build.sh`.
+- **Suporte Android NDK** — implementação de detecção automática do NDK r27c e validação de cross-compilação via workflows de CI/CD.
+- **Otimização de Build** — refinamento do processo de compilação com limpeza preventiva de artefatos e verificações rigorosas de integridade nos pacotes gerados.
+- **Foco em Arquitetura ARM** — remoção do suporte para arquiteturas x86/x64 no Android, priorizando a compatibilidade com dispositivos móveis arm64 e arm32.
+- **Robustez no CI/CD** — ajustes na lógica de release para garantir a continuidade do fluxo principal e inclusão de ferramentas de inspeção de binários.
+- **Correções de Permissões** — garantia automática de permissões de execução para binários cross-compilados e melhoria na estabilidade dos scripts de automação.
 
 ---
 
