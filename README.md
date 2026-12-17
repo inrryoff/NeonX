@@ -1,8 +1,6 @@
 <!-- ────────────────────────────────────────────────
      NeonX — Colorizador de Terminal Profissional
-=======
      Termprism — Colorizador de Terminal Profissional
->>>>>>> a2a10e2 (feat: aruização no site do projeto e troca de nome para Termprism)
      README v3.0.0-STABLE
      ──────────────────────────────────────────────── -->
 
@@ -16,19 +14,13 @@
 **Um Shader Engine de Terminal Profissional
 rápido, bonito e multi‑plataforma**
 
-
-[![Versão](https://img.shields.io/badge/version-3.0.0--STABLE-blue?style=flat-square)](https://github.com/inrryoff/NeonX/releases)
-[![NeonX Web](https://img.shields.io/badge/NeonX-Web_Demo-0a0a0f?style=flat-square&logo=terminal&logoColor=00ffcc)](https://neonx-web.netlify.app/)
-=======
-[![Versão](https://img.shields.io/badge/version-2.4.15--STABLE-blue?style=flat-square)](https://github.com/inrryoff/Termprism/releases)
+[![Versão](https://img.shields.io/badge/version-3.0.0--STABLE-blue?style=flat-square)](https://github.com/inrryoff/Termprism/releases)
 [![Termprism Web](https://img.shields.io/badge/Termprism-Web_Demo-0a0a0f?style=flat-square&logo=terminal&logoColor=00ffcc)](https://termprism-web.netlify.app/)
->>>>>>> a2a10e2 (feat: aruização no site do projeto e troca de nome para Termprism)
 [![Plataformas](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Android%20%7C%20Windows%20%7C%20WASM-brightgreen?style=flat-square)]()
 [![Licença](https://img.shields.io/badge/license-GPL%20v3-red?style=flat-square)](./LICENSE)
 [![Testes](https://img.shields.io/github/actions/workflow/status/inrryoff/Termprism/tests.yml?branch=main&label=tests&style=flat-square)](https://github.com/inrryoff/Termprism/actions/workflows/tests.yml)
 
-<br>
-
+<sub>&nbsp;</sub>
 ![Escrito em C](https://img.shields.io/badge/PURO-00599C?style=for-the-badge&logo=c&logoColor=white)
 ![WebAssembly](https://img.shields.io/badge/WebAssembly-654FF0?style=for-the-badge&logo=webassembly&logoColor=white)
 ![Desenvolvido no Termux](https://img.shields.io/badge/Developed_on-Termux-blue?style=for-the-badge&logo=termux&logoColor=white)
