@@ -115,7 +115,7 @@ BUILD_CFG_STAMP := $(BUILD_DIR)/.build_cfg
 .PHONY: all native release calc wasm test sanitize fuzz install uninstall clean help FORCE \
         zig-linux-x64 zig-linux-x86 zig-linux-arm64 zig-linux-arm32 \
         zig-windows-x64 zig-windows-x86 zig-macos-arm64 zig-macos-x64 \
-        zig-all android-arm64 android-arm32 android-x64 android-x86 android-all all-platforms
+        zig-all android-arm64 android-arm32 android-all all-platforms
 
 all: native calc
 
@@ -243,19 +243,19 @@ $(1): | $(BUILD_DIR)
 	"$(ANDROID_BIN)/$(2)$(ANDROID_API)-clang" -c $(CORE_DIR)/shader_effects.c -o $(BUILD_DIR)/shader_effects_$(1).o $(ANDROID_CFLAGS) $(INCLUDES)
 	"$(ANDROID_BIN)/$(2)$(ANDROID_API)-clang" -c $(CORE_DIR)/render_core.c -o $(BUILD_DIR)/render_core_$(1).o $(ANDROID_CFLAGS) $(INCLUDES)
 	"$(ANDROID_BIN)/$(2)$(ANDROID_API)-clang" -c $(CORE_DIR)/reveal.c -o $(BUILD_DIR)/reveal_$(1).o $(ANDROID_CFLAGS) $(INCLUDES)
+	@rm -f $(BUILD_DIR)/libneonx_core_$(1).a
 	"$(ANDROID_BIN)/llvm-ar" rcs $(BUILD_DIR)/libneonx_core_$(1).a $(BUILD_DIR)/math_fixed_$(1).o $(BUILD_DIR)/shader_effects_$(1).o $(BUILD_DIR)/render_core_$(1).o $(BUILD_DIR)/reveal_$(1).o
 	"$(ANDROID_BIN)/$(2)$(ANDROID_API)-clang" $(INCLUDES) $(CLI_SRCS) -o $(BUILD_DIR)/$(PROJECT_NAME)_$(1) \
 		$(BUILD_DIR)/libneonx_core_$(1).a $(ANDROID_CFLAGS) \
 		-DVERSION="\"$(VERSION)\"" $(ANDROID_LDFLAGS)
+	@chmod +x $(BUILD_DIR)/$(PROJECT_NAME)_$(1)
 	@echo "✓ Cross-build $(1) concluída!"
 endef
 
 $(eval $(call ANDROID_BUILD_TEMPLATE,android-arm64,aarch64-linux-android))
 $(eval $(call ANDROID_BUILD_TEMPLATE,android-arm32,armv7a-linux-androideabi))
-$(eval $(call ANDROID_BUILD_TEMPLATE,android-x64,x86_64-linux-android))
-$(eval $(call ANDROID_BUILD_TEMPLATE,android-x86,i686-linux-android))
 
-android-all: android-arm64 android-arm32 android-x64 android-x86
+android-all: android-arm64 android-arm32
 	@printf '%s\n' "$(VERSION)" > version.txt
 
 all-platforms: native wasm zig-all android-all

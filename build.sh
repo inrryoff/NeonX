@@ -157,18 +157,20 @@ create_zip() {
 
     if [[ "$binary_path" == *".wasm" ]]; then
         local base_path="${binary_path%.wasm}"
-        cp "$binary_path" "$tmp_dir/"
+        cp "$binary_path" "$tmp_dir/" || { rm -rf "$tmp_dir"; return 1; }
         [[ -f "${base_path}.js" ]] && cp "${base_path}.js" "$tmp_dir/"
-        (cd "$tmp_dir" && zip -q "$zip_name" *)
+        (cd "$tmp_dir" && zip -q "$zip_name" *) || { rm -rf "$tmp_dir"; return 1; }
     else
         local internal_bin_name="$PROJECT_NAME"
         [[ "$is_windows" == "true" ]] && internal_bin_name="${PROJECT_NAME}.exe"
-        cp "$binary_path" "$tmp_dir/$internal_bin_name"
-        (cd "$tmp_dir" && zip -q "$zip_name" *)
+        cp "$binary_path" "$tmp_dir/$internal_bin_name" || { rm -rf "$tmp_dir"; return 1; }
+        chmod +x "$tmp_dir/$internal_bin_name" 2> "$NULL_DEV" || true
+        (cd "$tmp_dir" && zip -q "$zip_name" *) || { rm -rf "$tmp_dir"; return 1; }
     fi
 
-    mv "$tmp_dir/$zip_name" "$ZIP_DIR/"
+    mv "$tmp_dir/$zip_name" "$ZIP_DIR/" || { rm -rf "$tmp_dir"; return 1; }
     rm -rf "$tmp_dir"
+    [[ -s "$ZIP_DIR/$zip_name" ]] || return 1
 }
 
 validate_native_binary() {
@@ -234,7 +236,10 @@ compile_wasm() {
         return 1
     fi
 
-    create_zip "$out_wasm" "$label" "false"
+    if ! create_zip "$out_wasm" "$label" "false"; then
+        update_build_report "$label" "FALHOU (ZIP)"
+        return 1
+    fi
     sync_version_file
     update_build_report "$label" "SUCESSO"
     print_success "Build $label concluída!"
@@ -303,6 +308,7 @@ compile_android_tool() {
     local ndk_cflags="-O3 -fno-math-errno -DNDEBUG -fPIE -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wno-unused-result $BASE_WARN_CFLAGS -Wno-unused-command-line-argument"
     local ndk_ldflags="-fPIE -pie -Wl,-z,relro,-z,now -Wl,--as-needed -lm"
 
+    rm -f "$core_a"
     "$cc" -c "$CORE_DIR/math_fixed.c" -o "$obj_math" $ndk_cflags $INCLUDE && \
     "$cc" -c "$CORE_DIR/shader_effects.c" -o "$obj_seff" $ndk_cflags $INCLUDE && \
     "$cc" -c "$CORE_DIR/render_core.c" -o "$obj_rend" $ndk_cflags $INCLUDE && \
@@ -321,7 +327,10 @@ compile_android_tool() {
     fi
 
     chmod +x "$final_bin"
-    create_zip "$final_bin" "$label" "false"
+    if ! create_zip "$final_bin" "$label" "false"; then
+        update_build_report "$label" "FALHOU (ZIP)"
+        return 1
+    fi
     sync_version_file
     update_build_report "$label" "SUCESSO"
     print_success "Build $label concluída!"
@@ -433,7 +442,10 @@ compile_tool() {
         fi
     fi
 
-    create_zip "$final_bin" "$label" "$is_windows"
+    if ! create_zip "$final_bin" "$label" "$is_windows"; then
+        update_build_report "$label" "FALHOU (ZIP)"
+        return 1
+    fi
     sync_version_file
 
     update_build_report "$label" "SUCESSO"
@@ -519,8 +531,8 @@ fi
 targets=("x86_64-linux-musl" "x86-linux-musl" "aarch64-linux-musl" "arm-linux-musleabihf" "x86_64-windows-gnu" "x86-windows-gnu" "aarch64-macos" "x86_64-macos")
 labels=("linux-x64" "linux-x86" "linux-arm64" "linux-arm32" "windows-x64" "windows-x86" "macos-arm64" "macos-x64")
 
-android_targets=("aarch64-linux-android" "armv7a-linux-androideabi" "x86_64-linux-android" "i686-linux-android")
-android_labels=("android-arm64" "android-arm32" "android-x64" "android-x86")
+android_targets=("aarch64-linux-android" "armv7a-linux-androideabi")
+android_labels=("android-arm64" "android-arm32")
 
 compile_zig_all() {
     local rc=0
