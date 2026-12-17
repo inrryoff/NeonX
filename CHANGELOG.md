@@ -2,6 +2,13 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [2.4.10-STABLE] – 2026
+
+> Comparação base: `v2.4.9..v2.4.10`
+
+### Alterado
+- **Workflows de CI/CD (`bot.yml`, `release.yml`, `beta-release.yml`):** adicionado o input booleano opcional `is_workflow_call` (padrão `false`) ao `bot.yml` e atualizado o parâmetro para `true` nas chamadas provenientes de `release.yml` e `beta-release.yml`. As condições de execução do job `🤖 NeonX AI Bot` e da etapa de commit no `bot.yml` passaram a verificar `inputs.is_workflow_call` em vez de `github.event_name == 'workflow_call'`.
+
 # [2.4.8-STABLE] – 2026
 
 > Comparação base: `v2.4.7..v2.4.8`

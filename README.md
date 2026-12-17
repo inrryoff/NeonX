@@ -1,6 +1,6 @@
 <!-- ────────────────────────────────────────────────
      NeonX — Colorizador de Terminal Profissional
-     README v2.4.8-STABLE
+     README v2.4.10-STABLE
      ──────────────────────────────────────────────── -->
 
 <div align="center">
@@ -13,7 +13,7 @@
 **Um Shader Engine de Terminal Profissional
 rápido, bonito e multi‑plataforma**
 
-[![Versão](https://img.shields.io/badge/version-2.4.8--STABLE-blue?style=flat-square)](https://github.com/inrryoff/NeonX/releases)
+[![Versão](https://img.shields.io/badge/version-2.4.10--STABLE-blue?style=flat-square)](https://github.com/inrryoff/NeonX/releases)
 [![NeonX Web](https://img.shields.io/badge/NeonX-Web_Demo-0a0a0f?style=flat-square&logo=terminal&logoColor=00ffcc)](https://neonx-web.netlify.app/)
 [![Plataformas](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Android%20%7C%20Windows%20%7C%20WASM-brightgreen?style=flat-square)]()
 [![Licença](https://img.shields.io/badge/license-GPL%20v3-red?style=flat-square)](./LICENSE)
@@ -119,13 +119,12 @@ Associam automaticamente modo de shader + paleta RGB + ângulo. Exemplos: `cyber
 ---
 
 
-## 🆕 Novidades da v2.4.8-STABLE
+## 🆕 Novidades da v2.4.10-STABLE
 
-- **Automação desacoplada com NeonX Bot** — criado o workflow `bot.yml` para isolar a geração por IA de `CHANGELOG.md`, `README.md` e notas de release dos pipelines de build e publicação.
-- **Correção de cross-compile Linux ARM** — atualizada a action de setup do Zig para `mlugg/setup-zig@v2` (Zig `0.14.1`) nos workflows de release e beta-release.
-- **Novo fluxo de Beta Release** — reestruturado o `beta-release.yml` em jobs `build`, `bot` e `publish`, com suporte a `diff_range`, `skip_bot`, diretivas de commit e fallback de notas.
-- **Compilação mais rigorosa no CI/CD** — habilitado `WERROR=1` nos builds de release e beta-release, além de aplicação condicional para runners Linux em `tests.yml`.
-- **Scripts e documentação atualizados** — adaptados `update_readme_release.py`, `release.yml` e `README.md` para suportar os novos modos de execução automatizada.
+- **Otimização de CI/CD** — implementação do parâmetro `is_workflow_call` para maior controle na execução de automações.
+- **Refinamento de Workflows** — atualização das rotinas de release e beta-release para integração nativa com chamadas de workflow.
+- **Lógica do NeonX AI Bot** — aprimoramento das condições de execução do bot para garantir estabilidade durante o deploy.
+- **Consistência em Automações** — padronização das verificações de gatilhos nos arquivos de configuração YAML do projeto.
 
 ---
 
