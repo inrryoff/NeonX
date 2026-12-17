@@ -190,6 +190,10 @@ static bool handle_simple_flag(const char *arg, struct neonx_options *opts) {
         opts->reveal_effect = reveal_pick_random((uint32_t)opts->phase_fixed ^ 0x524556U);
         return true;
     }
+    if (!strcmp(arg, "-wr") || !strcmp(arg, "--always-reveal")) {
+        opts->always_reveal = true;
+        return true;
+    }
     if (!strcmp(arg, "-S") || !strcmp(arg, "--static")) { opts->static_mode = true; return true; }
     if (!strcmp(arg, "-L")) { opts->stream_mode = true; return true; }
     if (!strcmp(arg, "--no-ansi") || !strcmp(arg, "-no")) {

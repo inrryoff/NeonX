@@ -56,6 +56,7 @@ struct neonx_options {
     bool c1_set, c2_set;
     RevealEffectType reveal_effect;
     bool random_effect;
+    bool always_reveal;
     const char *input_file;
 };
 

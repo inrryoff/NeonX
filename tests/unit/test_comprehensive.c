@@ -482,6 +482,18 @@ static void test_reveal_state_matrix(void) {
     assert_int_equal("Parse BEAMS case", reveal_parse_effect("BEAMS", &eff) ? 1 : 0, 1, "BEAMS parsed");
     assert_int_equal("Parsed beams enum", (int)eff, (int)REVEAL_BEAMS, "REVEAL_BEAMS");
     assert_int_equal("Parse burn", reveal_parse_effect("burn", &eff) ? 1 : 0, 1, "burn parsed");
+    assert_int_equal("Parse expand", reveal_parse_effect("expand", &eff) ? 1 : 0, 1, "expand parsed");
+    assert_int_equal("Parsed expand enum", (int)eff, (int)REVEAL_EXPAND, "REVEAL_EXPAND");
+    assert_int_equal("Parse middleout", reveal_parse_effect("middleout", &eff) ? 1 : 0, 1, "middleout parsed");
+    assert_int_equal("Parsed middleout enum", (int)eff, (int)REVEAL_MIDDLEOUT, "REVEAL_MIDDLEOUT");
+    assert_int_equal("Parse sweep", reveal_parse_effect("sweep", &eff) ? 1 : 0, 1, "sweep parsed");
+    assert_int_equal("Parsed sweep enum", (int)eff, (int)REVEAL_SWEEP, "REVEAL_SWEEP");
+    assert_int_equal("Parse print", reveal_parse_effect("print", &eff) ? 1 : 0, 1, "print parsed");
+    assert_int_equal("Parsed print enum", (int)eff, (int)REVEAL_PRINT, "REVEAL_PRINT");
+    assert_int_equal("Parse rings", reveal_parse_effect("rings", &eff) ? 1 : 0, 1, "rings parsed");
+    assert_int_equal("Parsed rings enum", (int)eff, (int)REVEAL_RINGS, "REVEAL_RINGS");
+    assert_int_equal("Parse vhstape", reveal_parse_effect("vhstape", &eff) ? 1 : 0, 1, "vhstape parsed");
+    assert_int_equal("Parsed vhstape enum", (int)eff, (int)REVEAL_VHSTAPE, "REVEAL_VHSTAPE");
     assert_int_equal("Parse invalid fails", reveal_parse_effect("invalid_fx", &eff) ? 1 : 0, 0, "invalid rejected");
     assert_int_equal("Parse NULL fails", reveal_parse_effect(NULL, &eff) ? 1 : 0, 0, "NULL rejected");
 
@@ -490,17 +502,30 @@ static void test_reveal_state_matrix(void) {
     assert_int_equal("Random effect deterministic", (int)rnd1, (int)rnd2, "same seed picks same effect");
     assert_int_equal("Random effect range", (rnd1 >= REVEAL_WAVES && rnd1 < REVEAL_EFFECT_COUNT) ? 1 : 0, 1, "valid effect");
 
-    /* CLI flags -e / --effect / -R */
+    /* CLI flags -e / --effect / -R / -wr / --always-reveal */
     struct neonx_options opts;
     neonx_cli_init_options(&opts, COLOR_TRUE);
     char *argv_eff[] = {"neonx", "-e", "rain", "-s", "5.0"};
     assert_int_equal("CLI -e rain RC", neonx_cli_parse_arguments(5, argv_eff, &opts), 0, "-e rain valid");
     assert_int_equal("CLI -e rain value", (int)opts.reveal_effect, (int)REVEAL_RAIN, "REVEAL_RAIN set");
+    assert_int_equal("CLI always_reveal default", opts.always_reveal ? 1 : 0, 0, "always_reveal off by default");
 
     neonx_cli_init_options(&opts, COLOR_TRUE);
     char *argv_rnd[] = {"neonx", "-R"};
     assert_int_equal("CLI -R RC", neonx_cli_parse_arguments(2, argv_rnd, &opts), 0, "-R valid");
     assert_int_equal("CLI -R flag", opts.random_effect ? 1 : 0, 1, "random_effect set");
+
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_wr[] = {"neonx", "-wr", "-e", "vhstape"};
+    assert_int_equal("CLI -wr -e vhstape RC", neonx_cli_parse_arguments(4, argv_wr, &opts), 0, "-wr valid");
+    assert_int_equal("CLI -wr flag", opts.always_reveal ? 1 : 0, 1, "always_reveal set by -wr");
+    assert_int_equal("CLI -wr effect", (int)opts.reveal_effect, (int)REVEAL_VHSTAPE, "REVEAL_VHSTAPE set");
+
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_wr_long[] = {"neonx", "--always-reveal", "-R"};
+    assert_int_equal("CLI --always-reveal -R RC", neonx_cli_parse_arguments(3, argv_wr_long, &opts), 0, "--always-reveal valid");
+    assert_int_equal("CLI --always-reveal flag", opts.always_reveal ? 1 : 0, 1, "always_reveal set by long flag");
+    assert_int_equal("CLI --always-reveal + -R", opts.random_effect ? 1 : 0, 1, "random_effect set with --always-reveal");
 
     neonx_cli_init_options(&opts, COLOR_TRUE);
     char *argv_bad[] = {"neonx", "--effect", "bogus"};
@@ -512,7 +537,7 @@ static void test_reveal_state_matrix(void) {
     assert_int_equal("Reveal default 1s ms", (ms_def >= 995ULL && ms_def <= 1005ULL) ? 1 : 0, 1, "1x virtual ms");
     assert_int_equal("Reveal 5x speed ms", (ms_fast >= 4990ULL && ms_fast <= 5010ULL) ? 1 : 0, 1, "5x virtual ms");
 
-    /* State-matrix lifecycle across all 8 effects */
+    /* State-matrix lifecycle across all 14 effects */
     wchar_t line0[] = L"NEONX  2026";
     wchar_t line1[] = L"";
     wchar_t line2[] = L"  █▓▒░  OK";
@@ -561,8 +586,29 @@ static void test_reveal_state_matrix(void) {
         cap_end.buf[cap_end.len] = L'\0';
         assert_int_equal("Final UTF-8 line exact", wcscmp(cap_end.buf, line2) == 0 ? 1 : 0, 1, "no-ansi settled line matches input");
 
+        reveal_engine_step(&eng, (uint64_t)eng.duration_ms + 500ULL);
+        assert_int_equal("Final completed", eng.completed ? 1 : 0, 1, "all cells settled");
+
+        /* Cycle rewind to t=0 for -wr always-reveal loop */
+        reveal_engine_step(&eng, 0ULL);
+        assert_int_equal("Rewind incomplete", eng.completed ? 1 : 0, 0, "cycle rewind resets completed");
+
         reveal_engine_free(&eng);
     }
+
+    /* REVEAL_SWEEP enters RTINT_DIM_GHOST between forward and reverse passes */
+    RevealEngine sweep_eng;
+    assert_int_equal("Sweep init", reveal_engine_init(&sweep_eng, &content, REVEAL_SWEEP, 77U, -65536, true) ? 1 : 0, 1, "sweep init ok");
+    reveal_engine_step(&sweep_eng, sweep_eng.duration_ms / 2U);
+    int saw_ghost = 0;
+    for (size_t i = 0; i < sweep_eng.total_cells; i++) {
+        if (sweep_eng.cells[i].state == RCELL_ACTIVE && sweep_eng.cells[i].tint_mode == RTINT_DIM_GHOST) {
+            saw_ghost = 1;
+            break;
+        }
+    }
+    assert_int_equal("Sweep dim ghost midpoint", saw_ghost, 1, "forward sweep reveals dim ghost before colorizing pass");
+    reveal_engine_free(&sweep_eng);
 
     /* Whitespace-only input must complete gracefully without hanging */
     wchar_t ws_line[] = L"    \t  ";

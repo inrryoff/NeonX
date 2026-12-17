@@ -37,6 +37,12 @@ typedef enum {
     REVEAL_WIPE,
     REVEAL_SCATTERED,
     REVEAL_BURN,
+    REVEAL_EXPAND,
+    REVEAL_MIDDLEOUT,
+    REVEAL_SWEEP,
+    REVEAL_PRINT,
+    REVEAL_RINGS,
+    REVEAL_VHSTAPE,
     REVEAL_EFFECT_COUNT
 } RevealEffectType;
 
@@ -54,7 +60,9 @@ typedef enum {
     RTINT_RAIN_DROP,
     RTINT_MATRIX_HEAD,
     RTINT_EMBER,
-    RTINT_CIPHER
+    RTINT_CIPHER,
+    RTINT_DIM_GHOST,
+    RTINT_VHS_GLITCH
 } RevealTintMode;
 
 typedef struct {

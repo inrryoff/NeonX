@@ -123,6 +123,8 @@ int main(int argc, char *argv[]) {
     }
     if (opts.random_effect) {
         opts.reveal_effect = reveal_pick_random((uint32_t)opts.phase_fixed);
+    } else if (opts.always_reveal && opts.reveal_effect == REVEAL_NONE) {
+        opts.reveal_effect = REVEAL_WAVES;
     }
 
     Content content = {0};

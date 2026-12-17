@@ -1678,6 +1678,8 @@ int run_buffered_mode(const struct neonx_options *opts, Content *content_ptr) {
     bool first_frame = true;
     uint64_t start_time_us = get_time_us();
     uint64_t next_frame_us = start_time_us;
+    uint64_t reveal_cycle_start_ms = 0ULL;
+    uint64_t reveal_cycle_num = 0ULL;
     int exit_code = 0;
 
     while (1) {
@@ -1692,6 +1694,26 @@ int run_buffered_mode(const struct neonx_options *opts, Content *content_ptr) {
             uint64_t v_ms = opts->static_mode
                 ? (uint64_t)(reveal_eng.duration_ms / 2U)
                 : reveal_virtual_ms(elapsed_us, opts->speed_fixed);
+            if (!opts->static_mode && opts->always_reveal && reveal_eng.visible_cells > 0) {
+                uint64_t cycle_t = (v_ms >= reveal_cycle_start_ms) ? (v_ms - reveal_cycle_start_ms) : 0ULL;
+                uint64_t cycle_len = (uint64_t)reveal_eng.duration_ms + 350ULL;
+                if (cycle_t >= cycle_len) {
+                    reveal_cycle_num++;
+                    reveal_cycle_start_ms = v_ms;
+                    cycle_t = 0ULL;
+                    if (opts->random_effect) {
+                        uint32_t cycle_seed = (uint32_t)opts->phase_fixed ^ (uint32_t)(reveal_cycle_num * 2654435761U);
+                        RevealEffectType next_fx = reveal_pick_random(cycle_seed);
+                        RevealEngine next_eng;
+                        if (reveal_engine_init(&next_eng, content_ptr, next_fx,
+                                               cycle_seed, opts->angle_fixed, g_utf8_fast)) {
+                            reveal_engine_free(&reveal_eng);
+                            reveal_eng = next_eng;
+                        }
+                    }
+                }
+                v_ms = cycle_t;
+            }
             reveal_engine_step(&reveal_eng, v_ms);
         }
 
@@ -1725,7 +1747,8 @@ int run_buffered_mode(const struct neonx_options *opts, Content *content_ptr) {
         }
 
         if (opts->static_mode) break;
-        if (use_reveal && opts->duration_us == 0 && reveal_eng.completed) break;
+        if (use_reveal && opts->duration_us == 0 && reveal_eng.completed &&
+            (!opts->always_reveal || reveal_eng.visible_cells == 0)) break;
 
         next_frame_us += (uint64_t)opts->frame_time_us;
         uint64_t after_render_us = get_time_us();

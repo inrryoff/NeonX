@@ -85,8 +85,9 @@ static const MsgEntry mensagens[MSG_TOTAL] = {
     [MSG_HELP_TEXT] = {
         "Uso: " BG_FOSCO " cat arquivo | neonx [opcoes] " RESET " ou " BG_FOSCO " neonx arquivo [opcoes] " RESET "\n\n"
         "  -m [0-15]          Define o estilo da animação\n"
-        "  -e, --effect [nome] Efeito de revelação " MSG_CMD_DIM "(waves, beams, rain, decrypt, matrix, wipe, scattered, burn)" RESET "\n"
+        "  -e, --effect [nome] Efeito de revelação " MSG_CMD_DIM "(waves, beams, rain, decrypt, matrix, wipe, scattered, burn, expand, middleout, sweep, print, rings, vhstape)" RESET "\n"
         "  -R, --random-effect Seleciona aleatoriamente um efeito de revelação\n"
+        "  -wr, --always-reveal Executa a animação de revelação em loop contínuo\n"
         "  -s [valor]         Velocidade da transição (0.001-10.0) " MSG_CMD_DIM "(Padrão: 2.0)" RESET "\n"
         "  -f [valor]         Frequência da onda (0.001-10.0) " MSG_CMD_DIM "(Padrão: 3.0)" RESET "\n"
         "  -d [valor]         Duração em segundos " MSG_CMD_DIM "(0 = Infinito)" RESET "\n"
@@ -115,8 +116,9 @@ static const MsgEntry mensagens[MSG_TOTAL] = {
 
         "Usage: " BG_FOSCO " cat file | neonx [options] " RESET " or " BG_FOSCO " neonx file [options] " RESET "\n\n"
         "  -m [0-15]          Defines the animation style\n"
-        "  -e, --effect [name] Character reveal effect " MSG_CMD_DIM "(waves, beams, rain, decrypt, matrix, wipe, scattered, burn)" RESET "\n"
+        "  -e, --effect [name] Character reveal effect " MSG_CMD_DIM "(waves, beams, rain, decrypt, matrix, wipe, scattered, burn, expand, middleout, sweep, print, rings, vhstape)" RESET "\n"
         "  -R, --random-effect Randomly selects a reveal effect\n"
+        "  -wr, --always-reveal Loops the reveal animation continuously\n"
         "  -s [val]           Transition speed (0.001-10.0) " MSG_CMD_DIM "(Default: 2.0)" RESET "\n"
         "  -f [val]           Wave frequency (0.001-10.0) " MSG_CMD_DIM "(Default: 3.0)" RESET "\n"
         "  -d [val]           Duration in seconds " MSG_CMD_DIM "(0 = Infinite)" RESET "\n"
@@ -196,8 +198,8 @@ static const MsgEntry mensagens[MSG_TOTAL] = {
         MSG_ERRO "[ ❌ ERROR 400 ]" RESET " Options '--color1' (-c1) and '--color2' (-c2) must be used together.\n"
     },
     [MSG_ERR_INVALID_EFFECT] = {
-        MSG_ERRO "[ ❌ ERRO 400 ]" RESET " Efeito '%s' inválido. Use: none, waves, beams, rain, decrypt, matrix, wipe, scattered, burn\n",
-        MSG_ERRO "[ ❌ ERROR 400 ]" RESET " Invalid effect '%s'. Use: none, waves, beams, rain, decrypt, matrix, wipe, scattered, burn\n"
+        MSG_ERRO "[ ❌ ERRO 400 ]" RESET " Efeito '%s' inválido. Use: none, waves, beams, rain, decrypt, matrix, wipe, scattered, burn, expand, middleout, sweep, print, rings, vhstape\n",
+        MSG_ERRO "[ ❌ ERROR 400 ]" RESET " Invalid effect '%s'. Use: none, waves, beams, rain, decrypt, matrix, wipe, scattered, burn, expand, middleout, sweep, print, rings, vhstape\n"
     }
 };
 

@@ -293,6 +293,10 @@ tail -f access.log | neonx --preset dracula -L
 # Frame estático (via stdin ou passando arquivo direto)
 echo "NeonX Engine" | neonx --preset synthwave -S
 neonx banner.txt --preset matrix -S
+
+# Efeitos de revelação de caracteres (14 estilos) e loop contínuo (-wr)
+cat banner.txt | neonx -e waves
+cat banner.txt | neonx -wr -R -s 2.5
 ```
 
 <div align="center">
@@ -323,6 +327,9 @@ neonx banner.txt --preset matrix -S
 | `-F [fps]` | Taxa de quadros por segundo (até 360) | `60` |
 | `-j [threads]` | Força nº de threads (`1–64`), ignorando trava de texto curto | automático |
 | `-L` | Modo stream (linha a linha, ideal para `tail -f`) | desligado |
+| `-e, --effect [nome]` | Efeito de revelação inicial (`waves`, `beams`, `rain`, `decrypt`, `matrix`, `wipe`, `scattered`, `burn`, `expand`, `middleout`, `sweep`, `print`, `rings`, `vhstape`) | desligado |
+| `-R, --random-effect` | Escolhe um efeito de revelação aleatório | desligado |
+| `-wr, --always-reveal` | Mantém a animação de revelação rodando em loop contínuo (com `-R`, alterna efeito a cada ciclo) | desligado |
 | `--fo [0-1]` | Modo fosco (reduz vivacidade) | `0` |
 | `--preset [nome]` | Aplica um preset temático (ver tabela abaixo) | — |
 | `--color1 [hex]` | Cor inicial do gradiente (ex: `#FF0000`) | — |
