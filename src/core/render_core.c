@@ -21,32 +21,54 @@
 #include <string.h>
 #include <stdio.h>
 
-static int32_t freq_fixed = 19660;
-static int32_t opacity_fixed = 0;
-static int32_t gradient_angle_fixed = -65536;
-static int quantization_level = 0;
-static bool vertical_opacity_enabled = false;
-static bool matte_mode_enabled = false;
-static int32_t matte_intensity_fixed = 32768;
-
-void neonx_set_vertical_opacity(bool enabled) { vertical_opacity_enabled = enabled; }
-void neonx_set_matte_mode(bool enabled) { matte_mode_enabled = enabled; }
-void neonx_set_matte_intensity(int32_t intensity) {
-    if (intensity < 0) intensity = 0;
-    if (intensity > FIXED_ONE) intensity = FIXED_ONE;
-    matte_intensity_fixed = intensity;
+#define NEONX_CONTEXT_INITIALIZER { \
+    19660, 0, -65536, 0, false, false, 32768, \
+    0, 137233, 274466, false, \
+    0, 0, 0, 0, 0, 0, \
+    0, 0 \
 }
 
-static int32_t phase_off_r = 0;
-static int32_t phase_off_g = 137233;
-static int32_t phase_off_b = 274466;
+static NeonxContext g_default_ctx = NEONX_CONTEXT_INITIALIZER;
 
-static bool custom_gradient_enabled = false;
-static int color1_r = 0, color1_g = 0, color1_b = 0;
-static int color2_r = 0, color2_g = 0, color2_b = 0;
+static void precalc_gradient_angle_ctx(NeonxContext *ctx) {
+    if (ctx->gradient_angle_fixed >= 0) {
+        int32_t rad_fixed = (int32_t)(((int64_t)ctx->gradient_angle_fixed * DEG_TO_RAD_FIXED) >> FIXED_SHIFT);
+        ctx->grad_sin_fixed = neonx_fast_sin_fixed(rad_fixed);
+        ctx->grad_cos_fixed = neonx_fast_sin_fixed(neonx_wrap_add(rad_fixed, FIXED_PI_2));
+    } else {
+        ctx->grad_sin_fixed = 0;
+        ctx->grad_cos_fixed = 0;
+    }
+}
 
-static int32_t grad_cos_fixed = 0;
-static int32_t grad_sin_fixed = 0;
+void neonx_context_init(NeonxContext *ctx) {
+    if (!ctx) return;
+    static const NeonxContext defaults = NEONX_CONTEXT_INITIALIZER;
+    *ctx = defaults;
+}
+
+const NeonxContext *neonx_default_context(void) {
+    return &g_default_ctx;
+}
+
+void neonx_ctx_set_vertical_opacity(NeonxContext *ctx, bool enabled) {
+    if (ctx) ctx->vertical_opacity_enabled = enabled;
+}
+
+void neonx_ctx_set_matte_mode(NeonxContext *ctx, bool enabled) {
+    if (ctx) ctx->matte_mode_enabled = enabled;
+}
+
+void neonx_ctx_set_matte_intensity(NeonxContext *ctx, int32_t intensity) {
+    if (!ctx) return;
+    if (intensity < 0) intensity = 0;
+    if (intensity > FIXED_ONE) intensity = FIXED_ONE;
+    ctx->matte_intensity_fixed = intensity;
+}
+
+void neonx_set_vertical_opacity(bool enabled) { neonx_ctx_set_vertical_opacity(&g_default_ctx, enabled); }
+void neonx_set_matte_mode(bool enabled) { neonx_ctx_set_matte_mode(&g_default_ctx, enabled); }
+void neonx_set_matte_intensity(int32_t intensity) { neonx_ctx_set_matte_intensity(&g_default_ctx, intensity); }
 
 static inline int clamp_channel(int v) {
     if (v < 0) return 0;
@@ -58,14 +80,6 @@ static void clamp_rgb(int *r, int *g, int *b) {
     *r = clamp_channel(*r);
     *g = clamp_channel(*g);
     *b = clamp_channel(*b);
-}
-
-static void precalc_gradient_angle(void) {
-    if (gradient_angle_fixed >= 0) {
-        int32_t rad_fixed = (int32_t)(((int64_t)gradient_angle_fixed * DEG_TO_RAD_FIXED) >> FIXED_SHIFT);
-        grad_sin_fixed = neonx_fast_sin_fixed(rad_fixed);
-        grad_cos_fixed = neonx_fast_sin_fixed(neonx_wrap_add(rad_fixed, FIXED_PI_2));
-    }
 }
 
 void apply_border_opacity_fixed(int32_t x, int32_t y, int32_t cx, int32_t cy, int32_t max_dist, int32_t op, int *r, int *g, int *b) {
@@ -150,36 +164,37 @@ static int32_t compute_shader_high_modes(int32_t x, int32_t y, int mode, int32_t
     }
 }
 
-static void sample_raw_palette(int32_t base_phase, int *raw_r, int *raw_g, int *raw_b) {
-    if (custom_gradient_enabled) {
+static void sample_raw_palette(const NeonxContext *ctx, int32_t base_phase, int *raw_r, int *raw_g, int *raw_b) {
+    if (ctx->custom_gradient_enabled) {
         int32_t s = neonx_fast_sin_fixed(base_phase);
         int32_t t = (s + FIXED_ONE) >> 1;
-        *raw_r = (int)(((int64_t)color1_r * (FIXED_ONE - t) + (int64_t)color2_r * t) >> FIXED_SHIFT);
-        *raw_g = (int)(((int64_t)color1_g * (FIXED_ONE - t) + (int64_t)color2_g * t) >> FIXED_SHIFT);
-        *raw_b = (int)(((int64_t)color1_b * (FIXED_ONE - t) + (int64_t)color2_b * t) >> FIXED_SHIFT);
+        *raw_r = (int)(((int64_t)ctx->color1_r * (FIXED_ONE - t) + (int64_t)ctx->color2_r * t) >> FIXED_SHIFT);
+        *raw_g = (int)(((int64_t)ctx->color1_g * (FIXED_ONE - t) + (int64_t)ctx->color2_g * t) >> FIXED_SHIFT);
+        *raw_b = (int)(((int64_t)ctx->color1_b * (FIXED_ONE - t) + (int64_t)ctx->color2_b * t) >> FIXED_SHIFT);
         return;
     }
-    int32_t sin_r = neonx_fast_sin_fixed(neonx_wrap_add(base_phase, phase_off_r));
-    int32_t sin_g = neonx_fast_sin_fixed(neonx_wrap_add(base_phase, phase_off_g));
-    int32_t sin_b = neonx_fast_sin_fixed(neonx_wrap_add(base_phase, phase_off_b));
+    int32_t sin_r = neonx_fast_sin_fixed(neonx_wrap_add(base_phase, ctx->phase_off_r));
+    int32_t sin_g = neonx_fast_sin_fixed(neonx_wrap_add(base_phase, ctx->phase_off_g));
+    int32_t sin_b = neonx_fast_sin_fixed(neonx_wrap_add(base_phase, ctx->phase_off_b));
     *raw_r = ((sin_r * 127) >> FIXED_SHIFT) + 128;
     *raw_g = ((sin_g * 127) >> FIXED_SHIFT) + 128;
     *raw_b = ((sin_b * 127) >> FIXED_SHIFT) + 128;
 }
 
-void neonx_get_color(int32_t x, int32_t y, int mode, int32_t cx, int32_t cy, int32_t phase, int *r, int *g, int *b) {
+void neonx_ctx_get_color(const NeonxContext *ctx, int32_t x, int32_t y, int mode, int32_t cx, int32_t cy, int32_t phase, int *r, int *g, int *b) {
+    const NeonxContext *c = ctx ? ctx : &g_default_ctx;
     int32_t intensity = FIXED_ONE;
     int32_t p = (mode >= 1 && mode <= 8)
         ? compute_shader_low_modes(x, y, mode, cx, cy, phase, &intensity)
         : compute_shader_high_modes(x, y, mode, cx, cy, phase, &intensity);
 
-    if (gradient_angle_fixed >= 0) {
-        p = neonx_wrap_add3(p, FIXED_MUL(grad_cos_fixed, x), FIXED_MUL(grad_sin_fixed, y));
+    if (c->gradient_angle_fixed >= 0) {
+        p = neonx_wrap_add3(p, FIXED_MUL(c->grad_cos_fixed, x), FIXED_MUL(c->grad_sin_fixed, y));
     }
 
-    int32_t base_phase = FIXED_MUL(freq_fixed, p);
+    int32_t base_phase = FIXED_MUL(c->freq_fixed, p);
     int raw_r = 0, raw_g = 0, raw_b = 0;
-    sample_raw_palette(base_phase, &raw_r, &raw_g, &raw_b);
+    sample_raw_palette(c, base_phase, &raw_r, &raw_g, &raw_b);
 
     if (mode == 0 || intensity == FIXED_ONE) {
         *r = raw_r; *g = raw_g; *b = raw_b;
@@ -191,61 +206,80 @@ void neonx_get_color(int32_t x, int32_t y, int mode, int32_t cx, int32_t cy, int
 
     clamp_rgb(r, g, b);
 
-    if (quantization_level > 0) {
-        *r = quantize_channel(*r, quantization_level);
-        *g = quantize_channel(*g, quantization_level);
-        *b = quantize_channel(*b, quantization_level);
+    if (c->quantization_level > 0) {
+        *r = quantize_channel(*r, c->quantization_level);
+        *g = quantize_channel(*g, c->quantization_level);
+        *b = quantize_channel(*b, c->quantization_level);
     }
 }
 
-void neonx_set_frequency(int32_t freq) {
-    freq_fixed = freq;
+void neonx_get_color(int32_t x, int32_t y, int mode, int32_t cx, int32_t cy, int32_t phase, int *r, int *g, int *b) {
+    neonx_ctx_get_color(&g_default_ctx, x, y, mode, cx, cy, phase, r, g, b);
 }
 
-void neonx_set_gradient_angle(int32_t angle) {
-    gradient_angle_fixed = angle;
-    precalc_gradient_angle();
+void neonx_ctx_set_frequency(NeonxContext *ctx, int32_t freq) {
+    if (ctx) ctx->freq_fixed = freq;
 }
 
-void neonx_set_opacity(int32_t op) {
+void neonx_ctx_set_gradient_angle(NeonxContext *ctx, int32_t angle) {
+    if (!ctx) return;
+    ctx->gradient_angle_fixed = angle;
+    precalc_gradient_angle_ctx(ctx);
+}
+
+void neonx_ctx_set_opacity(NeonxContext *ctx, int32_t op) {
+    if (!ctx) return;
     if (op < 0) op = 0;
     if (op > FIXED_ONE) op = FIXED_ONE;
-    opacity_fixed = op;
+    ctx->opacity_fixed = op;
 }
 
-void neonx_set_quantization_level(int level) {
+void neonx_ctx_set_quantization_level(NeonxContext *ctx, int level) {
+    if (!ctx) return;
     if (level < 0) level = 0;
     if (level > 5) level = 5;
-    quantization_level = level;
+    ctx->quantization_level = level;
 }
 
-void neonx_set_quantization(bool enable) {
-    neonx_set_quantization_level(enable ? 2 : 0);
+void neonx_ctx_set_quantization(NeonxContext *ctx, bool enable) {
+    neonx_ctx_set_quantization_level(ctx, enable ? 2 : 0);
 }
 
-void neonx_set_palette_offsets(int32_t off_r, int32_t off_g, int32_t off_b) {
-    phase_off_r = off_r;
-    phase_off_g = off_g;
-    phase_off_b = off_b;
-    custom_gradient_enabled = false;
+void neonx_ctx_set_palette_offsets(NeonxContext *ctx, int32_t off_r, int32_t off_g, int32_t off_b) {
+    if (!ctx) return;
+    ctx->phase_off_r = off_r;
+    ctx->phase_off_g = off_g;
+    ctx->phase_off_b = off_b;
+    ctx->custom_gradient_enabled = false;
 }
 
-void neonx_reset_palette(void) {
-    phase_off_r = 0;
-    phase_off_g = 137233;
-    phase_off_b = 274466;
-    custom_gradient_enabled = false;
+void neonx_ctx_reset_palette(NeonxContext *ctx) {
+    if (!ctx) return;
+    ctx->phase_off_r = 0;
+    ctx->phase_off_g = 137233;
+    ctx->phase_off_b = 274466;
+    ctx->custom_gradient_enabled = false;
 }
 
-void neonx_set_custom_gradient(int r1, int g1, int b1, int r2, int g2, int b2) {
-    color1_r = clamp_channel(r1);
-    color1_g = clamp_channel(g1);
-    color1_b = clamp_channel(b1);
-    color2_r = clamp_channel(r2);
-    color2_g = clamp_channel(g2);
-    color2_b = clamp_channel(b2);
-    custom_gradient_enabled = true;
+void neonx_ctx_set_custom_gradient(NeonxContext *ctx, int r1, int g1, int b1, int r2, int g2, int b2) {
+    if (!ctx) return;
+    ctx->color1_r = clamp_channel(r1);
+    ctx->color1_g = clamp_channel(g1);
+    ctx->color1_b = clamp_channel(b1);
+    ctx->color2_r = clamp_channel(r2);
+    ctx->color2_g = clamp_channel(g2);
+    ctx->color2_b = clamp_channel(b2);
+    ctx->custom_gradient_enabled = true;
 }
+
+void neonx_set_frequency(int32_t freq) { neonx_ctx_set_frequency(&g_default_ctx, freq); }
+void neonx_set_gradient_angle(int32_t angle) { neonx_ctx_set_gradient_angle(&g_default_ctx, angle); }
+void neonx_set_opacity(int32_t op) { neonx_ctx_set_opacity(&g_default_ctx, op); }
+void neonx_set_quantization_level(int level) { neonx_ctx_set_quantization_level(&g_default_ctx, level); }
+void neonx_set_quantization(bool enable) { neonx_ctx_set_quantization(&g_default_ctx, enable); }
+void neonx_set_palette_offsets(int32_t off_r, int32_t off_g, int32_t off_b) { neonx_ctx_set_palette_offsets(&g_default_ctx, off_r, off_g, off_b); }
+void neonx_reset_palette(void) { neonx_ctx_reset_palette(&g_default_ctx); }
+void neonx_set_custom_gradient(int r1, int g1, int b1, int r2, int g2, int b2) { neonx_ctx_set_custom_gradient(&g_default_ctx, r1, g1, b1, r2, g2, b2); }
 
 static void render_uncolored_line(const wchar_t *line, size_t line_len, RenderDriver *driver) {
     for (size_t x = 0; x < line_len; x++) {
@@ -253,8 +287,8 @@ static void render_uncolored_line(const wchar_t *line, size_t line_len, RenderDr
     }
 }
 
-static void apply_matte_filter(int *r, int *g, int *b) {
-    int32_t factor = FIXED_ONE - matte_intensity_fixed;
+static void apply_matte_filter(const NeonxContext *ctx, int *r, int *g, int *b) {
+    int32_t factor = FIXED_ONE - ctx->matte_intensity_fixed;
     if (factor < 0) factor = 0;
     if (factor > FIXED_ONE) factor = FIXED_ONE;
     *r = (int)(((int64_t)(*r) * factor) >> FIXED_SHIFT) + ((10 * (FIXED_ONE - factor)) >> FIXED_SHIFT);
@@ -262,16 +296,17 @@ static void apply_matte_filter(int *r, int *g, int *b) {
     *b = (int)(((int64_t)(*b) * factor) >> FIXED_SHIFT) + ((10 * (FIXED_ONE - factor)) >> FIXED_SHIFT);
 }
 
-static void apply_line_opacity(int32_t rx, int32_t ry, int32_t cx_fixed, int32_t cy_fixed,
+static void apply_line_opacity(const NeonxContext *ctx, int32_t rx, int32_t ry,
+                               int32_t cx_fixed, int32_t cy_fixed,
                                int32_t max_dist_fixed, int *r, int *g, int *b) {
-    if (!vertical_opacity_enabled) {
-        apply_border_opacity_fixed(rx, 0, cx_fixed, 0, max_dist_fixed, opacity_fixed, r, g, b);
+    if (!ctx->vertical_opacity_enabled) {
+        apply_border_opacity_fixed(rx, 0, cx_fixed, 0, max_dist_fixed, ctx->opacity_fixed, r, g, b);
         return;
     }
     uint64_t dy = neonx_abs_diff_u64(ry, cy_fixed);
     int64_t ratio64 = (max_dist_fixed > 0) ? (((int64_t)dy * FIXED_ONE) / (int64_t)max_dist_fixed) : 0;
     if (ratio64 > (int64_t)INT32_MAX / 2) ratio64 = (int64_t)INT32_MAX / 2;
-    int32_t decay = FIXED_MUL((int32_t)(ratio64 * 2), opacity_fixed);
+    int32_t decay = FIXED_MUL((int32_t)(ratio64 * 2), ctx->opacity_fixed);
     int32_t f = (decay >= FIXED_ONE) ? 0 : (FIXED_ONE - decay);
     if (f > FIXED_ONE) f = FIXED_ONE;
     *r = (int)(((int64_t)(*r) * f) >> FIXED_SHIFT);
@@ -283,25 +318,26 @@ static inline bool is_visible_cell(wchar_t ch) {
     return ch != L' ' && ch != L'\t' && ch != L'\r' && ch != L'\n';
 }
 
-void neonx_render_line(wchar_t *line, size_t line_len, int32_t y_fixed, int32_t phase, int mode, int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed, RenderDriver *driver) {
+void neonx_ctx_render_line(const NeonxContext *ctx, wchar_t *line, size_t line_len, int32_t y_fixed, int32_t phase, int mode, int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed, RenderDriver *driver) {
     if (!line || !driver) return;
     if (driver->color_mode == COLOR_NONE) {
         render_uncolored_line(line, line_len, driver);
         return;
     }
 
+    const NeonxContext *c = ctx ? ctx : &g_default_ctx;
     int last_r = -1, last_g = -1, last_b = -1;
 
     for (size_t x = 0; x < line_len; x++) {
         int32_t rx = (int32_t)((uint32_t)x << FIXED_SHIFT);
         int r = 0, g = 0, b = 0;
-        neonx_get_color(rx, y_fixed, mode, cx_fixed, cy_fixed, phase, &r, &g, &b);
+        neonx_ctx_get_color(c, rx, y_fixed, mode, cx_fixed, cy_fixed, phase, &r, &g, &b);
 
-        if (matte_mode_enabled) {
-            apply_matte_filter(&r, &g, &b);
+        if (c->matte_mode_enabled) {
+            apply_matte_filter(c, &r, &g, &b);
         }
-        if (opacity_fixed > 0) {
-            apply_line_opacity(rx, y_fixed, cx_fixed, cy_fixed, max_dist_fixed, &r, &g, &b);
+        if (c->opacity_fixed > 0) {
+            apply_line_opacity(c, rx, y_fixed, cx_fixed, cy_fixed, max_dist_fixed, &r, &g, &b);
         }
         clamp_rgb(&r, &g, &b);
 
@@ -312,4 +348,8 @@ void neonx_render_line(wchar_t *line, size_t line_len, int32_t y_fixed, int32_t 
         driver->put_char(driver, line[x]);
     }
     driver->reset_color(driver);
+}
+
+void neonx_render_line(wchar_t *line, size_t line_len, int32_t y_fixed, int32_t phase, int mode, int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed, RenderDriver *driver) {
+    neonx_ctx_render_line(&g_default_ctx, line, line_len, y_fixed, phase, mode, cx_fixed, cy_fixed, max_dist_fixed, driver);
 }

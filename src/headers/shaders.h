@@ -19,12 +19,14 @@
 #ifndef SHADERS_H
 #define SHADERS_H
 
-#include "neonx.h"
+#include "render_core.h"
 
 #include <stdbool.h>
 
 #define MAX_ANIM_MODE 15
 
+struct neonx_options;
+bool shaders_ctx_set_preset(const char *preset, struct neonx_options *opts, NeonxContext *ctx);
 bool shaders_set_preset(const char *preset, struct neonx_options *opts);
 
 #endif

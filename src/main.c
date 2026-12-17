@@ -26,9 +26,11 @@
 #include <time.h>
 #include <locale.h>
 #include <signal.h>
+#include <fcntl.h>
 #ifndef _WIN32
 #include <unistd.h>
 #else
+#include <io.h>
 #include <windows.h>
 #endif
 
@@ -94,6 +96,26 @@ int main(int argc, char *argv[]) {
     if (opts.spin_flag) {
         run_spin_tool();
         return 0;
+    }
+
+    if (opts.input_file && strcmp(opts.input_file, "-") != 0) {
+#ifdef _WIN32
+        int fd = _open(opts.input_file, _O_RDONLY | _O_BINARY);
+        if (fd < 0 || _dup2(fd, _fileno(stdin)) != 0) {
+            if (fd >= 0) _close(fd);
+            fprintf(stderr, "%s", MSG_F(MSG_ERRO_ABRIR, opts.disable_ansi));
+            return 1;
+        }
+        _close(fd);
+#else
+        int fd = open(opts.input_file, O_RDONLY);
+        if (fd < 0 || (fd != STDIN_FILENO && dup2(fd, STDIN_FILENO) < 0)) {
+            if (fd >= 0) close(fd);
+            fprintf(stderr, "%s", MSG_F(MSG_ERRO_ABRIR, opts.disable_ansi));
+            return 1;
+        }
+        if (fd != STDIN_FILENO) close(fd);
+#endif
     }
 
     if (!opts.phase_fixed_set) {

@@ -120,6 +120,11 @@ void free_content(Content *c) {
         free(c->line_lens);
         c->line_lens = NULL;
     }
+    if (c->pending_bytes) {
+        free(c->pending_bytes);
+        c->pending_bytes = NULL;
+    }
+    c->pending_len = 0;
     c->count = 0;
 }
 

@@ -277,16 +277,20 @@ void load_input_data(struct neonx_options *opts, Content *content_ptr) {
     size_t line_start = 0;
     size_t cur_len = 0;
     size_t carry = 0;
+    size_t total = 0;
+    size_t pos = 0;
     bool eof = false;
     bool hit_limit = false;
 
     while (!eof && !hit_limit) {
         size_t bytes_read = 0;
-        while (bytes_read < raw_chunk) {
+        while (carry + bytes_read < raw_chunk) {
 #ifdef _WIN32
-            int n = _read(_fileno(stdin), raw + carry + bytes_read, (unsigned int)(raw_chunk - bytes_read));
+            int n = _read(_fileno(stdin), raw + carry + bytes_read,
+                          (unsigned int)(raw_chunk - (carry + bytes_read)));
 #else
-            ssize_t n = read(STDIN_FILENO, raw + carry + bytes_read, raw_chunk - bytes_read);
+            ssize_t n = read(STDIN_FILENO, raw + carry + bytes_read,
+                             raw_chunk - (carry + bytes_read));
 #endif
             if (n < 0) {
                 if (errno == EINTR) continue;
@@ -302,9 +306,9 @@ void load_input_data(struct neonx_options *opts, Content *content_ptr) {
             if (bytes_read > 0 && carry + bytes_read >= 4096) break;
         }
 
-        size_t total = carry + bytes_read;
+        total = carry + bytes_read;
         carry = 0;
-        size_t pos = 0;
+        pos = 0;
 
         while (pos < total) {
             uint8_t b0 = raw[pos];
@@ -523,6 +527,19 @@ void load_input_data(struct neonx_options *opts, Content *content_ptr) {
         if ((int)cur_len > content_ptr->max_line_len) content_ptr->max_line_len = (int)cur_len;
     }
 
+    if (hit_limit && pos < total) {
+        size_t rem = total - pos;
+        content_ptr->pending_bytes = malloc(rem);
+        if (!content_ptr->pending_bytes) {
+            free(raw);
+            content_ptr->count = 0;
+            fprintf(stderr, "%s", MSG(MSG_ERR_MEMORY_ALLOC));
+            cleanup_and_exit(content_ptr, 6);
+        }
+        memcpy(content_ptr->pending_bytes, raw + pos, rem);
+        content_ptr->pending_len = rem;
+    }
+
     free(raw);
 
     for (int i = 0; i < content_ptr->count; i++) {
@@ -599,6 +616,22 @@ typedef struct {
     int last_r, last_g, last_b;
 } CliDriverCtx;
 
+static int rgb_to_ansi16_code(int r, int g, int b) {
+    int max_c = r > g ? (r > b ? r : b) : (g > b ? g : b);
+    int min_c = r < g ? (r < b ? r : b) : (g < b ? g : b);
+    if (max_c - min_c < 45) {
+        if (max_c < 45) return 30;
+        if (max_c < 115) return 90;
+        if (max_c < 195) return 37;
+        return 97;
+    }
+    int idx = 0;
+    if (r * 3 >= max_c * 2) idx |= 1;
+    if (g * 3 >= max_c * 2) idx |= 2;
+    if (b * 3 >= max_c * 2) idx |= 4;
+    return (max_c >= 170 ? 90 : 30) + idx;
+}
+
 static void cli_set_color(RenderDriver *self, int r, int g, int b) {
     if (self->color_mode == COLOR_NONE) return;
     CliDriverCtx *ctx = (CliDriverCtx *)self->ctx;
@@ -614,6 +647,12 @@ static void cli_set_color(RenderDriver *self, int r, int g, int b) {
         memcpy(seq, "\033[38;5;", 7);
         pos = 7;
         pos += fast_u8_to_ascii(seq + pos, idx);
+        seq[pos++] = 'm';
+    } else if (self->color_mode == COLOR_BASIC) {
+        int code = rgb_to_ansi16_code(r, g, b);
+        memcpy(seq, "\033[", 2);
+        pos = 2;
+        pos += fast_u8_to_ascii(seq + pos, code);
         seq[pos++] = 'm';
     } else {
         memcpy(seq, "\033[38;2;", 7);
@@ -706,6 +745,7 @@ typedef struct {
 
     const struct neonx_options *opts;
     const Content *content;
+    NeonxContext render_ctx;
     int line_base;
     int32_t phase;
     int32_t speed_fixed;
@@ -738,6 +778,7 @@ typedef struct {
 } WorkerArg;
 
 static void render_slice_range(RenderSlice *slice, const struct neonx_options *opts,
+                               const NeonxContext *render_ctx,
                                const Content *content, int32_t phase,
                                int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed) {
     bool use_ansi = (opts->color_mode != COLOR_NONE);
@@ -753,8 +794,8 @@ static void render_slice_range(RenderSlice *slice, const struct neonx_options *o
         if (use_ansi) {
             slice_append_bytes(&slice->out, "\r", 1);
         }
-        neonx_render_line(line, line_len, y_fixed, phase, opts->anim_mode,
-                          cx_fixed, cy_fixed, max_dist_fixed, &driver);
+        neonx_ctx_render_line(render_ctx, line, line_len, y_fixed, phase, opts->anim_mode,
+                              cx_fixed, cy_fixed, max_dist_fixed, &driver);
         if (use_ansi) {
             slice_append_bytes(&slice->out, "\033[K\n", 4);
         } else {
@@ -764,6 +805,7 @@ static void render_slice_range(RenderSlice *slice, const struct neonx_options *o
 }
 
 static void render_stream_slice_range(RenderSlice *slice, const struct neonx_options *opts,
+                                      const NeonxContext *render_ctx,
                                       const Content *content, int line_base,
                                       int32_t base_phase, int32_t speed_fixed) {
     slice->out.len = 0;
@@ -780,8 +822,8 @@ static void render_stream_slice_range(RenderSlice *slice, const struct neonx_opt
         int32_t phase_k = (int32_t)(((uint32_t)base_phase +
                                      (uint32_t)k * (uint32_t)speed_fixed) & 0x7FFFFFFFU);
 
-        neonx_render_line(line, len, y_fixed, phase_k, opts->anim_mode,
-                          cx_fixed, cy_fixed, max_dist_fixed, &driver);
+        neonx_ctx_render_line(render_ctx, line, len, y_fixed, phase_k, opts->anim_mode,
+                              cx_fixed, cy_fixed, max_dist_fixed, &driver);
         slice_append_bytes(&slice->out, "\n", 1);
     }
 }
@@ -847,9 +889,9 @@ static void *render_worker_proc(void *raw_arg)
         }
 
         if (stream_mode) {
-            render_stream_slice_range(&pool->slices[idx], opts, content, line_base, phase, speed_fixed);
+            render_stream_slice_range(&pool->slices[idx], opts, &pool->render_ctx, content, line_base, phase, speed_fixed);
         } else {
-            render_slice_range(&pool->slices[idx], opts, content, phase, cx_fixed, cy_fixed, max_dist_fixed);
+            render_slice_range(&pool->slices[idx], opts, &pool->render_ctx, content, phase, cx_fixed, cy_fixed, max_dist_fixed);
         }
 
 #ifdef _WIN32
@@ -1010,10 +1052,10 @@ static bool ensure_pool_workers(RenderPool *pool, WorkerArg args[MAX_RENDER_THRE
 static void dispatch_pool_slices(RenderPool *pool, int active_slices) {
     if (active_slices <= 1 || pool->spawned_workers <= 0) {
         if (pool->stream_mode) {
-            render_stream_slice_range(&pool->slices[0], pool->opts, pool->content,
+            render_stream_slice_range(&pool->slices[0], pool->opts, &pool->render_ctx, pool->content,
                                       pool->line_base, pool->phase, pool->speed_fixed);
         } else {
-            render_slice_range(&pool->slices[0], pool->opts, pool->content,
+            render_slice_range(&pool->slices[0], pool->opts, &pool->render_ctx, pool->content,
                                pool->phase, pool->cx_fixed, pool->cy_fixed, pool->max_dist_fixed);
         }
         return;
@@ -1031,10 +1073,10 @@ static void dispatch_pool_slices(RenderPool *pool, int active_slices) {
     LeaveCriticalSection(&pool->mu);
 
     if (pool->stream_mode) {
-        render_stream_slice_range(&pool->slices[0], pool->opts, pool->content,
+        render_stream_slice_range(&pool->slices[0], pool->opts, &pool->render_ctx, pool->content,
                                   pool->line_base, pool->phase, pool->speed_fixed);
     } else {
-        render_slice_range(&pool->slices[0], pool->opts, pool->content,
+        render_slice_range(&pool->slices[0], pool->opts, &pool->render_ctx, pool->content,
                            pool->phase, pool->cx_fixed, pool->cy_fixed, pool->max_dist_fixed);
     }
 
@@ -1051,10 +1093,10 @@ static void dispatch_pool_slices(RenderPool *pool, int active_slices) {
     pthread_mutex_unlock(&pool->mu);
 
     if (pool->stream_mode) {
-        render_stream_slice_range(&pool->slices[0], pool->opts, pool->content,
+        render_stream_slice_range(&pool->slices[0], pool->opts, &pool->render_ctx, pool->content,
                                   pool->line_base, pool->phase, pool->speed_fixed);
     } else {
-        render_slice_range(&pool->slices[0], pool->opts, pool->content,
+        render_slice_range(&pool->slices[0], pool->opts, &pool->render_ctx, pool->content,
                            pool->phase, pool->cx_fixed, pool->cy_fixed, pool->max_dist_fixed);
     }
 
@@ -1222,6 +1264,7 @@ int run_stream_mode(const struct neonx_options *opts, Content *content_ptr) {
     memset(&pool, 0, sizeof(pool));
     pool.stream_mode = true;
     pool.opts = opts;
+    pool.render_ctx = *neonx_default_context();
     WorkerArg args[MAX_RENDER_THREADS];
 
     int line_count = 0;
@@ -1241,7 +1284,10 @@ int run_stream_mode(const struct neonx_options *opts, Content *content_ptr) {
         }
     }
 
-    const size_t raw_cap = 65536;
+    size_t raw_cap = 65536;
+    if (content_ptr->pending_len > raw_cap) {
+        raw_cap = content_ptr->pending_len;
+    }
     const size_t raw_pad = 16;
     uint8_t *raw = malloc(raw_cap + raw_pad);
     if (!raw) {
@@ -1269,6 +1315,13 @@ int run_stream_mode(const struct neonx_options *opts, Content *content_ptr) {
     mbstate_t mbs;
     memset(&mbs, 0, sizeof(mbs));
     size_t carry = 0;
+    if (content_ptr->pending_bytes && content_ptr->pending_len > 0) {
+        memcpy(raw, content_ptr->pending_bytes, content_ptr->pending_len);
+        carry = content_ptr->pending_len;
+        free(content_ptr->pending_bytes);
+        content_ptr->pending_bytes = NULL;
+        content_ptr->pending_len = 0;
+    }
     size_t pool_used = 0;
     size_t line_start = 0;
     size_t cur_len = 0;
@@ -1276,7 +1329,8 @@ int run_stream_mode(const struct neonx_options *opts, Content *content_ptr) {
 
     while (!eof) {
         size_t bytes_read = 0;
-        while (carry + bytes_read < raw_cap) {
+        bool skip_read = (carry >= raw_cap) || (carry > 0 && memchr(raw, '\n', carry) != NULL);
+        while (!skip_read && carry + bytes_read < raw_cap) {
 #ifdef _WIN32
             int n = _read(_fileno(stdin), raw + carry + bytes_read,
                           (unsigned int)(raw_cap - (carry + bytes_read)));
@@ -1564,6 +1618,7 @@ int run_buffered_mode(const struct neonx_options *opts, Content *content_ptr) {
     pool.num_threads = active_slices;
     pool.active_slices = active_slices;
     pool.opts = opts;
+    pool.render_ctx = *neonx_default_context();
     pool.content = content_ptr;
     pool.cx_fixed = ((int32_t)max_w << FIXED_SHIFT) >> 1;
     pool.cy_fixed = ((int32_t)content_ptr->count << FIXED_SHIFT) >> 1;

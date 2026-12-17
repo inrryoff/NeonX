@@ -83,7 +83,7 @@ static const MsgEntry mensagens[MSG_TOTAL] = {
         LOGO_NEONX DIM ITALIC " - Terminal Shader Engine" RESET "\n"
     },
     [MSG_HELP_TEXT] = {
-        "Uso: " BG_FOSCO " cat arquivo | neonx [opcoes] " RESET "\n\n"
+        "Uso: " BG_FOSCO " cat arquivo | neonx [opcoes] " RESET " ou " BG_FOSCO " neonx arquivo [opcoes] " RESET "\n\n"
         "  -m [0-15]          Define o estilo da animação\n"
         "  -s [valor]         Velocidade da transição (0.001-10.0) " MSG_CMD_DIM "(Padrão: 2.0)" RESET "\n"
         "  -f [valor]         Frequência da onda (0.001-10.0) " MSG_CMD_DIM "(Padrão: 3.0)" RESET "\n"
@@ -103,13 +103,15 @@ static const MsgEntry mensagens[MSG_TOTAL] = {
         "  --color1, -c1 [hex]     Define a cor inicial do gradiente (ex: #FF0000)\n"
         "  --color2, -c2 [hex]     Define a cor final do gradiente (ex: #FFA500)\n"
         "  --quantized, -q [1-5]  Quantização de cores " MSG_CMD_DIM "(1=suave..5=agressivo; sem flag=24-bit original)" RESET "\n"
+        "  -2, --256          Força saída na paleta de 256 cores\n"
+        "  -b, --basic        Força saída na paleta ANSI básica de 16 cores\n"
         "  --no-ansi          Desativa o uso de cores ANSI na saída\n"
         "  --spin             Gera códigos ANSI puros " MSG_CMD_DIM "(Para scripts)" RESET "\n"
         "  --lang [id]        Define o idioma " MSG_CMD_DIM "(pt, en)" RESET "\n"
         "  -v, --version      Mostra a versão do NeonX\n"
         "  -h, --help         Exibe este painel de ajuda\n",
 
-        "Usage: " BG_FOSCO " cat file | neonx [options] " RESET "\n\n"
+        "Usage: " BG_FOSCO " cat file | neonx [options] " RESET " or " BG_FOSCO " neonx file [options] " RESET "\n\n"
         "  -m [0-15]          Defines the animation style\n"
         "  -s [val]           Transition speed (0.001-10.0) " MSG_CMD_DIM "(Default: 2.0)" RESET "\n"
         "  -f [val]           Wave frequency (0.001-10.0) " MSG_CMD_DIM "(Default: 3.0)" RESET "\n"
@@ -129,6 +131,8 @@ static const MsgEntry mensagens[MSG_TOTAL] = {
         "  --color1, -c1 [hex]     Sets the starting color (e.g., #FF0000)\n"
         "  --color2, -c2 [hex]     Sets the ending color (e.g., #FFA500)\n"
         "  --quantized, -q [1-5]  Color quantization " MSG_CMD_DIM "(1=mild..5=aggressive; omitted=24-bit original)" RESET "\n"
+        "  -2, --256          Forces 256-color palette output\n"
+        "  -b, --basic        Forces basic 16-color ANSI output\n"
         "  --no-ansi          Disables ANSI colors in output\n"
         "  --spin             Generates pure ANSI codes " MSG_CMD_DIM "(For scripts)" RESET "\n"
         "  --lang [id]        Overrides interface language " MSG_CMD_DIM "(pt, en)" RESET "\n"
@@ -182,6 +186,10 @@ static const MsgEntry mensagens[MSG_TOTAL] = {
     [MSG_ERR_BUFFER_TRUNCATED] = {
         MSG_AVISO "[ ⚠️ AVISO 206 ]" RESET " Buffer truncado para 32MB. Renderização pode falhar.\n",
         MSG_AVISO "[ ⚠️ WARN 206 ]" RESET " Buffer truncated to 32MB. Rendering may corrupt.\n"
+    },
+    [MSG_ERR_GRADIENT_PAIR] = {
+        MSG_ERRO "[ ❌ ERRO 400 ]" RESET " As opções '--color1' (-c1) e '--color2' (-c2) devem ser usadas juntas.\n",
+        MSG_ERRO "[ ❌ ERROR 400 ]" RESET " Options '--color1' (-c1) and '--color2' (-c2) must be used together.\n"
     }
 };
 

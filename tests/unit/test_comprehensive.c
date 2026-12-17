@@ -18,11 +18,13 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <math.h>
 #include <stdint.h>
 #include "math_fixed.h"
 #include "render_core.h"
 #include "shader_effects.h"
+#include "shaders.h"
 #include "cli.h"
 
 #ifndef M_PI
@@ -391,6 +393,63 @@ static void test_threads_quant_and_presets(void) {
     assert_int_equal("Preset Prism X Symmetry B", pb1, pb2, "prism symmetric left/right");
 }
 
+static void test_cli_color_modes_and_contexts(void) {
+    printf(CLR_B "=== Testando --256/-b, Arquivo Posicional, Pares Gradient e NeonxContext ===\n" CLR_N);
+
+    struct neonx_options opts;
+
+    /* --256 / -2 e --basic / -b */
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_256[] = {"neonx", "-2"};
+    assert_int_equal("CLI -2 RC", neonx_cli_parse_arguments(2, argv_256, &opts), 0, "-2 succeeds");
+    assert_int_equal("CLI -2 ColorMode", (int)opts.color_mode, (int)COLOR_256, "-2 sets COLOR_256");
+
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_basic[] = {"neonx", "--basic", "banner.txt", "-S"};
+    assert_int_equal("CLI --basic file RC", neonx_cli_parse_arguments(4, argv_basic, &opts), 0, "--basic banner.txt succeeds");
+    assert_int_equal("CLI --basic ColorMode", (int)opts.color_mode, (int)COLOR_BASIC, "--basic sets COLOR_BASIC");
+    assert_int_equal("CLI Positional File", (opts.input_file && strcmp(opts.input_file, "banner.txt") == 0) ? 1 : 0, 1, "banner.txt stored in input_file");
+
+    /* Segundo argumento posicional solto deve retornar erro 3 */
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_two_files[] = {"neonx", "a.txt", "b.txt"};
+    assert_int_equal("CLI Reject Two Positional", neonx_cli_parse_arguments(3, argv_two_files, &opts), 3, "Two positional files rejected");
+
+    /* --color1 sem --color2 e vice-versa devem falhar com erro 3 */
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_c1_only[] = {"neonx", "--color1", "#FF0000"};
+    assert_int_equal("CLI Reject --color1 Alone", neonx_cli_parse_arguments(3, argv_c1_only, &opts), 3, "--color1 without --color2 rejected");
+
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_c2_only[] = {"neonx", "-c2", "#00FF00"};
+    assert_int_equal("CLI Reject -c2 Alone", neonx_cli_parse_arguments(3, argv_c2_only, &opts), 3, "-c2 without -c1 rejected");
+
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_c_pair[] = {"neonx", "-c1", "#FF0000", "-c2", "#00FF00"};
+    assert_int_equal("CLI Gradient Pair RC", neonx_cli_parse_arguments(5, argv_c_pair, &opts), 0, "-c1 + -c2 succeeds");
+
+    /* Isolamento total entre múltiplas instâncias NeonxContext */
+    NeonxContext ctx_a, ctx_b;
+    neonx_context_init(&ctx_a);
+    neonx_context_init(&ctx_b);
+    struct neonx_options opt_a, opt_b;
+    neonx_cli_init_options(&opt_a, COLOR_TRUE);
+    neonx_cli_init_options(&opt_b, COLOR_TRUE);
+    assert_int_equal("Ctx Preset Matrix", shaders_ctx_set_preset("matrix", &opt_a, &ctx_a) ? 1 : 0, 1, "ctx_a matrix ok");
+    assert_int_equal("Ctx Preset Blood", shaders_ctx_set_preset("blood", &opt_b, &ctx_b) ? 1 : 0, 1, "ctx_b blood ok");
+
+    int ar, ag, ab, br, bg, bb;
+    neonx_ctx_get_color(&ctx_a, 10 << FIXED_SHIFT, 5 << FIXED_SHIFT, opt_a.anim_mode, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 65536, &ar, &ag, &ab);
+    neonx_ctx_get_color(&ctx_b, 10 << FIXED_SHIFT, 5 << FIXED_SHIFT, opt_b.anim_mode, 40 << FIXED_SHIFT, 12 << FIXED_SHIFT, 65536, &br, &bg, &bb);
+    assert_int_equal("Ctx A Green Dominant", (ag > ar && ag > ab) ? 1 : 0, 1, "ctx_a stays matrix green");
+    assert_int_equal("Ctx B Red Dominant", (br > bg && br > bb) ? 1 : 0, 1, "ctx_b stays blood red without clobbering ctx_a");
+
+    /* Alterar ctx_a para quantização 5 não afeta ctx_b nem o contexto padrão global */
+    neonx_ctx_set_quantization_level(&ctx_a, 5);
+    assert_int_equal("Ctx Quant Isolation", ctx_b.quantization_level, 0, "ctx_b remains unquantized");
+    assert_int_equal("Global Quant Isolation", neonx_default_context()->quantization_level, 0, "default context stays unaffected");
+}
+
 int main(int argc, char** argv) {
     (void)argc;
     (void)argv;
@@ -402,6 +461,7 @@ int main(int argc, char** argv) {
     test_cli_parser();
     test_fps_decoupled_phase();
     test_threads_quant_and_presets();
+    test_cli_color_modes_and_contexts();
 
     if (total_errors > 0) {
         printf(CLR_R "\nRelatório: %d erros detectados.\n" CLR_N, total_errors);

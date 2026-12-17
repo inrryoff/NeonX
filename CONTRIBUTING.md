@@ -256,6 +256,16 @@ void exemplo_render(void) {
 
     wchar_t texto[] = L"NeonX Engine";
     neonx_render_line(texto, 12, 0, 0, 0, 6 << FIXED_SHIFT, 0, 12 << FIXED_SHIFT, &driver);
+
+    /* Para múltiplos contextos isolados em paralelo (thread-safe): */
+    NeonxContext s1, s2;
+    neonx_context_init(&s1);
+    neonx_context_init(&s2);
+    struct neonx_options o1 = {0}, o2 = {0};
+    shaders_ctx_set_preset("matrix", &o1, &s1);
+    shaders_ctx_set_preset("fire", &o2, &s2);
+    neonx_ctx_render_line(&s1, texto, 12, 0, 0, o1.anim_mode, 6 << FIXED_SHIFT, 0, 12 << FIXED_SHIFT, &driver);
+    neonx_ctx_render_line(&s2, texto, 12, 0, 0, o2.anim_mode, 6 << FIXED_SHIFT, 0, 12 << FIXED_SHIFT, &driver);
 }
 ```
 

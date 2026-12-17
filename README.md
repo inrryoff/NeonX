@@ -288,8 +288,9 @@ cat banner.txt | neonx -d 5 --color1 "#FF0000" --color2 "#FFA500"
 # Logs em tempo real com preset
 tail -f access.log | neonx --preset dracula -L
 
-# Frame estático
+# Frame estático (via stdin ou passando arquivo direto)
 echo "NeonX Engine" | neonx --preset synthwave -S
+neonx banner.txt --preset matrix -S
 ```
 
 <div align="center">
@@ -326,6 +327,8 @@ echo "NeonX Engine" | neonx --preset synthwave -S
 | `--color2 [hex]` | Cor final do gradiente (ex: `#FFA500`) | — |
 | `-c1 [hex]`, `-c2 [hex]` | Atalhos para `--color1` e `--color2` | — |
 | `--quantized, -q [1-5]` | Quantização de cores (`1`=suave até `5`=agressivo; sem arg=`2`) | desligado (24-bit) |
+| `-2, --256` | Força paleta ANSI de 256 cores | automático |
+| `-b, --basic` | Força paleta ANSI básica de 16 cores | automático |
 | `--no-ansi` | Desativa cores ANSI na saída | desligado |
 | `--spin` | Gera apenas códigos ANSI puros (para scripts) | desligado |
 | `--lang [código]` | Força o idioma (`pt`, `en`) | automático |

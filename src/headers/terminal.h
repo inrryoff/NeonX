@@ -29,6 +29,8 @@ typedef struct {
     wchar_t **lines;
     size_t *line_lens;
     wchar_t *pool;
+    uint8_t *pending_bytes;
+    size_t pending_len;
     int count;
     int max_line_len;
 } Content;

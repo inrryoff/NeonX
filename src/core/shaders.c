@@ -72,26 +72,53 @@ static const struct PresetConfig presets[] = {
 
 #define NUM_PRESETS (sizeof(presets) / sizeof(presets[0]))
 
-bool shaders_set_preset(const char *preset, struct neonx_options *opts) {
-    if (!preset || !opts) return false;
+static const struct PresetConfig *find_preset_entry(const char *preset) {
+    if (!preset) return NULL;
     for (size_t i = 0; i < NUM_PRESETS; i++) {
         if (!strcmp(preset, presets[i].name)) {
-            opts->anim_mode = presets[i].anim_mode;
-            if (!opts->speed_set) opts->speed_fixed = presets[i].speed;
-            if (!opts->freq_set)  opts->freq_fixed = presets[i].frequency;
-            if (!opts->angle_set) opts->angle_fixed = presets[i].angle;
-            if (presets[i].use_gradient) {
-                neonx_set_custom_gradient(
-                    presets[i].gr,  presets[i].gg,  presets[i].gb,
-                    presets[i].gr2, presets[i].gg2, presets[i].gb2
-                );
-            } else if (presets[i].custom_palette) {
-                neonx_set_palette_offsets(presets[i].off_r, presets[i].off_g, presets[i].off_b);
-            } else {
-                neonx_reset_palette();
-            }
-            return true;
+            return &presets[i];
         }
     }
-    return false;
+    return NULL;
+}
+
+static void apply_preset_options(const struct PresetConfig *p, struct neonx_options *opts) {
+    opts->anim_mode = p->anim_mode;
+    if (!opts->speed_set) opts->speed_fixed = p->speed;
+    if (!opts->freq_set)  opts->freq_fixed = p->frequency;
+    if (!opts->angle_set) opts->angle_fixed = p->angle;
+}
+
+bool shaders_ctx_set_preset(const char *preset, struct neonx_options *opts, NeonxContext *ctx) {
+    const struct PresetConfig *p = find_preset_entry(preset);
+    if (!p || !opts) return false;
+
+    apply_preset_options(p, opts);
+    if (!ctx) return true;
+
+    neonx_ctx_set_frequency(ctx, opts->freq_fixed);
+    neonx_ctx_set_gradient_angle(ctx, opts->angle_fixed);
+    if (p->use_gradient) {
+        neonx_ctx_set_custom_gradient(ctx, p->gr, p->gg, p->gb, p->gr2, p->gg2, p->gb2);
+    } else if (p->custom_palette) {
+        neonx_ctx_set_palette_offsets(ctx, p->off_r, p->off_g, p->off_b);
+    } else {
+        neonx_ctx_reset_palette(ctx);
+    }
+    return true;
+}
+
+bool shaders_set_preset(const char *preset, struct neonx_options *opts) {
+    const struct PresetConfig *p = find_preset_entry(preset);
+    if (!p || !opts) return false;
+
+    apply_preset_options(p, opts);
+    if (p->use_gradient) {
+        neonx_set_custom_gradient(p->gr, p->gg, p->gb, p->gr2, p->gg2, p->gb2);
+    } else if (p->custom_palette) {
+        neonx_set_palette_offsets(p->off_r, p->off_g, p->off_b);
+    } else {
+        neonx_reset_palette();
+    }
+    return true;
 }

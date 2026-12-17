@@ -53,6 +53,7 @@ struct neonx_options {
     int c1_r, c1_g, c1_b;
     int c2_r, c2_g, c2_b;
     bool c1_set, c2_set;
+    const char *input_file;
 };
 
 void load_input_data(struct neonx_options *opts, Content *content_ptr);

@@ -192,6 +192,16 @@ static bool handle_simple_flag(const char *arg, struct neonx_options *opts) {
         opts->color_mode = COLOR_NONE;
         return true;
     }
+    if (!strcmp(arg, "--256") || !strcmp(arg, "-2")) {
+        opts->disable_ansi = false;
+        opts->color_mode = COLOR_256;
+        return true;
+    }
+    if (!strcmp(arg, "--basic") || !strcmp(arg, "-b")) {
+        opts->disable_ansi = false;
+        opts->color_mode = COLOR_BASIC;
+        return true;
+    }
     return false;
 }
 
@@ -377,8 +387,20 @@ int neonx_cli_parse_arguments(int argc, char *argv[], struct neonx_options *opts
             continue;
         }
 
+        if ((arg[0] != '\0' && arg[0] != '-') || strcmp(arg, "-") == 0) {
+            if (!opts->input_file) {
+                opts->input_file = arg;
+                continue;
+            }
+        }
+
         print_error_msg(MSG(MSG_ERR_INVALID_OPTION), arg, NULL);
         opts->show_help_flag = true;
+        return 3;
+    }
+
+    if (opts->c1_set != opts->c2_set) {
+        print_error_msg(MSG(MSG_ERR_GRADIENT_PAIR), NULL, NULL);
         return 3;
     }
     return 0;
