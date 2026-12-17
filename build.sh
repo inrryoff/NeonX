@@ -320,6 +320,7 @@ compile_android_tool() {
         return 1
     fi
 
+    chmod +x "$final_bin"
     create_zip "$final_bin" "$label" "false"
     sync_version_file
     update_build_report "$label" "SUCESSO"
