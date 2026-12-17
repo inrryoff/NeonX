@@ -185,6 +185,11 @@ static bool handle_simple_flag(const char *arg, struct neonx_options *opts) {
     if (!strcmp(arg, "-h") || !strcmp(arg, "--help")) { opts->show_help_flag = true; return true; }
     if (!strcmp(arg, "-v") || !strcmp(arg, "--version")) { opts->show_version_flag = true; return true; }
     if (!strcmp(arg, "--spin")) { opts->spin_flag = true; return true; }
+    if (!strcmp(arg, "-R") || !strcmp(arg, "--random-effect")) {
+        opts->random_effect = true;
+        opts->reveal_effect = reveal_pick_random((uint32_t)opts->phase_fixed ^ 0x524556U);
+        return true;
+    }
     if (!strcmp(arg, "-S") || !strcmp(arg, "--static")) { opts->static_mode = true; return true; }
     if (!strcmp(arg, "-L")) { opts->stream_mode = true; return true; }
     if (!strcmp(arg, "--no-ansi") || !strcmp(arg, "-no")) {
@@ -285,6 +290,26 @@ static bool handle_fo_arg(const char *arg, const char *next_arg, int *idx,
     return true;
 }
 
+static bool handle_effect_arg(const char *arg, const char *next_arg, int *idx,
+                              struct neonx_options *opts, int *out_rc) {
+    if (strcmp(arg, "--effect") != 0 && strcmp(arg, "-e") != 0) return false;
+    if (!next_arg || next_arg[0] == '-') {
+        print_error_msg(MSG(MSG_ERR_MISSING_VALUE), arg, NULL);
+        *out_rc = 3;
+        return true;
+    }
+    (*idx)++;
+    RevealEffectType eff = REVEAL_NONE;
+    if (!reveal_parse_effect(next_arg, &eff)) {
+        print_error_msg(MSG(MSG_ERR_INVALID_EFFECT), next_arg, NULL);
+        *out_rc = 3;
+        return true;
+    }
+    opts->reveal_effect = eff;
+    opts->random_effect = false;
+    return true;
+}
+
 static bool handle_text_arg(const char *arg, const char *next_arg, int *idx,
                             struct neonx_options *opts, int *out_rc) {
     bool is_lang = (!strcmp(arg, "--lang"));
@@ -363,6 +388,7 @@ int neonx_cli_parse_arguments(int argc, char *argv[], struct neonx_options *opts
         handle_phase_arg,
         handle_quantized_arg,
         handle_fo_arg,
+        handle_effect_arg,
         handle_text_arg,
         handle_color_arg,
         handle_numeric_flag_dispatch

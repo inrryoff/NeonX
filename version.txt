@@ -1,1 +1,5 @@
+HEAD
 2.4.11-STABLE
+=======
+2.4.9-beta.8+58675f1.20261217043916
+8f54426 (feat: nova funcionalidade de efeitos reveal beta)

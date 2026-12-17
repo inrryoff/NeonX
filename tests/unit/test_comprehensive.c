@@ -26,6 +26,7 @@
 #include "shader_effects.h"
 #include "shaders.h"
 #include "cli.h"
+#include "reveal.h"
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -450,6 +451,134 @@ static void test_cli_color_modes_and_contexts(void) {
     assert_int_equal("Global Quant Isolation", neonx_default_context()->quantization_level, 0, "default context stays unaffected");
 }
 
+
+typedef struct {
+    wchar_t buf[256];
+    size_t len;
+    int color_calls;
+} RevealTestCap;
+
+static void rcap_set_color(RenderDriver *self, int r, int g, int b) {
+    (void)r; (void)g; (void)b;
+    RevealTestCap *c = (RevealTestCap *)self->ctx;
+    c->color_calls++;
+}
+
+static void rcap_reset_color(RenderDriver *self) {
+    (void)self;
+}
+
+static void rcap_put_char(RenderDriver *self, wchar_t ch) {
+    RevealTestCap *c = (RevealTestCap *)self->ctx;
+    if (c->len < 255U) c->buf[c->len++] = ch;
+}
+
+static void test_reveal_state_matrix(void) {
+    printf(CLR_B "=== Testando Efeitos de Revelação (Matrizes de Estado) ===\n" CLR_N);
+
+    RevealEffectType eff = REVEAL_NONE;
+    assert_int_equal("Parse waves", reveal_parse_effect("waves", &eff) ? 1 : 0, 1, "waves parsed");
+    assert_int_equal("Parsed waves enum", (int)eff, (int)REVEAL_WAVES, "REVEAL_WAVES");
+    assert_int_equal("Parse BEAMS case", reveal_parse_effect("BEAMS", &eff) ? 1 : 0, 1, "BEAMS parsed");
+    assert_int_equal("Parsed beams enum", (int)eff, (int)REVEAL_BEAMS, "REVEAL_BEAMS");
+    assert_int_equal("Parse burn", reveal_parse_effect("burn", &eff) ? 1 : 0, 1, "burn parsed");
+    assert_int_equal("Parse invalid fails", reveal_parse_effect("invalid_fx", &eff) ? 1 : 0, 0, "invalid rejected");
+    assert_int_equal("Parse NULL fails", reveal_parse_effect(NULL, &eff) ? 1 : 0, 0, "NULL rejected");
+
+    RevealEffectType rnd1 = reveal_pick_random(42U);
+    RevealEffectType rnd2 = reveal_pick_random(42U);
+    assert_int_equal("Random effect deterministic", (int)rnd1, (int)rnd2, "same seed picks same effect");
+    assert_int_equal("Random effect range", (rnd1 >= REVEAL_WAVES && rnd1 < REVEAL_EFFECT_COUNT) ? 1 : 0, 1, "valid effect");
+
+    /* CLI flags -e / --effect / -R */
+    struct neonx_options opts;
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_eff[] = {"neonx", "-e", "rain", "-s", "5.0"};
+    assert_int_equal("CLI -e rain RC", neonx_cli_parse_arguments(5, argv_eff, &opts), 0, "-e rain valid");
+    assert_int_equal("CLI -e rain value", (int)opts.reveal_effect, (int)REVEAL_RAIN, "REVEAL_RAIN set");
+
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_rnd[] = {"neonx", "-R"};
+    assert_int_equal("CLI -R RC", neonx_cli_parse_arguments(2, argv_rnd, &opts), 0, "-R valid");
+    assert_int_equal("CLI -R flag", opts.random_effect ? 1 : 0, 1, "random_effect set");
+
+    neonx_cli_init_options(&opts, COLOR_TRUE);
+    char *argv_bad[] = {"neonx", "--effect", "bogus"};
+    assert_int_equal("CLI invalid effect RC", neonx_cli_parse_arguments(3, argv_bad, &opts), 3, "invalid effect fails");
+
+    /* Virtual speed scaling */
+    uint64_t ms_def = reveal_virtual_ms(1000000ULL, 13107);
+    uint64_t ms_fast = reveal_virtual_ms(1000000ULL, 65536);
+    assert_int_equal("Reveal default 1s ms", (ms_def >= 995ULL && ms_def <= 1005ULL) ? 1 : 0, 1, "1x virtual ms");
+    assert_int_equal("Reveal 5x speed ms", (ms_fast >= 4990ULL && ms_fast <= 5010ULL) ? 1 : 0, 1, "5x virtual ms");
+
+    /* State-matrix lifecycle across all 8 effects */
+    wchar_t line0[] = L"NEONX  2026";
+    wchar_t line1[] = L"";
+    wchar_t line2[] = L"  █▓▒░  OK";
+    wchar_t *lines[3] = {line0, line1, line2};
+    size_t lens[3] = {wcslen(line0), wcslen(line1), wcslen(line2)};
+    Content content = {0};
+    content.lines = lines;
+    content.line_lens = lens;
+    content.count = 3;
+    content.max_line_len = 11;
+
+    NeonxContext nctx;
+    neonx_context_init(&nctx);
+
+    for (int e = (int)REVEAL_WAVES; e < (int)REVEAL_EFFECT_COUNT; e++) {
+        RevealEngine eng;
+        assert_int_equal("RevealEngine init", reveal_engine_init(&eng, &content, (RevealEffectType)e, 1337U, -65536, true) ? 1 : 0, 1, "init succeeds");
+        assert_int_equal("Initial not completed", eng.completed ? 1 : 0, 0, "t=0 incomplete");
+
+        /* Mid-reveal snapshot + render driver check */
+        reveal_engine_step(&eng, eng.duration_ms / 2U);
+        RevealTestCap cap_mid = {{0}, 0, 0};
+        RenderDriver drv_mid = {rcap_set_color, rcap_reset_color, rcap_put_char, &cap_mid, COLOR_TRUE};
+        reveal_render_line(&eng, &nctx, 0, 0, 0, 0, 5 << FIXED_SHIFT, 1 << FIXED_SHIFT, 8 << FIXED_SHIFT, &drv_mid);
+        assert_int_equal("Mid-reveal line length", (int)cap_mid.len, (int)lens[0], "exact column width preserved");
+
+        /* Final settled state */
+        reveal_engine_step(&eng, (uint64_t)eng.duration_ms + 500ULL);
+        assert_int_equal("Final completed", eng.completed ? 1 : 0, 1, "all cells settled");
+
+        int settled_match = 1;
+        for (size_t i = 0; i < eng.total_cells; i++) {
+            if (eng.cells[i].state != RCELL_SETTLED ||
+                eng.cells[i].display_ch != eng.cells[i].target_ch ||
+                eng.cells[i].tint_mode != RTINT_SHADER ||
+                eng.cells[i].intensity != 0U) {
+                settled_match = 0;
+                break;
+            }
+        }
+        assert_int_equal("Settled grid exact target_ch", settled_match, 1, "final matrix matches original text");
+
+        RevealTestCap cap_end = {{0}, 0, 0};
+        RenderDriver drv_end = {rcap_set_color, rcap_reset_color, rcap_put_char, &cap_end, COLOR_NONE};
+        reveal_render_line(&eng, &nctx, 2, 2 << FIXED_SHIFT, 0, 0, 5 << FIXED_SHIFT, 1 << FIXED_SHIFT, 8 << FIXED_SHIFT, &drv_end);
+        cap_end.buf[cap_end.len] = L'\0';
+        assert_int_equal("Final UTF-8 line exact", wcscmp(cap_end.buf, line2) == 0 ? 1 : 0, 1, "no-ansi settled line matches input");
+
+        reveal_engine_free(&eng);
+    }
+
+    /* Whitespace-only input must complete gracefully without hanging */
+    wchar_t ws_line[] = L"    \t  ";
+    wchar_t *ws_lines[1] = {ws_line};
+    size_t ws_lens[1] = {wcslen(ws_line)};
+    Content ws_content = {0};
+    ws_content.lines = ws_lines;
+    ws_content.line_lens = ws_lens;
+    ws_content.count = 1;
+    ws_content.max_line_len = (int)ws_lens[0];
+    RevealEngine ws_eng;
+    assert_int_equal("Whitespace-only reveal init", reveal_engine_init(&ws_eng, &ws_content, REVEAL_RAIN, 99U, -65536, false) ? 1 : 0, 1, "whitespace init ok");
+    assert_int_equal("Whitespace-only completed immediately", ws_eng.completed ? 1 : 0, 1, "never hangs");
+    reveal_engine_free(&ws_eng);
+}
+
 int main(int argc, char** argv) {
     (void)argc;
     (void)argv;
@@ -462,6 +591,7 @@ int main(int argc, char** argv) {
     test_fps_decoupled_phase();
     test_threads_quant_and_presets();
     test_cli_color_modes_and_contexts();
+    test_reveal_state_matrix();
 
     if (total_errors > 0) {
         printf(CLR_R "\nRelatório: %d erros detectados.\n" CLR_N, total_errors);

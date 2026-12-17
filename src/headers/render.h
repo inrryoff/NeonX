@@ -22,6 +22,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "neonx.h"
+#include "reveal.h"
 
 #define MAX_RENDER_THREADS 64
 
@@ -53,6 +54,8 @@ struct neonx_options {
     int c1_r, c1_g, c1_b;
     int c2_r, c2_g, c2_b;
     bool c1_set, c2_set;
+    RevealEffectType reveal_effect;
+    bool random_effect;
     const char *input_file;
 };
 

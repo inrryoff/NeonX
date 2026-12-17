@@ -318,6 +318,23 @@ static inline bool is_visible_cell(wchar_t ch) {
     return ch != L' ' && ch != L'\t' && ch != L'\r' && ch != L'\n';
 }
 
+void neonx_ctx_eval_cell_color(const NeonxContext *ctx, int32_t rx, int32_t ry, int mode, int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed, int32_t phase, int *r, int *g, int *b) {
+    const NeonxContext *c = ctx ? ctx : &g_default_ctx;
+    int rr = 0, gg = 0, bb = 0;
+    neonx_ctx_get_color(c, rx, ry, mode, cx_fixed, cy_fixed, phase, &rr, &gg, &bb);
+
+    if (c->matte_mode_enabled) {
+        apply_matte_filter(c, &rr, &gg, &bb);
+    }
+    if (c->opacity_fixed > 0) {
+        apply_line_opacity(c, rx, ry, cx_fixed, cy_fixed, max_dist_fixed, &rr, &gg, &bb);
+    }
+    clamp_rgb(&rr, &gg, &bb);
+    *r = rr;
+    *g = gg;
+    *b = bb;
+}
+
 void neonx_ctx_render_line(const NeonxContext *ctx, wchar_t *line, size_t line_len, int32_t y_fixed, int32_t phase, int mode, int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed, RenderDriver *driver) {
     if (!line || !driver) return;
     if (driver->color_mode == COLOR_NONE) {
@@ -331,15 +348,7 @@ void neonx_ctx_render_line(const NeonxContext *ctx, wchar_t *line, size_t line_l
     for (size_t x = 0; x < line_len; x++) {
         int32_t rx = (int32_t)((uint32_t)x << FIXED_SHIFT);
         int r = 0, g = 0, b = 0;
-        neonx_ctx_get_color(c, rx, y_fixed, mode, cx_fixed, cy_fixed, phase, &r, &g, &b);
-
-        if (c->matte_mode_enabled) {
-            apply_matte_filter(c, &r, &g, &b);
-        }
-        if (c->opacity_fixed > 0) {
-            apply_line_opacity(c, rx, y_fixed, cx_fixed, cy_fixed, max_dist_fixed, &r, &g, &b);
-        }
-        clamp_rgb(&r, &g, &b);
+        neonx_ctx_eval_cell_color(c, rx, y_fixed, mode, cx_fixed, cy_fixed, max_dist_fixed, phase, &r, &g, &b);
 
         if (is_visible_cell(line[x]) && (r != last_r || g != last_g || b != last_b)) {
             driver->set_color(driver, r, g, b);

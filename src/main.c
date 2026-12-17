@@ -121,6 +121,9 @@ int main(int argc, char *argv[]) {
     if (!opts.phase_fixed_set) {
         opts.phase_fixed = neonx_random_phase();
     }
+    if (opts.random_effect) {
+        opts.reveal_effect = reveal_pick_random((uint32_t)opts.phase_fixed);
+    }
 
     Content content = {0};
     terminal_setup_signals(&content);

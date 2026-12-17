@@ -112,7 +112,18 @@ test_cmd "Missing positional file returns error" "! $BIN __arquivo_inexistente_n
 test_cmd "Partial --color1 without --color2 returns error" "! bash -c \"echo 'TEST' | $BIN --color1 '#FF0000' -S\""
 test_cmd "Buffered-to-stream fallback (-max-lines 100) preserves all 500 lines" "test \"\$(seq 1 500 | $BIN -max-lines 100 -P 0 --no-ansi 2>/dev/null | wc -l)\" -eq 500 && test \"\$(seq 1 500 | $BIN -max-lines 100 -P 0 --no-ansi 2>/dev/null | sed -n '100p')\" = '100' && test \"\$(seq 1 500 | $BIN -max-lines 100 -P 0 --no-ansi 2>/dev/null | tail -n 1)\" = '500'"
 
-# 8. Internacionalização (pt e en)
+# 8. Efeitos de Revelação de Caracteres (-e / --effect, -R / --random-effect)
+for fx in waves beams rain decrypt matrix wipe scattered burn; do
+    test_cmd "Reveal effect --effect $fx" "test \"\$(printf 'REVEAL_OK_%s\n' '$fx' | $BIN -e '$fx' -s 10.0 -P 7 --no-ansi | tail -n 1)\" = 'REVEAL_OK_$fx'"
+done
+test_cmd "Random reveal effect (-R -P 7)" "echo 'RAND_FX' | $BIN -R -P 7 -s 10.0 | sed \$'s/\033\\[[0-9;?]*[a-zA-Z]//g' | grep -q 'RAND_FX'"
+test_cmd "Reveal effect + 256 color (--256)" "out=\$(printf 'FX256\n' | $BIN -e beams --256 -s 10.0 -P 3); echo \"\$out\" | grep -q \$'\033\\[38;5;' && ! echo \"\$out\" | grep -q \$'\033\\[38;2;'"
+test_cmd "Reveal effect + 16 basic color (-b)" "out=\$(printf 'FX16\n' | $BIN -e waves -b -s 10.0 -P 3); echo \"\$out\" | grep -Eq \$'\033\\[(3|9)[0-7]m' && ! echo \"\$out\" | grep -q \$'\033\\[38;2;'"
+test_cmd "Reveal effect multithreaded (-j 4)" "seq 1 40 | $BIN -e rain -j 4 -s 10.0 -P 11 | sed \$'s/\033\\[[0-9;?]*[a-zA-Z]//g' | grep -q '40'"
+test_cmd "Invalid reveal effect returns error" "! bash -c \"echo 'TEST' | $BIN --effect invalid_fx -S\""
+test_cmd "Missing --effect value returns error" "! $BIN --effect"
+
+# 9. Internacionalização (pt e en)
 test_cmd "Language PT" "$BIN --lang pt --help | grep -qi 'Uso:'"
 test_cmd "Language EN" "$BIN --lang en --help | grep -qi 'Usage:'"
 

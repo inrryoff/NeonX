@@ -19,7 +19,7 @@ FUZZ_DIR     := $(BUILD_ROOT)/fuzz
 ZIP_DIR      := bzip
 INC_DIR      := $(SRC_DIR)/headers
 
-CORE_LIB_SRCS := $(CORE_DIR)/math_fixed.c $(CORE_DIR)/shader_effects.c $(CORE_DIR)/render_core.c
+CORE_LIB_SRCS := $(CORE_DIR)/math_fixed.c $(CORE_DIR)/shader_effects.c $(CORE_DIR)/render_core.c $(CORE_DIR)/reveal.c
 CLI_SRCS      := $(SRC_DIR)/main.c $(CORE_DIR)/cli.c $(CORE_DIR)/msgs.c $(CORE_DIR)/render.c $(CORE_DIR)/shaders.c $(CORE_DIR)/terminal.c
 WASM_SRCS     := $(CORE_LIB_SRCS) $(CORE_DIR)/shaders.c $(SRC_DIR)/main_wasm.c
 
@@ -103,7 +103,7 @@ ifeq ($(SANITIZE),1)
   TEST_ENV   := BIN_DIR="$(BUILD_DIR)" UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
 endif
 
-CORE_OBJS       := $(BUILD_DIR)/math_fixed_native.o $(BUILD_DIR)/shader_effects_native.o $(BUILD_DIR)/render_core_native.o
+CORE_OBJS       := $(BUILD_DIR)/math_fixed_native.o $(BUILD_DIR)/shader_effects_native.o $(BUILD_DIR)/render_core_native.o $(BUILD_DIR)/reveal_native.o
 CORE_LIB        := $(BUILD_DIR)/libneonx_core_native.a
 NATIVE_BIN      := $(BUILD_DIR)/$(PROJECT_NAME)$(BIN_EXT)
 CALC_BIN        := $(TOOLS_DIR)/calc$(BIN_EXT)
@@ -205,7 +205,8 @@ zig-$(1): | $(BUILD_DIR)
 	zig cc -c $(CORE_DIR)/math_fixed.c -o $(BUILD_DIR)/math_fixed_$(1).o -target $(2) $(PERF_FLAGS) $(4) $(INCLUDES)
 	zig cc -c $(CORE_DIR)/shader_effects.c -o $(BUILD_DIR)/shader_effects_$(1).o -target $(2) $(PERF_FLAGS) $(4) $(INCLUDES)
 	zig cc -c $(CORE_DIR)/render_core.c -o $(BUILD_DIR)/render_core_$(1).o -target $(2) $(PERF_FLAGS) $(4) $(INCLUDES)
-	zig ar rcs $(BUILD_DIR)/libneonx_core_$(1).a $(BUILD_DIR)/math_fixed_$(1).o $(BUILD_DIR)/shader_effects_$(1).o $(BUILD_DIR)/render_core_$(1).o
+	zig cc -c $(CORE_DIR)/reveal.c -o $(BUILD_DIR)/reveal_$(1).o -target $(2) $(PERF_FLAGS) $(4) $(INCLUDES)
+	zig ar rcs $(BUILD_DIR)/libneonx_core_$(1).a $(BUILD_DIR)/math_fixed_$(1).o $(BUILD_DIR)/shader_effects_$(1).o $(BUILD_DIR)/render_core_$(1).o $(BUILD_DIR)/reveal_$(1).o
 	zig cc $(INCLUDES) $(CLI_SRCS) -o $(BUILD_DIR)/$(PROJECT_NAME)_$(1)$(3) -target $(2) \
 		$(BUILD_DIR)/libneonx_core_$(1).a $(PERF_FLAGS) $(5) \
 		-DVERSION="\"$(VERSION)\"" $(6) $(4)

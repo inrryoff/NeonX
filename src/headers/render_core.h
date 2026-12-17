@@ -50,6 +50,7 @@ void neonx_context_init(NeonxContext *ctx);
 const NeonxContext *neonx_default_context(void);
 
 void neonx_ctx_get_color(const NeonxContext *ctx, int32_t x, int32_t y, int mode, int32_t cx, int32_t cy, int32_t phase, int *r, int *g, int *b);
+void neonx_ctx_eval_cell_color(const NeonxContext *ctx, int32_t rx, int32_t ry, int mode, int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed, int32_t phase, int *r, int *g, int *b);
 void neonx_ctx_render_line(const NeonxContext *ctx, wchar_t *line, size_t line_len, int32_t y_fixed, int32_t phase, int mode, int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed, RenderDriver *driver);
 void neonx_ctx_set_frequency(NeonxContext *ctx, int32_t freq);
 void neonx_ctx_set_gradient_angle(NeonxContext *ctx, int32_t angle);

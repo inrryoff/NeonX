@@ -746,6 +746,7 @@ typedef struct {
     const struct neonx_options *opts;
     const Content *content;
     NeonxContext render_ctx;
+    const RevealEngine *reveal_eng;
     int line_base;
     int32_t phase;
     int32_t speed_fixed;
@@ -779,6 +780,7 @@ typedef struct {
 
 static void render_slice_range(RenderSlice *slice, const struct neonx_options *opts,
                                const NeonxContext *render_ctx,
+                               const RevealEngine *reveal_eng,
                                const Content *content, int32_t phase,
                                int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed) {
     bool use_ansi = (opts->color_mode != COLOR_NONE);
@@ -794,8 +796,13 @@ static void render_slice_range(RenderSlice *slice, const struct neonx_options *o
         if (use_ansi) {
             slice_append_bytes(&slice->out, "\r", 1);
         }
-        neonx_ctx_render_line(render_ctx, line, line_len, y_fixed, phase, opts->anim_mode,
-                              cx_fixed, cy_fixed, max_dist_fixed, &driver);
+        if (reveal_eng && reveal_eng->effect != REVEAL_NONE) {
+            reveal_render_line(reveal_eng, render_ctx, y, y_fixed, phase, opts->anim_mode,
+                               cx_fixed, cy_fixed, max_dist_fixed, &driver);
+        } else {
+            neonx_ctx_render_line(render_ctx, line, line_len, y_fixed, phase, opts->anim_mode,
+                                  cx_fixed, cy_fixed, max_dist_fixed, &driver);
+        }
         if (use_ansi) {
             slice_append_bytes(&slice->out, "\033[K\n", 4);
         } else {
@@ -860,6 +867,7 @@ static void *render_worker_proc(void *raw_arg)
         int32_t cx_fixed = pool->cx_fixed;
         int32_t cy_fixed = pool->cy_fixed;
         int32_t max_dist_fixed = pool->max_dist_fixed;
+        const RevealEngine *reveal_eng = pool->reveal_eng;
         LeaveCriticalSection(&pool->mu);
 #else
         pthread_mutex_lock(&pool->mu);
@@ -881,6 +889,7 @@ static void *render_worker_proc(void *raw_arg)
         int32_t cx_fixed = pool->cx_fixed;
         int32_t cy_fixed = pool->cy_fixed;
         int32_t max_dist_fixed = pool->max_dist_fixed;
+        const RevealEngine *reveal_eng = pool->reveal_eng;
         pthread_mutex_unlock(&pool->mu);
 #endif
 
@@ -891,7 +900,7 @@ static void *render_worker_proc(void *raw_arg)
         if (stream_mode) {
             render_stream_slice_range(&pool->slices[idx], opts, &pool->render_ctx, content, line_base, phase, speed_fixed);
         } else {
-            render_slice_range(&pool->slices[idx], opts, &pool->render_ctx, content, phase, cx_fixed, cy_fixed, max_dist_fixed);
+            render_slice_range(&pool->slices[idx], opts, &pool->render_ctx, reveal_eng, content, phase, cx_fixed, cy_fixed, max_dist_fixed);
         }
 
 #ifdef _WIN32
@@ -1055,7 +1064,7 @@ static void dispatch_pool_slices(RenderPool *pool, int active_slices) {
             render_stream_slice_range(&pool->slices[0], pool->opts, &pool->render_ctx, pool->content,
                                       pool->line_base, pool->phase, pool->speed_fixed);
         } else {
-            render_slice_range(&pool->slices[0], pool->opts, &pool->render_ctx, pool->content,
+            render_slice_range(&pool->slices[0], pool->opts, &pool->render_ctx, pool->reveal_eng, pool->content,
                                pool->phase, pool->cx_fixed, pool->cy_fixed, pool->max_dist_fixed);
         }
         return;
@@ -1076,7 +1085,7 @@ static void dispatch_pool_slices(RenderPool *pool, int active_slices) {
         render_stream_slice_range(&pool->slices[0], pool->opts, &pool->render_ctx, pool->content,
                                   pool->line_base, pool->phase, pool->speed_fixed);
     } else {
-        render_slice_range(&pool->slices[0], pool->opts, &pool->render_ctx, pool->content,
+        render_slice_range(&pool->slices[0], pool->opts, &pool->render_ctx, pool->reveal_eng, pool->content,
                            pool->phase, pool->cx_fixed, pool->cy_fixed, pool->max_dist_fixed);
     }
 
@@ -1096,7 +1105,7 @@ static void dispatch_pool_slices(RenderPool *pool, int active_slices) {
         render_stream_slice_range(&pool->slices[0], pool->opts, &pool->render_ctx, pool->content,
                                   pool->line_base, pool->phase, pool->speed_fixed);
     } else {
-        render_slice_range(&pool->slices[0], pool->opts, &pool->render_ctx, pool->content,
+        render_slice_range(&pool->slices[0], pool->opts, &pool->render_ctx, pool->reveal_eng, pool->content,
                            pool->phase, pool->cx_fixed, pool->cy_fixed, pool->max_dist_fixed);
     }
 
@@ -1653,6 +1662,19 @@ int run_buffered_mode(const struct neonx_options *opts, Content *content_ptr) {
         }
     }
 
+    RevealEngine reveal_eng;
+    memset(&reveal_eng, 0, sizeof(reveal_eng));
+    bool use_reveal = (opts->reveal_effect != REVEAL_NONE);
+    if (use_reveal) {
+        if (!reveal_engine_init(&reveal_eng, content_ptr, opts->reveal_effect,
+                                (uint32_t)opts->phase_fixed, opts->angle_fixed, g_utf8_fast)) {
+            destroy_render_pool(&pool);
+            fprintf(stderr, "%s", MSG(MSG_ERR_MEMORY_ALLOC));
+            return 6;
+        }
+        pool.reveal_eng = &reveal_eng;
+    }
+
     bool first_frame = true;
     uint64_t start_time_us = get_time_us();
     uint64_t next_frame_us = start_time_us;
@@ -1666,6 +1688,12 @@ int run_buffered_mode(const struct neonx_options *opts, Content *content_ptr) {
         }
         int32_t phase = neonx_compute_elapsed_phase(opts->phase_fixed, opts->speed_fixed, elapsed_us);
         pool.phase = phase;
+        if (use_reveal) {
+            uint64_t v_ms = opts->static_mode
+                ? (uint64_t)(reveal_eng.duration_ms / 2U)
+                : reveal_virtual_ms(elapsed_us, opts->speed_fixed);
+            reveal_engine_step(&reveal_eng, v_ms);
+        }
 
         char header[64] = {0};
         size_t header_len = 0;
@@ -1697,6 +1725,7 @@ int run_buffered_mode(const struct neonx_options *opts, Content *content_ptr) {
         }
 
         if (opts->static_mode) break;
+        if (use_reveal && opts->duration_us == 0 && reveal_eng.completed) break;
 
         next_frame_us += (uint64_t)opts->frame_time_us;
         uint64_t after_render_us = get_time_us();
@@ -1716,6 +1745,7 @@ int run_buffered_mode(const struct neonx_options *opts, Content *content_ptr) {
         }
     }
 
+    if (use_reveal) reveal_engine_free(&reveal_eng);
     destroy_render_pool(&pool);
     return exit_code;
 }

@@ -45,6 +45,8 @@ static void fuzz_one_input(const uint8_t *data, size_t size) {
     struct neonx_options opts;
     neonx_cli_init_options(&opts, COLOR_TRUE);
     (void)shaders_set_preset(buf, &opts);
+    RevealEffectType rev_eff = REVEAL_NONE;
+    (void)reveal_parse_effect(buf, &rev_eff);
 
     if (size >= 16) {
         int32_t x, y, phase;

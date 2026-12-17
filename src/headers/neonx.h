@@ -34,6 +34,7 @@ extern "C" {
 #include "render_core.h"
 #include "shader_effects.h"
 #include "terminal.h"
+#include "reveal.h"
 #include "render.h"
 #include "shaders.h"
 #include "cli.h"

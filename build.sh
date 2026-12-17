@@ -224,6 +224,7 @@ compile_wasm() {
       "$CORE_DIR/math_fixed.c" \
       "$CORE_DIR/shader_effects.c" \
       "$CORE_DIR/render_core.c" \
+      "$CORE_DIR/reveal.c" \
       "$CORE_DIR/shaders.c" \
       src/main_wasm.c \
       -o "$out_js"
@@ -301,6 +302,7 @@ compile_tool() {
     local obj_math="$OUTPUT_DIR/math_fixed_${label}.o"
     local obj_seff="$OUTPUT_DIR/shader_effects_${label}.o"
     local obj_rend="$OUTPUT_DIR/render_core_${label}.o"
+    local obj_rev="$OUTPUT_DIR/reveal_${label}.o"
     local core_lib_name="libneonx_core_${label}.a"
     local core_a="$OUTPUT_DIR/$core_lib_name"
 
@@ -308,7 +310,8 @@ compile_tool() {
         "$CC_BIN" -c "$CORE_DIR/math_fixed.c" -o "$obj_math" $TUNE_FLAGS $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
         "$CC_BIN" -c "$CORE_DIR/shader_effects.c" -o "$obj_seff" $TUNE_FLAGS $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
         "$CC_BIN" -c "$CORE_DIR/render_core.c" -o "$obj_rend" $TUNE_FLAGS $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
-        ar rcs "$core_a" "$obj_math" "$obj_seff" "$obj_rend" 2> "$NULL_DEV" && \
+        "$CC_BIN" -c "$CORE_DIR/reveal.c" -o "$obj_rev" $TUNE_FLAGS $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
+        ar rcs "$core_a" "$obj_math" "$obj_seff" "$obj_rend" "$obj_rev" 2> "$NULL_DEV" && \
         "$CC_BIN" $INCLUDE "$SRC_DIR"/main.c "$CORE_DIR"/cli.c "$CORE_DIR"/msgs.c "$CORE_DIR"/render.c "$CORE_DIR"/shaders.c "$CORE_DIR"/terminal.c \
             -o "$final_bin" \
             "$core_a" \
@@ -319,7 +322,8 @@ compile_tool() {
         zig cc -c "$CORE_DIR/math_fixed.c" -o "$obj_math" -target "$target" $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
         zig cc -c "$CORE_DIR/shader_effects.c" -o "$obj_seff" -target "$target" $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
         zig cc -c "$CORE_DIR/render_core.c" -o "$obj_rend" -target "$target" $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
-        zig ar rcs "$core_a" "$obj_math" "$obj_seff" "$obj_rend" 2> "$NULL_DEV" && \
+        zig cc -c "$CORE_DIR/reveal.c" -o "$obj_rev" -target "$target" $active_perf_flags $SAN_FLAGS $active_hardening_cflags $INCLUDE && \
+        zig ar rcs "$core_a" "$obj_math" "$obj_seff" "$obj_rend" "$obj_rev" 2> "$NULL_DEV" && \
         zig cc $INCLUDE "$SRC_DIR"/main.c "$CORE_DIR"/cli.c "$CORE_DIR"/msgs.c "$CORE_DIR"/render.c "$CORE_DIR"/shaders.c "$CORE_DIR"/terminal.c \
             -o "$final_bin" -target "$target" \
             "$core_a" \
@@ -467,6 +471,7 @@ if [[ $# -gt 0 ]]; then
                 "$CORE_DIR"/math_fixed.c \
                 "$CORE_DIR"/shader_effects.c \
                 "$CORE_DIR"/render_core.c \
+                "$CORE_DIR"/reveal.c \
                 "$CORE_DIR"/msgs.c \
                 -o "$TEST_BIN" \
                 -Isrc $TEST_LIBS $PERF_FLAGS || { print_error "Falha ao compilar testes unitários"; exit 1; }
@@ -486,6 +491,7 @@ if [[ $# -gt 0 ]]; then
                 "$CORE_DIR"/math_fixed.c \
                 "$CORE_DIR"/shader_effects.c \
                 "$CORE_DIR"/render_core.c \
+                "$CORE_DIR"/reveal.c \
                 "$CORE_DIR"/msgs.c \
                 -o "$FUZZ_SMOKE_BIN" \
                 -Isrc $TEST_LIBS $PERF_FLAGS || { print_error "Falha ao compilar fuzz smoke"; exit 1; }
