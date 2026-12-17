@@ -2,6 +2,34 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [2.4.12-beta.20] – 2026
+
+> Comparação base: `v2.4.11..v2.4.12-beta.20`
+
+### Adicionado
+
+- **Reveal Engine:** Implementação de um novo sistema de efeitos de revelação de caracteres (`src/core/reveal.c` e `src/headers/reveal.h`), introduzindo transições visuais complexas ao renderizar texto.
+- **Efeitos de Revelação:** Suporte inicial para 8 novos efeitos: `waves`, `beams`, `rain`, `decrypt`, `matrix`, `wipe`, `scattered` e `burn`.
+- **CLI:** Novas flags de linha de comando `--effect` (ou `-e`) para selecionar um efeito específico e `--random-effect` (ou `-R`) para escolha aleatória de transição.
+- **Sistema de Mensagens:** Adicionadas strings de erro e ajuda (`MSG_ERR_INVALID_EFFECT`) para suportar a validação dos novos parâmetros de efeito em Português e Inglês.
+- **Testes:** Inclusão de testes abrangentes em `tests/unit/test_comprehensive.c` cobrindo a nova lógica de revelação e integração de fuzzer em `tests/fuzz/fuzz_parser.c`.
+
+### Otimizado
+
+- **Renderização de Células:** Refatoração da lógica de cálculo de cor em `src/core/render_core.c` com a criação da função `neonx_ctx_eval_cell_color`, centralizando o processamento de filtros matte, opacidade e clamping de RGB.
+- **Pipeline de Renderização:** Otimização do loop principal em `src/core/render.c` para integrar o `RevealEngine` de forma condicional, minimizando o overhead quando nenhum efeito está ativo.
+
+### Alterado
+
+- **Build System:** Atualização do `Makefile` e `build.sh` para incluir o novo módulo `reveal.c` na compilação nativa, WebAssembly (WASM) e builds via Zig CC.
+- **Lógica de Execução:** O modo bufferizado (`run_buffered_mode`) agora encerra automaticamente a execução após a conclusão de um efeito de revelação, caso nenhuma duração específica tenha sido definida pelo usuário.
+- **Estrutura de Dados:** Expansão da struct `RenderPool` e `neonx_options` para suportar o estado e as configurações do motor de revelação.
+
+### Corrigido
+
+- **Permissões de Script:** Correção do modo do arquivo `build.sh` de `100644` para `100755` (executável).
+- **Consistência de Renderização:** Garantia de que o estado de "limpeza de linha" ANSI (`\033[K`) seja mantido corretamente ao alternar entre o renderizador padrão e o motor de revelação.
+
 # [2.4.11-STABLE] – 2026
 
 > Comparação base: `v2.4.10..v2.4.11`
