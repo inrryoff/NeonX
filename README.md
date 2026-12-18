@@ -2,7 +2,7 @@
      NeonX — Colorizador de Terminal Profissional
      Termprism — Colorizador de Terminal Profissional
      Termprism — Terminal Shader Engine
-     README v3.0.4-STABLE
+     README v3.0.5-STABLE
      ──────────────────────────────────────────────── -->
 
 <div align="center">
@@ -13,7 +13,7 @@
 </h1>
 
 **Engine procedural de shaders para terminal em C puro — 60–360 FPS, Zero FPU (Q16.16), Multithread e WebAssembly.**
-[![Versão](https://img.shields.io/badge/version-3.0.4--STABLE-blue?style=flat-square)](https://github.com/inrryoff/Termprism/releases)
+[![Versão](https://img.shields.io/badge/version-3.0.5--STABLE-blue?style=flat-square)](https://github.com/inrryoff/Termprism/releases)
 [![Termprism Web](https://img.shields.io/badge/Termprism-Web_Demo-0a0a0f?style=flat-square&logo=terminal&logoColor=00ffcc)](https://termprism.web.app)
 [![Plataformas](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Android%20%7C%20Windows%20%7C%20WASM-brightgreen?style=flat-square)]()
 <br>
@@ -240,12 +240,14 @@ Todos os 61 GIFs abaixo foram renderizados quadro a quadro diretamente pelo moto
 
 ---
 
-## 🆕 Novidades da v3.0.4-STABLE
+## 🆕 Novidades da v3.0.5-STABLE
 
-- **Deploy automatizado** — Adicionado workflow no GitHub Actions para publicação contínua do site oficial no Firebase Hosting.
-- **Infraestrutura Firebase** — Configurados cabeçalhos de segurança, políticas de cache para ativos estáticos e exclusão de arquivos temporários no Git.
-- **Migração de domínio** — Atualizadas URLs canônicas, metadados de SEO, `sitemap.xml` e `robots.txt` para o novo endereço `termprism.web.app`.
-- **Limpeza de configuração** — Removido o arquivo `.env.example` após a transição para o fluxo de hospedagem estática.
+- **Galeria Web Oficial** — lançamento da página de galeria com integração ao Firebase para exibição e armazenamento de shaders.
+- **Documentação da API C** — nova seção técnica detalhando o uso da `termprism.h`, instruções de linkagem e exemplos de implementação.
+- **Refatoração do Núcleo** — atualizações estruturais nos módulos de renderização, CLI e processamento de entrada para maior estabilidade.
+- **Navegação Unificada** — atualização completa dos links internos e do simulador web para integração com os novos recursos do site.
+- **Otimização de Testes e Ativos** — aprimoramento da suíte de testes unitários e limpeza de recursos obsoletos no repositório.
+- **Melhorias no Simulador** — ajustes nos scripts da engine JavaScript e na aplicação web para melhor performance no navegador.
 
 ---
 

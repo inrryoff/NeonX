@@ -2,6 +2,26 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [3.0.5-STABLE] – 2026
+
+> Comparação base: `v3.0.4..v3.0.5`
+
+### Adicionado
+- **Galeria Web (`Termprism_site/galeria.html`, `gallery-app.js`, `styles.css`):** adicionada a página de Galeria no site oficial com integração ao Firebase (`firebase-config.js`), regras de segurança do Firestore (`firestore.rules`) e Storage (`storage.rules`), além de configuração no `firebase.json` e atualização do `Termprism_site/sitemap.xml`.
+- **Documentação da API C (`CONTRIBUTING.md`):** adicionada seção dedicada ao uso do Termprism como biblioteca C (`termprism.h`), incluindo instruções de compilação/linkagem, exemplo completo de contexto isolado com `RevealEngine`, referência das funções exportadas e mapa atualizado da estrutura de arquivos.
+
+### Corrigido
+- **Navegação do Site (`Termprism_site/`):** adicionados links para a página da Galeria nas páginas `index.html`, `arquitetura.html`, `instalar.html`, `simulador.html` e `404.html`.
+- **Documentação (`CONTRIBUTING.md`):** corrigida a formatação de links internos no sumário e ajustadas referências de exemplos e templates de issues.
+
+### Alterado
+- **Núcleo em C e Testes (`src/core/`, `src/main.c`, `src/main_wasm.c`, `tests/unit/test_comprehensive.c`):** atualizados os módulos `cli.c`, `input_loader.c`, `render.c`, `render_pool.c`, `render_stream.c`, `reveal.c`, `main.c`, `main_wasm.c` e a suíte de testes unitários `test_comprehensive.c`.
+- **Simulador Web (`Termprism_site/app.js`, `Termprism_site/engine.js`):** atualizados os scripts da aplicação web e da engine JavaScript.
+- **Documentação (`README.md`):** atualizado o link da demonstração web.
+
+### Removido
+- **Ativos do Site (`Termprism_site/assets/`):** removidos os arquivos `hero-prism.webp` e `studio-craft.webp`.
+
 # [3.0.4-STABLE] – 2026
 
 > Comparação base: `v3.0.3..v3.0.4`
