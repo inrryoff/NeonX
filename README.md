@@ -1,7 +1,7 @@
 <!-- ────────────────────────────────────────────────
      NeonX — Colorizador de Terminal Profissional
      Termprism — Colorizador de Terminal Profissional
-     README v3.0.2-STABLE
+     README v3.0.3-STABLE
      ──────────────────────────────────────────────── -->
 
 <div align="center">
@@ -14,7 +14,7 @@
 **Um Shader Engine de Terminal Profissional
 rápido, bonito e multi‑plataforma**
 
-[![Versão](https://img.shields.io/badge/version-3.0.2--STABLE-blue?style=flat-square)](https://github.com/inrryoff/Termprism/releases)
+[![Versão](https://img.shields.io/badge/version-3.0.3--STABLE-blue?style=flat-square)](https://github.com/inrryoff/Termprism/releases)
 [![Termprism Web](https://img.shields.io/badge/Termprism-Web_Demo-0a0a0f?style=flat-square&logo=terminal&logoColor=00ffcc)](https://termprism-web.netlify.app/)
 [![Plataformas](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Android%20%7C%20Windows%20%7C%20WASM-brightgreen?style=flat-square)]()
 [![Licença](https://img.shields.io/badge/license-GPL%20v3-red?style=flat-square)](./LICENSE)
@@ -119,14 +119,14 @@ Associam automaticamente modo de shader + paleta RGB + ângulo. Exemplos: `cyber
 ---
 
 
-## 🆕 Novidades da v3.0.2-STABLE
+## 🆕 Novidades da v3.0.3-STABLE
 
-- **Arquitetura Modular** — desacoplamento do motor de renderização e multithreading para maior estabilidade e suporte a fluxos contínuos.
-- **Novo Motor de Revelação** — implementação da `RevealEngine` com 14 efeitos visuais dinâmicos, suporte a loops e tempo virtual monotônico.
-- **Otimização de Performance** — eliminação de gargalos no loop quente e novo sistema de cache de cores para reduzir o tráfego no terminal.
-- **Processamento de Entrada Seguro** — carregamento de dados em blocos com decodificação UTF-8 e sanitização rigorosa de sequências ANSI.
-- **Ecossistema Web e WASM** — suporte oficial para execução no navegador via WebAssembly e lançamento de simulador interativo online.
-- **Eficiência de Memória e I/O** — redução de syscalls via `writev()` e implementação de escalonamento dinâmico de threads por volume de dados.
+- **RevealEngine** — introdução de 14 efeitos de revelação temporal com suporte a loops e transições aleatórias.
+- **Suporte WebAssembly** — compatibilidade total com navegadores via drivers para HTML, ANSI e Canvas RGBA.
+- **Arquitetura Modular** — refatoração do núcleo em módulos especializados para melhor manutenção e escalabilidade.
+- **Otimização de Paralelismo** — escalonamento dinâmico de threads baseado na densidade de caracteres e linhas.
+- **Processamento de Entrada** — novo carregador com decodificação UTF-8 e sanitização ANSI em uma única passada.
+- **Performance de E/S** — implementação de emissão atômica via `writev()` para reduzir o overhead de chamadas de sistema.
 
 ---
 

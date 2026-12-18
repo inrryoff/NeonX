@@ -2,6 +2,41 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [3.0.3-STABLE] – 2026
+
+> Comparação base: `v3.0.1..v3.0.3`
+
+### Adicionado
+
+- **Core / Renderização:** Introdução do `RevealEngine` em `src/core/reveal.c`, implementando 14 novos efeitos de revelação temporal (como `waves`, `matrix`, `decrypt`, `burn`, `rings`, `vhstape`) com suporte a loop (`-wr`) e modo aleatório (`-R`).
+- **Core / Input:** Novo componente `src/core/input_loader.c` dedicado ao carregamento de dados em blocos de 128 KiB, realizando decodificação UTF-8 e sanitização de sequências de escape ANSI em uma única passada.
+- **Infraestrutura Web:** Adicionado suporte completo a WebAssembly via `src/main_wasm.c`, permitindo a execução da engine no navegador com drivers de saída para HTML, ANSI e Canvas RGBA.
+- **Site Oficial:** Lançamento do `Termprism_site` contendo simulador interativo, documentação de arquitetura, instalador e laboratório de shaders em tempo real.
+- **Gestão de Projeto:** Criados templates de Issue para Relato de Bug e Solicitação de Funcionalidade (`.github/ISSUE_TEMPLATE/`) para padronizar contribuições.
+- **Ambiente:** Adicionado arquivo `.env.example` para configuração de porta do servidor local e integração com Node.js/Express para desenvolvimento web.
+
+### Otimizado
+
+- **Arquitetura de Renderização:** Refatoração do motor em módulos especializados: `render_pool.c` (gerenciamento de threads), `render_stream.c` (processamento de fluxo contínuo) e `render_core.c` (lógica de pixel/cor).
+- **Paralelismo:** Otimização do `RenderPool` para escalonamento dinâmico: agora utiliza multithreading automático para quadros com mais de 64 linhas ou fluxos de stream que excedam 48 linhas e 2048 caracteres.
+- **Performance de E/S:** Implementação de emissão atômica via `writev()` em conjunto com `SliceBuf` por fatia de renderização, reduzindo o overhead de chamadas de sistema no terminal.
+- **Build System:** Makefile atualizado para suportar compilação cruzada para Android NDK e integração aprimorada com o compilador Zig 0.13.0.
+
+### Corrigido
+
+- **Comportamento de TTY:** Ajustada a lógica de escapes ANSI; comandos informativos (`--help`, `-v`) agora detectam automaticamente se a saída é um terminal para omitir cores, enquanto a renderização de shaders preserva cores em pipes para permitir composição de comandos.
+- **Estabilidade de Stream:** Melhoria na detecção de fim de linha e tratamento de buffers parciais no modo `-L` (stream), evitando bloqueios em entradas de dados lentas via `poll()`.
+
+### Alterado
+
+- **Documentação Técnica:** `CONTRIBUTING.md` extensivamente atualizado com diagramas de fluxo de dados, detalhes da arquitetura de "Zero Alocações" e novas diretrizes para o loop quente de renderização.
+- **Estrutura de Headers:** Criação de `src/headers/render_internal.h` para isolar o contrato interno entre o carregador de entrada e os drivers de renderização.
+- **CLI:** A flag de versão e ajuda agora respeita de forma mais rigorosa o estado do terminal, garantindo que a saída não "suje" arquivos de texto quando redirecionada.
+
+### Removido
+
+- **Código Monolítico:** Grande parte da lógica central que residia em `src/core/render.c` foi movida para arquivos especializados (`render_pool.c`, `render_stream.c`, `input_loader.c`), reduzindo a complexidade do orquestrador principal.
+
 # [3.0.3-beta.29] – 2026
 
 > Comparação base: `v3.0.2..v3.0.3-beta.29`
