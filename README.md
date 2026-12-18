@@ -19,7 +19,7 @@
 [![Plataformas](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Android%20%7C%20Windows%20%7C%20WASM-brightgreen?style=flat-square)](#-instalação-oficial-pré-compilada)
 [![Testes CI](https://img.shields.io/github/actions/workflow/status/inrryoff/Termprism/tests.yml?branch=main&label=CI%20tests&style=flat-square)](https://github.com/inrryoff/Termprism/actions/workflows/tests.yml)
 [![Deploy Firebase](https://img.shields.io/github/actions/workflow/status/inrryoff/Termprism/firebase-hosting.yml?branch=main&label=firebase%20hosting&style=flat-square)](https://github.com/inrryoff/Termprism/actions/workflows/firebase-hosting.yml)
-[![Licença](https://img.shields.io/badge/license-GPL%20v3-red?style=flat-square)](./LICENSE)
+[![Licença](https://img.shields.io/badge/license-GPL%20v3-blue?style=flat-square)](./LICENSE)
 
 <sub>&nbsp;</sub>
 [![Escrito em C11](https://img.shields.io/badge/C11-Puro_%E2%80%A2_Zero_FPU-00599C?style=for-the-badge&logo=c&logoColor=white)](#-por-que-c-puro-e-ponto-fixo-q1616)
