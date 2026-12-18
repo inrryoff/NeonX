@@ -15,7 +15,7 @@
 
 [![Versão](https://img.shields.io/badge/version-3.0.5--STABLE-blue?style=flat-square)](https://github.com/inrryoff/Termprism/releases)
 [![Galeria de GIFs](https://img.shields.io/badge/Galeria-GIFs_%26_M%C3%ADdia-00e5b0?style=flat-square&logo=firebase&logoColor=04120e)](https://termprism.web.app/galeria.html)
-[![Demonstração Web](https://img.shields.io/badge/Termprism_Web-Demo%20%7C%20Wiki%20%7C%20Web-0a0a0f?style=flat-square&logo=webassembly&logoColor=00ffcc)](https://termprism.web.app/simulador.html)
+[![Demonstração Web](https://img.shields.io/badge/Termprism_Web-Demo%20%7C%20Wiki%20%7C%20Web%20%7C%20Simulador-0a0a0f?style=flat-square&logo=webassembly&logoColor=00ffcc)](https://termprism.web.app/simulador.html)
 [![Plataformas](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Android%20%7C%20Windows%20%7C%20WASM-brightgreen?style=flat-square)](#-instalação-oficial-pré-compilada)
 [![Testes CI](https://img.shields.io/github/actions/workflow/status/inrryoff/Termprism/tests.yml?branch=main&label=CI%20tests&style=flat-square)](https://github.com/inrryoff/Termprism/actions/workflows/tests.yml)
 [![Deploy Firebase](https://img.shields.io/github/actions/workflow/status/inrryoff/Termprism/firebase-hosting.yml?branch=main&label=firebase%20hosting&style=flat-square)](https://github.com/inrryoff/Termprism/actions/workflows/firebase-hosting.yml)
