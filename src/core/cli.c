@@ -181,21 +181,7 @@ void termprism_cli_init_options(struct termprism_options *opts, ColorMode color_
     termprism_set_quantization_level(0);
 }
 
-static bool handle_simple_flag(const char *arg, struct termprism_options *opts) {
-    if (!strcmp(arg, "-h") || !strcmp(arg, "--help")) { opts->show_help_flag = true; return true; }
-    if (!strcmp(arg, "-v") || !strcmp(arg, "--version")) { opts->show_version_flag = true; return true; }
-    if (!strcmp(arg, "--spin")) { opts->spin_flag = true; return true; }
-    if (!strcmp(arg, "-R") || !strcmp(arg, "--random-effect")) {
-        opts->random_effect = true;
-        opts->reveal_effect = reveal_pick_random((uint32_t)opts->phase_fixed ^ 0x524556U);
-        return true;
-    }
-    if (!strcmp(arg, "-wr") || !strcmp(arg, "--always-reveal")) {
-        opts->always_reveal = true;
-        return true;
-    }
-    if (!strcmp(arg, "-S") || !strcmp(arg, "--static")) { opts->static_mode = true; return true; }
-    if (!strcmp(arg, "-L")) { opts->stream_mode = true; return true; }
+static bool handle_color_mode_flag(const char *arg, struct termprism_options *opts) {
     if (!strcmp(arg, "--no-ansi") || !strcmp(arg, "-no")) {
         opts->disable_ansi = true;
         opts->color_mode = COLOR_NONE;
@@ -209,6 +195,40 @@ static bool handle_simple_flag(const char *arg, struct termprism_options *opts) 
     if (!strcmp(arg, "--basic") || !strcmp(arg, "-b")) {
         opts->disable_ansi = false;
         opts->color_mode = COLOR_BASIC;
+        return true;
+    }
+    return false;
+}
+
+static bool handle_bool_flag(const char *arg, struct termprism_options *opts) {
+    const struct {
+        const char *short_opt;
+        const char *long_opt;
+        bool *field;
+    } map[] = {
+        {"-h",  "--help",          &opts->show_help_flag},
+        {"-v",  "--version",       &opts->show_version_flag},
+        {"--spin", NULL,           &opts->spin_flag},
+        {"-wr", "--always-reveal", &opts->always_reveal},
+        {"-S",  "--static",        &opts->static_mode},
+        {"-L",  NULL,              &opts->stream_mode},
+    };
+    for (size_t i = 0; i < sizeof(map) / sizeof(map[0]); i++) {
+        if (!strcmp(arg, map[i].short_opt) || (map[i].long_opt && !strcmp(arg, map[i].long_opt))) {
+            *(map[i].field) = true;
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool handle_simple_flag(const char *arg, struct termprism_options *opts) {
+    if (handle_bool_flag(arg, opts) || handle_color_mode_flag(arg, opts)) {
+        return true;
+    }
+    if (!strcmp(arg, "-R") || !strcmp(arg, "--random-effect")) {
+        opts->random_effect = true;
+        opts->reveal_effect = reveal_pick_random((uint32_t)opts->phase_fixed ^ 0x524556U);
         return true;
     }
     return false;

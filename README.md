@@ -1,29 +1,49 @@
 <!-- ────────────────────────────────────────────────
      NeonX — Colorizador de Terminal Profissional
      Termprism — Colorizador de Terminal Profissional
+     Termprism — Terminal Shader Engine
      README v3.0.4-STABLE
      ──────────────────────────────────────────────── -->
 
 <div align="center">
 
 <h1>
-  <img src="https://raw.githubusercontent.com/inrryoff/Termprism/main/assets/imgs/termprism-ico.png" width="32" align="top" alt="">
+  <img src="https://raw.githubusercontent.com/inrryoff/Termprism/main/assets/imgs/termprism-ico.png" width="38" align="top" alt="Termprism">
   Termprism
 </h1>
 
-**Um Shader Engine de Terminal Profissional
-rápido, bonito e multi‑plataforma**
-
+**Engine procedural de shaders para terminal em C puro — 60–360 FPS, Zero FPU (Q16.16), Multithread e WebAssembly.**
 [![Versão](https://img.shields.io/badge/version-3.0.4--STABLE-blue?style=flat-square)](https://github.com/inrryoff/Termprism/releases)
 [![Termprism Web](https://img.shields.io/badge/Termprism-Web_Demo-0a0a0f?style=flat-square&logo=terminal&logoColor=00ffcc)](https://termprism.web.app)
 [![Plataformas](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Android%20%7C%20Windows%20%7C%20WASM-brightgreen?style=flat-square)]()
+<br>
+
+[![Versão](https://img.shields.io/badge/version-3.0.4--STABLE-blue?style=flat-square)](https://github.com/inrryoff/Termprism/releases)
+[![Simulador Web](https://img.shields.io/badge/Web_Demo-Simulador_Ao_Vivo-0a0a0f?style=flat-square&logo=webassembly&logoColor=00ffcc)](https://termprism.web.app/simulador.html)
+[![Galeria de GIFs](https://img.shields.io/badge/Galeria-64_GIFs_%26_M%C3%ADdia-00e5b0?style=flat-square&logo=firebase&logoColor=04120e)](https://termprism.web.app/galeria.html)
+[![Plataformas](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Android%20%7C%20Windows%20%7C%20WASM-brightgreen?style=flat-square)](#-instalação-oficial-pré-compilada)
+[![Testes CI](https://img.shields.io/github/actions/workflow/status/inrryoff/Termprism/tests.yml?branch=main&label=CI%20tests&style=flat-square)](https://github.com/inrryoff/Termprism/actions/workflows/tests.yml)
+[![Deploy Firebase](https://img.shields.io/github/actions/workflow/status/inrryoff/Termprism/firebase-hosting.yml?branch=main&label=firebase%20hosting&style=flat-square)](https://github.com/inrryoff/Termprism/actions/workflows/firebase-hosting.yml)
 [![Licença](https://img.shields.io/badge/license-GPL%20v3-red?style=flat-square)](./LICENSE)
-[![Testes](https://img.shields.io/github/actions/workflow/status/inrryoff/Termprism/tests.yml?branch=main&label=tests&style=flat-square)](https://github.com/inrryoff/Termprism/actions/workflows/tests.yml)
 
 <sub>&nbsp;</sub>
-![Escrito em C](https://img.shields.io/badge/PURO-00599C?style=for-the-badge&logo=c&logoColor=white)
-![WebAssembly](https://img.shields.io/badge/WebAssembly-654FF0?style=for-the-badge&logo=webassembly&logoColor=white)
-![Desenvolvido no Termux](https://img.shields.io/badge/Developed_on-Termux-blue?style=for-the-badge&logo=termux&logoColor=white)
+
+[![Escrito em C11](https://img.shields.io/badge/C11-Puro_%E2%80%A2_Zero_FPU-00599C?style=for-the-badge&logo=c&logoColor=white)](#-por-que-c-puro-e-ponto-fixo-q1616)
+[![WebAssembly](https://img.shields.io/badge/WebAssembly-WASM_Engine-654FF0?style=for-the-badge&logo=webassembly&logoColor=white)](https://termprism.web.app/simulador.html)
+[![Desenvolvido no Termux](https://img.shields.io/badge/Developed_on-Termux-0F172A?style=for-the-badge&logo=android&logoColor=3DDC84)](#-a-história-do-termprism)
+
+<br>
+
+[🌐 **Testar no Simulador**](https://termprism.web.app/simulador.html) ·
+[🎬 **Sessão de GIFs**](#-sessão-de-gifs-31-presets--14-revelações--16-modos) ·
+[🖼️ **Galeria no Site**](https://termprism.web.app/galeria.html) ·
+[📦 **Instalar Agora**](#-instalação-oficial-pré-compilada) ·
+[🧩 **Biblioteca C (`termprism.h`)**](./CONTRIBUTING.md#2-usando-o-termprism-como-biblioteca-c-termprismh) ·
+[🤝 **Contribuir**](./CONTRIBUTING.md)
+
+<br>
+
+<img src="./assets/gifs/showcase-hero.gif" alt="Termprism — Efeito waves com preset cyberpunk em ação" width="760">
 
 </div>
 
@@ -31,93 +51,194 @@ rápido, bonito e multi‑plataforma**
 
 ## ✨ O que é o Termprism?
 
-O **Termprism** transforma textos comuns em animações coloridas diretamente no terminal ou no navegador.  
-Escrito do zero em **C puro**, ele usa matemática de ponto fixo e shaders procedurais para garantir **desempenho máximo** e **consumo mínimo de recursos**.
+O **Termprism** é uma **engine de renderização procedural 2D para terminal** escrita do zero em **C11 puro**, sem dependências externas e 100% livre de ponto flutuante (`float`/`double`). Em vez de colorir texto linha por linha como ferramentas tradicionais, ele calcula **quadros inteiros em memória** usando aritmética de ponto fixo **Q16.16** e emite sequências ANSI compactas em uma única operação atômica.
+
+| Pilar | O que entrega na prática |
+| --- | --- |
+| 🎨 **16 Modos de Shader** | Gradientes lineares, ondas, plasma, matrix com scanlines, túnel, diamante, turbulência e varredura CRT (`-m 0..15`). |
+| ✨ **14 Efeitos de Revelação** | Entrada cinematográfica caractere a caractere (`waves`, `decrypt`, `matrix`, `burn`, `rings`, `vhstape`...) com loop `-wr`. |
+| 🎭 **31 Presets Prontos** | Temas calibrados (`cyberpunk`, `dracula`, `matrix`, `synthwave`, `aurora`, `crt`...) combinando modo, paleta e ângulo. |
+| ⚡ **Multi-plataforma + API C** | Binário nativo para Linux, Android/Termux, macOS, Windows, módulo **WebAssembly** e biblioteca C via `termprism.h`. |
+
+---
+
+## 🆚 Por que o Termprism?
+
+> **Não é mais um `lolcat` — é uma engine gráfica para texto.**
+
+Reimplementações clássicas do `lolcat` em Go, Rust ou C mantiveram o gargalo original: renderização **linha por linha** (`line-by-line`). Em banners ASCII de múltiplas linhas com animação contínua, cada linha dispara ciclos separados de escrita e sincronização no terminal — transformando segundos em dezenas de segundos no startup do shell.
+
+O Termprism trata o terminal como um **canvas 2D sincronizado** (`\033[?2026h` ... `\033[?2026l`), com `RenderPool` multithread, cache de cor por célula (`last_r/g/b`), leitura em blocos de 128 KiB e emissão via `writev()`.
 
 <div align="center">
-  <img src="./assets/gifs/1.gif" alt="Termprism em ação — animação no terminal" width="720">
+  <img src="./assets/gifs/showcase-presets.gif" alt="Presets Termprism — Cyberpunk, Matrix, Dracula e Fire" width="760">
 </div>
 
----
-
-## 🆚 Comparando o Termprism
-
-> **Por que mais um colorizador de terminal?**
-> Porque nenhum dos existentes resolvia o problema raiz — e o Termprism não é um colorizer: é uma **engine de renderização procedural para terminal**.
-
-### O problema que os outros não resolveram
-
-Todas as alternativas ao lolcat original — versões em Go, Rust, C — ficaram mais rápidas, mas mantiveram a mesma arquitetura: renderização **linha a linha**. Um banner de 5 linhas = 5 operações sequenciais. O resultado prático: 25 segundos para abrir o terminal com um banner ASCII animado.
-
-O Termprism calcula e emite o frame **inteiro de uma vez**, tratando o terminal como um canvas 2D, não como um fluxo de linhas.
-
----
-
-### Comparativo de recursos
-
 <details>
-<summary>Ver Tabela</summary>
+<summary><strong>📊 Comparativo técnico completo (Termprism vs lolcat / lolcat-c / grc)</strong></summary>
 
-| Recurso | lolcat (Ruby) | lolcat-c (C) | grc (Python) | **Termprism** |
-|---|:---:|:---:|:---:|:---:|
-| Modos de animação | 1 | 1 | — | **16** |
+| Recurso | `lolcat` (Ruby) | `lolcat-c` (C) | `grc` (Python) | **Termprism** |
+| --- | :---: | :---: | :---: | :---: |
+| Modos de shader procedural | 1 | 1 | — | **16** |
+| Efeitos de revelação de texto | ✗ | ✗ | ✗ | **14 (`-e` / `-wr` / `-R`)** |
 | Presets temáticos | ✗ | ✗ | ✗ | **31** |
-| Cores hex customizáveis | hue apenas | ✗ | via regex | **`--color1` / `--color2`** |
-| Controle de FPS | `-s speed` | ✗ | ✗ | **`-F [fps]`** |
+| Cores HEX customizáveis | hue apenas | ✗ | via regex | **`--color1` / `--color2`** |
+| Quantização & Modo fosco | ✗ | ✗ | ✗ | **`-q 1..5` & `--fo`** |
+| Controle de FPS e Duração | `-s speed` | ✗ | ✗ | **`-F [1..360]` & `-d`** |
 | Ângulo do gradiente | ✗ | ✗ | ✗ | **`-A [0–360°]`** |
 | Modo stream (`tail -f`) | parcial | ✗ | parcial | **`-L` dedicado** |
-| WebAssembly | ✗ | ✗ | ✗ | **✓** |
+| WebAssembly | ✗ | ✗ | ✗ | **✓ (`termprism.wasm`)** |
 | Windows nativo | ✗ | recompilação | ✗ | **✓ x64 + x86** |
-| Android / Termux | ✗ | ✗ | ✗ | **✓ ARM64 + ARM32** |
-| Internacionalização | ✗ | ✗ | ✗ | **2 idiomas (pt / en)** |
-| API como biblioteca C | ✗ | sem API pública | ✗ | **`termprism.h`** |
-| Aritmética de ponto fixo | ✗ | ✗ | ✗ | **Q16.16** |
-| Fallback 256 cores | ✗ | ✗ | ✗ | **✓ automático** |
+| Android / Termux (Bionic) | ✗ | ✗ | ✗ | **✓ ARM64 + ARM32** |
+| Idiomas nativos | ✗ | ✗ | ✗ | **Português & Inglês** |
+| Biblioteca C embutível | ✗ | ✗ | ✗ | **`termprism.h` + `TermprismContext`** |
+| Aritmética determinística | `float` | `float` | — | **Ponto Fixo Q16.16 (Zero FPU)** |
 | Dependências externas | Ruby + gems | zero | Python | **zero** |
-| Status de manutenção | inativo (2020) | manutenção mínima | baixa atividade | **ativo** |
+
 </details>
-
-<div align="center">
-  <img src="./assets/gifs/2.gif" alt="Termprism vs alternativas — diferença visual em tempo real" width="720">
-</div>
-
----
-
-### Diferenças técnicas principais
-
-**Aritmética de ponto fixo Q16.16**
-Todos os shaders do Termprism usam inteiros de 32 bits — sem `float`, sem `double`. Isso garante comportamento idêntico em qualquer arquitetura, incluindo ambientes WASM sem FPU dedicada. O lolcat e suas reimplementações usam ponto flutuante.
-
-**16 modos de shader vs 1**
-O lolcat implementa um único algoritmo senoidal. O Termprism oferece 16 modos distintos: gradiente horizontal, sunset vertical, ondas, plasma, matrix com scanlines, radial, tunnel, diamante, turbulência, scan line e outros — cada um com matemática procedural própria.
-
-**31 presets temáticos**
-Associam automaticamente modo de shader + paleta RGB + ângulo. Exemplos: `cyberpunk`, `matrix`, `dracula`, `rose`, `toxic`, `hacker`. Nenhuma outra ferramenta da categoria oferece presets nomeados.
-
----
-
-### Quando usar o Termprism vs as alternativas
-
-<details>
-<summary>Ver Tabela</summary>
-
-| Situação | Recomendação |
-|---|---|
-| Só quer arco-íris rápido, sem configuração | `lolcat-c` (jaseg) |
-| Colorir saída de comandos específicos (ip, df, dig) | `grc` |
-| Banner ASCII animado no terminal | **Termprism** |
-| Logs em tempo real com estética (`tail -f`) | **Termprism** com `-L` |
-| Precisão multiplataforma (WASM, ARM, Windows) | **Termprism** |
-| Integrar colorização como biblioteca C | **Termprism** via `termprism.h` |
-| Personalização total de cor, ângulo e FPS | **Termprism** |
-</details>
-
----
 
 > 🌐 **[Ver comparativo completo com análise detalhada](https://termprism.web.app)**
 
 ---
 
+## 🎬 Sessão de GIFs (31 Presets · 14 Revelações · 16 Modos)
+
+Todos os 61 GIFs abaixo foram renderizados quadro a quadro diretamente pelo motor **Q16.16 em C** sem dithering artificial — veja também na **[Galeria Interativa do Site](https://termprism.web.app/galeria.html)**.
+
+<div align="center">
+  <img src="./assets/gifs/showcase-reveal.gif" alt="Efeitos de revelação Decrypt, Matrix, Burn e VHS em ação" width="760">
+</div>
+
+<details>
+<summary><strong>🎨 Galeria dos 31 Presets Temáticos (--preset)</strong></summary>
+
+<table>
+  <tr>
+    <td align="center" width="240"><img src="./assets/gifs/presets/cyberpunk.gif" alt="--preset cyberpunk" width="230"><br><sub><b>--preset cyberpunk</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/presets/retro.gif" alt="--preset retro" width="230"><br><sub><b>--preset retro</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/presets/matrix.gif" alt="--preset matrix" width="230"><br><sub><b>--preset matrix</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="240"><img src="./assets/gifs/presets/sunset.gif" alt="--preset sunset" width="230"><br><sub><b>--preset sunset</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/presets/vaporwave.gif" alt="--preset vaporwave" width="230"><br><sub><b>--preset vaporwave</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/presets/ocean.gif" alt="--preset ocean" width="230"><br><sub><b>--preset ocean</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="240"><img src="./assets/gifs/presets/forest.gif" alt="--preset forest" width="230"><br><sub><b>--preset forest</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/presets/blood.gif" alt="--preset blood" width="230"><br><sub><b>--preset blood</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/presets/hacker.gif" alt="--preset hacker" width="230"><br><sub><b>--preset hacker</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="240"><img src="./assets/gifs/presets/synthwave.gif" alt="--preset synthwave" width="230"><br><sub><b>--preset synthwave</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/presets/dracula.gif" alt="--preset dracula" width="230"><br><sub><b>--preset dracula</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/presets/aurora.gif" alt="--preset aurora" width="230"><br><sub><b>--preset aurora</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="240"><img src="./assets/gifs/presets/neon_tokyo.gif" alt="--preset neon_tokyo" width="230"><br><sub><b>--preset neon_tokyo</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/presets/fire.gif" alt="--preset fire" width="230"><br><sub><b>--preset fire</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/presets/lava.gif" alt="--preset lava" width="230"><br><sub><b>--preset lava</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="240"><img src="./assets/gifs/presets/ice.gif" alt="--preset ice" width="230"><br><sub><b>--preset ice</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/presets/galaxy.gif" alt="--preset galaxy" width="230"><br><sub><b>--preset galaxy</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/presets/toxic.gif" alt="--preset toxic" width="230"><br><sub><b>--preset toxic</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="240"><img src="./assets/gifs/presets/midnight.gif" alt="--preset midnight" width="230"><br><sub><b>--preset midnight</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/presets/rose.gif" alt="--preset rose" width="230"><br><sub><b>--preset rose</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/presets/vapor2.gif" alt="--preset vapor2" width="230"><br><sub><b>--preset vapor2</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="240"><img src="./assets/gifs/presets/wormhole.gif" alt="--preset wormhole" width="230"><br><sub><b>--preset wormhole</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/presets/vortex.gif" alt="--preset vortex" width="230"><br><sub><b>--preset vortex</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/presets/diamond.gif" alt="--preset diamond" width="230"><br><sub><b>--preset diamond</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="240"><img src="./assets/gifs/presets/prism.gif" alt="--preset prism" width="230"><br><sub><b>--preset prism</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/presets/chaos.gif" alt="--preset chaos" width="230"><br><sub><b>--preset chaos</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/presets/acid.gif" alt="--preset acid" width="230"><br><sub><b>--preset acid</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="240"><img src="./assets/gifs/presets/nebula.gif" alt="--preset nebula" width="230"><br><sub><b>--preset nebula</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/presets/radar.gif" alt="--preset radar" width="230"><br><sub><b>--preset radar</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/presets/scanner.gif" alt="--preset scanner" width="230"><br><sub><b>--preset scanner</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="240"><img src="./assets/gifs/presets/crt.gif" alt="--preset crt" width="230"><br><sub><b>--preset crt</b></sub></td>
+  </tr>
+</table>
+
+</details>
+
+<details>
+<summary><strong>✨ Galeria dos 14 Efeitos de Revelação (-e / --effect)</strong></summary>
+
+<table>
+  <tr>
+    <td align="center" width="240"><img src="./assets/gifs/reveal/waves.gif" alt="-e waves" width="230"><br><sub><b>-e waves</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/reveal/beams.gif" alt="-e beams" width="230"><br><sub><b>-e beams</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/reveal/rain.gif" alt="-e rain" width="230"><br><sub><b>-e rain</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="240"><img src="./assets/gifs/reveal/decrypt.gif" alt="-e decrypt" width="230"><br><sub><b>-e decrypt</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/reveal/matrix.gif" alt="-e matrix" width="230"><br><sub><b>-e matrix</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/reveal/wipe.gif" alt="-e wipe" width="230"><br><sub><b>-e wipe</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="240"><img src="./assets/gifs/reveal/scattered.gif" alt="-e scattered" width="230"><br><sub><b>-e scattered</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/reveal/burn.gif" alt="-e burn" width="230"><br><sub><b>-e burn</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/reveal/expand.gif" alt="-e expand" width="230"><br><sub><b>-e expand</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="240"><img src="./assets/gifs/reveal/middleout.gif" alt="-e middleout" width="230"><br><sub><b>-e middleout</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/reveal/sweep.gif" alt="-e sweep" width="230"><br><sub><b>-e sweep</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/reveal/print.gif" alt="-e print" width="230"><br><sub><b>-e print</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="240"><img src="./assets/gifs/reveal/rings.gif" alt="-e rings" width="230"><br><sub><b>-e rings</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/reveal/vhstape.gif" alt="-e vhstape" width="230"><br><sub><b>-e vhstape</b></sub></td>
+  </tr>
+</table>
+
+</details>
+
+<details>
+<summary><strong>🌀 Galeria dos 16 Modos de Shader (-m 0..15)</strong></summary>
+
+<table>
+  <tr>
+    <td align="center" width="240"><img src="./assets/gifs/modes/mode-0.gif" alt="-m 0 · Gradiente Horizontal" width="230"><br><sub><b>-m 0 · Gradiente Horizontal</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/modes/mode-1.gif" alt="-m 1 · Sunset Vertical" width="230"><br><sub><b>-m 1 · Sunset Vertical</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/modes/mode-2.gif" alt="-m 2 · Fase Uniforme" width="230"><br><sub><b>-m 2 · Fase Uniforme</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="240"><img src="./assets/gifs/modes/mode-3.gif" alt="-m 3 · Gradiente Vertical" width="230"><br><sub><b>-m 3 · Gradiente Vertical</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/modes/mode-4.gif" alt="-m 4 · Ondas Senoidais" width="230"><br><sub><b>-m 4 · Ondas Senoidais</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/modes/mode-5.gif" alt="-m 5 · Radial Concêntrico" width="230"><br><sub><b>-m 5 · Radial Concêntrico</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="240"><img src="./assets/gifs/modes/mode-6.gif" alt="-m 6 · Plasma Clássico" width="230"><br><sub><b>-m 6 · Plasma Clássico</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/modes/mode-7.gif" alt="-m 7 · Plasma Dual" width="230"><br><sub><b>-m 7 · Plasma Dual</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/modes/mode-8.gif" alt="-m 8 · Vinheta Vertical" width="230"><br><sub><b>-m 8 · Vinheta Vertical</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="240"><img src="./assets/gifs/modes/mode-9.gif" alt="-m 9 · Espiral Trigonométrica" width="230"><br><sub><b>-m 9 · Espiral Trigonométrica</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/modes/mode-10.gif" alt="-m 10 · Matrix Digital" width="230"><br><sub><b>-m 10 · Matrix Digital</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/modes/mode-11.gif" alt="-m 11 · Pulso Radial" width="230"><br><sub><b>-m 11 · Pulso Radial</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="240"><img src="./assets/gifs/modes/mode-12.gif" alt="-m 12 · Túnel em Perspectiva" width="230"><br><sub><b>-m 12 · Túnel em Perspectiva</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/modes/mode-13.gif" alt="-m 13 · Diamante Manhattan" width="230"><br><sub><b>-m 13 · Diamante Manhattan</b></sub></td>
+    <td align="center" width="240"><img src="./assets/gifs/modes/mode-14.gif" alt="-m 14 · Turbulência Fractal" width="230"><br><sub><b>-m 14 · Turbulência Fractal</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="240"><img src="./assets/gifs/modes/mode-15.gif" alt="-m 15 · Scan Line CRT" width="230"><br><sub><b>-m 15 · Scan Line CRT</b></sub></td>
+  </tr>
+</table>
+
+</details>
+
+---
 
 ## 🆕 Novidades da v3.0.4-STABLE
 
@@ -153,324 +274,260 @@ cd Termprism
 ---
 
 ## 📦 Instalação já compilada (oficial)
-
-Escolha sua plataforma e siga as instruções para instalar a **versão mais recente** automaticamente:
+Escolha sua plataforma abaixo ou use o [Guia Interativo de Instalação](https://termprism.web.app/instalar.html) para baixar os pacotes verificados de [Releases](https://github.com/inrryoff/Termprism/releases/latest):
 
 ### 🐧 Linux
+
 <details>
-<summary>Visualizar instruções</summary>
+<summary><strong>🐧 Linux (x64, x86, ARM64, ARM32)</strong></summary>
 
 ```bash
-# 1. Detecte a arquitetura da CPU e baixe a versão mais recente
 case "$(uname -m)" in
-  x86_64|amd64) arch=x64 ;;
-  i*86|x86)     arch=x86 ;;
+  x86_64|amd64)  arch=x64 ;;
+  i*86|x86)      arch=x86 ;;
   aarch64|arm64) arch=arm64 ;;
-  arm*)         arch=arm32 ;;
+  arm*)          arch=arm32 ;;
   *) echo "Arquitetura não suportada: $(uname -m)" >&2 && exit 1 ;;
 esac
-curl -LO "https://github.com/inrryoff/Termprism/releases/latest/download/termprism_linux-${arch}.zip"
 
-# 2. Extraia e instale
+curl -LO "https://github.com/inrryoff/Termprism/releases/latest/download/termprism_linux-${arch}.zip"
 unzip -o "termprism_linux-${arch}.zip"
 sudo mv tprism /usr/local/bin/
 sudo chmod +x /usr/local/bin/tprism
 rm -f "termprism_linux-${arch}.zip"
 ```
+
 </details>
 
-### 🤖 Android (Termux)
 <details>
-<summary>Visualizar instruções</summary>
+<summary><strong>🤖 Android / Termux (ARM64 & ARM32 Bionic)</strong></summary>
 
 ```bash
-# 1. Detecte a arquitetura da CPU e baixe a versão nativa Android (Bionic)
 case "$(uname -m)" in
   aarch64|arm64) arch=arm64 ;;
   arm*)          arch=arm32 ;;
   *) echo "Arquitetura não suportada: $(uname -m)" >&2 && exit 1 ;;
 esac
-curl -LO "https://github.com/inrryoff/Termprism/releases/latest/download/termprism_android-${arch}.zip"
 
-# 2. Extraia e instale no PATH do Termux
+curl -LO "https://github.com/inrryoff/Termprism/releases/latest/download/termprism_android-${arch}.zip"
 unzip -o "termprism_android-${arch}.zip"
 mv tprism "$PREFIX/bin/"
 chmod +x "$PREFIX/bin/tprism"
 rm -f "termprism_android-${arch}.zip"
 ```
 
-> Alternativamente, você pode compilar direto no Termux: `pkg install clang make git && git clone https://github.com/inrryoff/Termprism.git && cd Termprism && make && make install PREFIX="$PREFIX"`
+> Ou compile direto no Termux: `pkg install clang make git && git clone https://github.com/inrryoff/Termprism.git && cd Termprism && make && make install PREFIX="$PREFIX"`
+
 </details>
 
-### 🍏 macOS
 <details>
-<summary>Visualizar instruções</summary>
+<summary><strong>🍏 macOS (Apple Silicon & Intel)</strong></summary>
 
 ```bash
-# 1. Detecte a arquitetura da CPU (Apple Silicon ou Intel) e baixe a versão mais recente
 case "$(uname -m)" in
   arm64|aarch64) arch=arm64 ;;
   x86_64)        arch=x64 ;;
   *) echo "Arquitetura não suportada: $(uname -m)" >&2 && exit 1 ;;
 esac
-curl -LO "https://github.com/inrryoff/Termprism/releases/latest/download/termprism_macos-${arch}.zip"
 
-# 2. Extraia e remova a quarentena
+curl -LO "https://github.com/inrryoff/Termprism/releases/latest/download/termprism_macos-${arch}.zip"
 unzip -o "termprism_macos-${arch}.zip"
 sudo mv tprism /usr/local/bin/
 sudo chmod +x /usr/local/bin/tprism
 sudo xattr -d com.apple.quarantine /usr/local/bin/tprism
 rm -f "termprism_macos-${arch}.zip"
 ```
+
 </details>
 
-### 🪟 Windows (CMD & PowerShell)
 <details>
-<summary>Visualizar via CMD</summary>
+<summary><strong>🪟 Windows (CMD & PowerShell — x64 / x86)</strong></summary>
 
+**CMD (Prompt como Administrador):**
 ```cmd
-:: 1. Detecte x64/x86 e baixe a versão mais recente usando curl nativo do Windows
 set arch=x64
 if /I "%PROCESSOR_ARCHITECTURE%"=="x86" if not defined PROCESSOR_ARCHITEW6432 set arch=x86
 curl.exe -LO "https://github.com/inrryoff/Termprism/releases/latest/download/termprism_windows-%arch%.zip"
-
-:: 2. Extraia e mova para o System32 (necessário Admin)
 tar -xf "termprism_windows-%arch%.zip"
 move /Y tprism.exe C:\Windows\System32\
 del "termprism_windows-%arch%.zip"
 ```
-</details>
 
-<details>
-<summary>Visualizar via PowerShell</summary>
-
+**PowerShell (como Administrador):**
 ```powershell
-# 1. Detecte x64/x86 e baixe a versão mais recente
 $arch = if ([Environment]::Is64BitOperatingSystem) { "x64" } else { "x86" }
 curl.exe -LO "https://github.com/inrryoff/Termprism/releases/latest/download/termprism_windows-$arch.zip"
-
-# 2. Extraia e instale globalmente
 Expand-Archive "termprism_windows-$arch.zip" -DestinationPath . -Force
 Move-Item -Path ".\tprism.exe" -Destination "C:\Windows\System32\" -Force
 Remove-Item "termprism_windows-$arch.zip" -Force
 ```
+
 </details>
 
-### 🌐 WebAssembly (WASM)
 <details>
-<summary>Visualizar instruções</summary>
+<summary><strong>🌐 WebAssembly (Pacote WASM)</strong></summary>
 
-O Termprism agora pode ser rodado diretamente no navegador como uma biblioteca.
 ```bash
-# 1. Baixe o pacote WASM mais recente
-curl -LO https://github.com/inrryoff/Termprism/releases/latest/download/termprism_wasm.zip
-
-# 2. Extraia e rode um servidor local para testar
+curl -LO "https://github.com/inrryoff/Termprism/releases/latest/download/termprism_wasm.zip"
 unzip -o termprism_wasm.zip
 python3 -m http.server 8080
-# Acesse http://localhost:8080 no seu navegador
 ```
+
 </details>
 
----
-
-## 📖 Guia de Uso
-
-### Exemplos básicos
+### 🛠️ Compilando do Código-Fonte
 
 ```bash
-# Animação padrão
-cat banner.txt | tprism
-
-# Cores personalizadas
-cat banner.txt | tprism -d 5 --color1 "#FF0000" --color2 "#FFA500"
-
-# Logs em tempo real com preset
-tail -f access.log | tprism --preset dracula -L
-
-# Frame estático (via stdin ou passando arquivo direto)
-echo "Termprism Engine" | tprism --preset synthwave -S
-tprism banner.txt --preset matrix -S
-
-# Efeitos de revelação de caracteres (14 estilos) e loop contínuo (-wr)
-cat banner.txt | tprism -e waves
-cat banner.txt | tprism -wr -R -s 2.5
+git clone https://github.com/inrryoff/Termprism.git
+cd Termprism
+make && sudo make install
 ```
 
-<div align="center">
-  <img src="./assets/gifs/3.gif" alt="Exemplos básicos de uso do Termprism" width="720">
-</div>
+Ou utilize o assistente unificado:
+
+```bash
+./build.sh          # Menu interativo
+./build.sh --test   # Compila, roda unitários, LUT, fuzz smoke e 52 testes de integração
+```
 
 ---
 
+## 🚀 Guia Rápido de Uso
 
-## ⚙️ Flags disponíveis
+```bash
+# 1. Animação padrão em arquivo ou pipe
+tprism banner.txt
+cat banner.txt | tprism
+
+# 2. Gradiente customizado por 5 segundos no modo ondas (-m 4)
+cat banner.txt | tprism -m 4 -d 5 -c1 "#FF0055" -c2 "#00FFCC"
+
+# 3. Efeitos de revelação + loop contínuo alternando efeitos aleatórios
+tprism banner.txt -e decrypt
+tprism banner.txt -wr -R -s 2.5 --preset cyberpunk
+
+# 4. Logs em tempo real sem bloquear o stream (-L)
+tail -f access.log | tprism --preset dracula -L
+
+# 5. Frame estático (-S) com quantização de paleta (-q 3)
+echo "Termprism Engine" | tprism --preset synthwave -S -q 3
+```
+
+---
+
+## ⚙️ Flags Disponíveis
 
 <details>
-<summary>Ver Tabela</summary>
+<summary><strong>Ver todas as flags da CLI</strong></summary>
 
 | Flag | Descrição | Padrão |
-|---|---|---|
-| `-m [0-15]` | Modo de animação (0–15) | `0` |
-| `-s [0.001-10]` | Velocidade (`1` = `0.1` interno, `10` = `1.0`) | `2.0` |
-| `-f [0.001-10]` | Frequência (`1` = `0.1` interno, `10` = `1.0`) | `3.0` |
-| `-d [seg]` | Duração total (`0` = infinito) | `0` |
-| `-max-lines, -mxl [val]` | Limite máximo de linhas | `10000` |
-| `-A [graus]` | Ângulo do gradiente (0–360), funciona em todos os modos | desligado |
-| `-p, -P [valor]` | Seed fixa (determinística) | — |
-| `-S` | Modo estático (apenas o primeiro frame) | desligado |
-| `-c [largura]` | Força largura estática do gradiente | — |
-| `-o [0-1]` | Opacidade horizontal / suavidade | `0.0` |
-| `-O [0-1]` | Opacidade vertical (fading topo/base) | `0.0` |
-| `-F [fps]` | Taxa de quadros por segundo (até 360) | `60` |
-| `-j [threads]` | Força nº de threads (`1–64`), ignorando trava de texto curto | automático |
-| `-L` | Modo stream (linha a linha, ideal para `tail -f`) | desligado |
-| `-e, --effect [nome]` | Efeito de revelação inicial (`waves`, `beams`, `rain`, `decrypt`, `matrix`, `wipe`, `scattered`, `burn`, `expand`, `middleout`, `sweep`, `print`, `rings`, `vhstape`) | desligado |
-| `-R, --random-effect` | Escolhe um efeito de revelação aleatório | desligado |
-| `-wr, --always-reveal` | Mantém a animação de revelação rodando em loop contínuo (com `-R`, alterna efeito a cada ciclo) | desligado |
-| `--fo [0-1]` | Modo fosco (reduz vivacidade) | `0` |
-| `--preset [nome]` | Aplica um preset temático (ver tabela abaixo) | — |
-| `--color1 [hex]` | Cor inicial do gradiente (ex: `#FF0000`) | — |
-| `--color2 [hex]` | Cor final do gradiente (ex: `#FFA500`) | — |
-| `-c1 [hex]`, `-c2 [hex]` | Atalhos para `--color1` e `--color2` | — |
-| `--quantized, -q [1-5]` | Quantização de cores (`1`=suave até `5`=agressivo; sem arg=`2`) | desligado (24-bit) |
+| --- | --- | --- |
+| `-m [0-15]` | Modo de shader procedural (`0..15`) | `0` |
+| `-s [0.001-10]` | Velocidade da animação | `2.0` |
+| `-f [0.001-10]` | Frequência espacial das ondas/cores | `3.0` |
+| `-d [seg]` | Duração total em segundos (`0` = infinito) | `0` |
+| `-max-lines, -mxl [n]` | Limite de linhas antes de ativar fallback para stream | `10000` |
+| `-A [graus]` | Ângulo de rotação do gradiente (`0–360`) | desligado |
+| `-p, -P [seed]` | Seed fixa para saída determinística | aleatória |
+| `-S` | Modo estático (renderiza apenas 1 quadro) | desligado |
+| `-c [largura]` | Força largura de referência do gradiente | automática |
+| `-o [0-1]` | Suavidade / opacidade radial de borda | `0.0` |
+| `-O [0-1]` | Fading vertical (topo/base) | desligado |
+| `-F [fps]` | Taxa de quadros por segundo (`1–360`) | `60` |
+| `-j [threads]` | Força nº de threads (`1–64`) | automático |
+| `-L` | Modo stream (incremental para pipes contínuos) | desligado |
+| `-e, --effect [nome]` | Efeito de revelação inicial (14 opções) | desligado |
+| `-R, --random-effect` | Seleciona um efeito de revelação aleatório | desligado |
+| `-wr, --always-reveal` | Mantém a revelação em ciclo contínuo (com `-R`, alterna efeitos) | desligado |
+| `--fo [0-1]` | Modo fosco (reduz saturação / vivacidade) | desligado |
+| `--preset [nome]` | Aplica um dos 31 presets temáticos | — |
+| `--color1, -c1 [hex]` | Cor inicial do gradiente (`#RRGGBB`) | — |
+| `--color2, -c2 [hex]` | Cor final do gradiente (`#RRGGBB`) | — |
+| `--quantized, -q [1-5]` | Quantização de cores (`1` suave .. `5` retrô; sem arg = `2`) | desligado |
 | `-2, --256` | Força paleta ANSI de 256 cores | automático |
 | `-b, --basic` | Força paleta ANSI básica de 16 cores | automático |
-| `--no-ansi` | Desativa cores ANSI na saída | desligado |
-| `--spin` | Gera apenas códigos ANSI puros (para scripts) | desligado |
-| `--lang [código]` | Força o idioma (`pt`, `en`) | automático |
-| `-v, --version` | Mostra a versão do Termprism | — |
-| `-h, --help` | Exibe este painel de ajuda interativo | — |
+| `--no-ansi` | Desativa escapes ANSI (saída em texto limpo) | desligado |
+| `--spin` | Gera paleta ANSI bruta contínua para scripts | desligado |
+| `--lang [pt\|en]` | Força idioma das mensagens e ajuda | automático |
+| `-v, --version` | Exibe a versão instalada | — |
+| `-h, --help` | Exibe ajuda completa | — |
+
+> 🌐 **[Experimente todos os shaders, presets e efeitos ao vivo no Simulador Web →](https://termprism.web.app/simulador.html)**
+
 </details>
 
-<div align="center">
-  <img src="./assets/gifs/5.gif" alt="Demonstração das opções de linha de comando" width="720">
-</div>
+---
+
+## 🌐 Idiomas Suportados
+
+Detectado automaticamente pelo ambiente ou forçado via `--lang`:
+
+| Código | Idioma | Exemplo |
+| :---: | --- | --- |
+| `pt` | Português | `tprism --lang pt -h` |
+| `en` | English | `tprism --lang en -h` |
 
 ---
 
-## 🎨 Presets
+## 🧩 Termprism como Biblioteca C (`termprism.h`)
 
-<details>
-<summary>Ver Tabela</summary>
-
-Os presets definem um **modo de animação**, **paleta de cores** e **ângulo** específicos.  
-Presets marcados com ★ usam gradiente fixo entre duas cores exatas (sem paleta senoidal).
-
-| Preset | Modo | Paleta | Ângulo |
-|---|---|---|---|
-| cyberpunk | 0 (horizontal) | Arco-íris tradicional | 45° |
-| retro | 4 (ondas) | Tons quentes vermelho/laranja | — |
-| matrix ★ | 10 (matrix) | Verde com scanlines | 90° |
-| sunset ★ | 1 (sunset) | Tons quentes pôr-do-sol | — |
-| vaporwave | 3 (vertical) | Rosa/roxo suave | — |
-| ocean | 6 (plasma) | Azul/verde oceânico | 50° |
-| forest ★ | 2 (fase) | Verde floresta | — |
-| blood ★ | 8 (vinheta V) | Vermelho intenso | — |
-| hacker ★ | 0 (horizontal) | Verde terminal clássico | — |
-| synthwave | 3 (vertical) | Roxo/rosa neon | — |
-| dracula ★ | 1 (sunset) | Roxo escuro / rosa neon | — |
-| aurora | 5 (radial) | Verde e azul claro | — |
-| neon_tokyo | 4 (ondas) | Rosa e roxo vibrante | — |
-| lava ★ | 8 (vinheta V) | Vermelho escuro → laranja | — |
-| ice ★ | 11 (pulse) | Azul e ciano gelado | — |
-| fire ★ | 3 (vertical) | Vermelho → laranja | 120° |
-| galaxy | 5 (radial) | Roxo e azul espacial | — |
-| toxic ★ | 10 (matrix) | Verde radioativo | 90° |
-| midnight ★ | 0 (horizontal) | Azul noturno escuro | 40° |
-| rose ★ | 1 (sunset) | Tons de rosa e avermelhado | — |
-| vapor2 | 6 (plasma) | Pastéis de azul e rosa | 50° |
-| wormhole | 12 (tunnel) | Azul/roxo em profundidade | — |
-| vortex | 12 (tunnel) | Rosa/roxo girando | — |
-| diamond | 13 (diamante) | Ciano/verde em losango | — |
-| prism | 13 (diamante) | Losangos simétricos | — |
-| chaos ★ | 14 (turbulência) | Turbulência fria (azul/ciano) | — |
-| acid ★ | 14 (turbulência) | Verde tóxico rápido | — |
-| nebula ★ | 14 (turbulência) | Turbulência galáctica (violeta/ciano) | — |
-| radar ★ | 15 (scan line) | Verde tipo radar | — |
-| scanner ★ | 15 (scan line) | Azul com ângulo | 45° |
-| crt ★ | 15 (scan line) | Amarelo/âmbar retro CRT | — |
-</details>
-
-<div align="center">
-  <img src="./assets/gifs/4.gif" alt="Presets temáticos do Termprism em ação" width="720">
-</div>
-
----
-
-## 🌐 Idiomas suportados
-
-Use o **código de dois caracteres** com `--lang`.  
-**Exemplo:** `tprism --lang pt` (português), `tprism --lang en` (inglês).
-
-| Código | Idioma |
-|:---|:---|
-| `pt` | Português |
-| `en` | Inglês |
-
-> O idioma é detectado automaticamente; `--lang` força um específico (`pt` ou `en`).
-
----
-
-## 🏗️ Termprism como biblioteca
+Inclua `"termprism.h"`, inicialize a tabela trigonométrica com `termprism_init_lut()` e conecte seus callbacks em `RenderDriver`:
 
 ```c
 #include "termprism.h"
+
+TermprismContext ctx;
+termprism_init_lut();
+termprism_context_init(&ctx);
+
+struct termprism_options opts = {0};
+shaders_ctx_set_preset("cyberpunk", &opts, &ctx);
 
 RenderDriver driver = {
     .set_color   = my_set_color,
     .reset_color = my_reset_color,
     .put_char    = my_put_char,
-    .ctx         = my_context
+    .ctx         = my_context,
+    .color_mode  = COLOR_TRUE
 };
 
-termprism_render_line(L"Hello", 5, y_fixed, phase, mode, cx, cy, max_dist, &driver);
+int32_t cx = 8 << FIXED_SHIFT;
+termprism_ctx_render_line(&ctx, L"Hello, Termprism!", 17, 0, 0, opts.anim_mode, cx, 0, cx, &driver);
 ```
 
-Documentação completa de arquitetura e desenvolvimento em [CONTRIBUTING.md](./CONTRIBUTING.md#1-arquitetura-do-termprism).
-
----
-
-## 🔗 Links
-
-- ⭐ **Repositório** no [GitHub](https://github.com/inrryoff/Termprism)
-- 👨🏻‍💻 **GitHub**: [@inrryoff](https://github.com/inrryoff)
-- 👨🏻‍💻 **Telegram**: [@inrryoff](https://t.me/inrryoff)
+📚 **[Veja o guia completo de compilação, `RevealEngine` e referência de todas as funções de `termprism.h` →](./CONTRIBUTING.md#2-usando-o-termprism-como-biblioteca-c-termprismh)**
 
 ---
 
 ## 📖 A História do Termprism
 
-O Termprism nasceu de uma frustração específica, não de uma vontade de "fazer um lolcat melhor".
+O Termprism nasceu de uma frustração real: usar um banner ASCII de 5 linhas na abertura do shell levava cerca de **25 segundos** com ferramentas tradicionais baseadas em renderização linha a linha — cinco operações sequenciais que multiplicavam o atraso a cada linha do banner.
 
-Eu uso um banner de boas-vindas no meu terminal — um ASCII art de 5 linhas. Com o lolcat e as ferramentas que eu testava na época, esse banner era renderizado **linha por linha**: cada linha aparecia individualmente, uma atrás da outra, como se o terminal estivesse digitando em câmera lenta. Um frame de 5 linhas multiplicava o tempo por 5. O resultado? **25 segundos para abrir o meu próprio terminal.**
+A solução não era acelerar mais um colorizador sequencial, e sim construir uma **engine procedural de quadros completos** do zero em C puro, diretamente no **Termux (Android)**.
 
-Tentei várias alternativas — versões do lolcat em Go, Rust, C. Todas mais rápidas que o original em Ruby, sim, mas nenhuma resolvia o problema raiz: o rendering **line-by-line** e a falta de controle real sobre a animação. Um script em Python que encontrei reduziu para 15 segundos. Melhor, mas ainda inaceitável. Eu queria abrir o terminal e ver o banner inteiro animado em **5 segundos limpos** — não uma linha por vez.
+### Por que C puro e Ponto Fixo Q16.16?
 
-Foi aí que percebi: nenhuma dessas ferramentas foi projetada para o que eu precisava. Elas são colorizers — pegam texto e jogam cor em cima. O problema que eu tinha exigia outra coisa: uma **engine de renderização procedural para terminal**, capaz de calcular e exibir um frame completo de uma vez.
-
-Então decidi construir isso do zero, em C puro, desenvolvido no **Termux** (Android) — o que diz bastante sobre as restrições que eu tinha e as que o projeto precisava respeitar.
-
-<div align="center">
-  <img src="./assets/gifs/6.gif" alt="Termprism rodando no Termux — onde tudo começou" width="720">
-</div>
+- **Zero dependências externas:** apenas libc e POSIX/Win32 nativos.
+- **Determinismo absoluto sem FPU:** cada seno, distância euclidiana e interpolação RGB em `src/` usa inteiros Q16.16 (`65536 = 1.0`), produzindo exatamente o mesmo resultado em ARM, x86, Windows e WebAssembly.
 
 ---
 
-### Por que C puro?
+## 🔗 Links
 
-Sem dependências externas, zero overhead de runtime, portável para qualquer plataforma que tenha um compilador. Eu não tinha experiência prévia em C quando comecei — tive que aprender a linguagem enquanto construía o projeto. Foi um investimento real de tempo e dedicação.
-
-A escolha de **aritmética de ponto fixo Q16.16** (sem `float` ou `double` em nenhum shader) garante comportamento consistente em qualquer plataforma — incluindo ambientes sem FPU dedicada, como alguns contextos WASM.
+- 🌐 **Site, Simulador & Galeria:** [termprism.web.app](https://termprism.web.app) · [Simulador](https://termprism.web.app/simulador.html) · [Galeria](https://termprism.web.app/galeria.html) · [Arquitetura](https://termprism.web.app/arquitetura.html) · [Instalar](https://termprism.web.app/instalar.html)
+- ⭐ **Repositório GitHub:** [inrryoff/Termprism](https://github.com/inrryoff/Termprism)
+- 🤝 **Guia de Contribuição & API C:** [CONTRIBUTING.md](./CONTRIBUTING.md)
+- 📋 **Histórico de Versões:** [CHANGELOG.md](./CHANGELOG.md)
+- 👨🏻‍💻 **Autor:** [@inrryoff](https://github.com/inrryoff) · [Telegram](https://t.me/inrryoff)
 
 ---
 
 ## 📄 Licença
 
-Este projeto está licenciado sob a **GNU General Public License v3.0 (GPLv3)** — veja o arquivo [LICENSE](./LICENSE) para mais detalhes.
+Este projeto é distribuído sob a licença **GNU General Public License v3.0 (GPLv3)** — consulte [LICENSE](./LICENSE).
 
 <div align="center">
-  <sub>Feito com ☕ e C, no ritmo do terminal.</sub>
+  <sub>Feito com ☕ e C puro, no ritmo do terminal.</sub>
   <br>
   <sub>© 2026-presente, inrryoff</sub>
 </div>

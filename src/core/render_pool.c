@@ -607,57 +607,63 @@ void termprism_dispatch_pool_slices(RenderPool *pool, int active_slices) {
 #endif
 }
 
+static bool pool_slices_have_oom(const RenderPool *pool, int active_slices) {
+    for (int t = 0; t < active_slices; t++) {
+        if (pool->slices[t].out.oom) return true;
+    }
+    return false;
+}
+
+#ifndef _WIN32
+static bool flush_slices_writev(const RenderPool *pool, int active_slices,
+                                const char *header, size_t header_len,
+                                const char *footer, size_t footer_len) {
+    struct iovec iov[MAX_RENDER_THREADS + 2];
+    int iovcnt = 0;
+    if (header_len > 0) {
+        iov[iovcnt++] = (struct iovec){(void *)(uintptr_t)header, header_len};
+    }
+    for (int t = 0; t < active_slices; t++) {
+        if (pool->slices[t].out.len > 0) {
+            iov[iovcnt++] = (struct iovec){pool->slices[t].out.data, pool->slices[t].out.len};
+        }
+    }
+    if (footer_len > 0) {
+        iov[iovcnt++] = (struct iovec){(void *)(uintptr_t)footer, footer_len};
+    }
+    return (iovcnt == 0) || writev_all_fd(STDOUT_FILENO, iov, iovcnt);
+}
+#else
+static bool flush_slices_win32(const RenderPool *pool, int active_slices,
+                               const char *header, size_t header_len,
+                               const char *footer, size_t footer_len) {
+    if (header_len > 0 && !termprism_write_all_fd(STDOUT_FILENO, header, header_len)) return false;
+    for (int t = 0; t < active_slices; t++) {
+        if (pool->slices[t].out.len > 0 &&
+            !termprism_write_all_fd(STDOUT_FILENO, pool->slices[t].out.data, pool->slices[t].out.len)) {
+            return false;
+        }
+    }
+    return (footer_len == 0) || termprism_write_all_fd(STDOUT_FILENO, footer, footer_len);
+}
+#endif
+
 bool termprism_flush_pool_slices(const RenderPool *pool, int active_slices,
                                  const char *header, size_t header_len,
                                  const char *footer, size_t footer_len,
                                  int *err_code) {
-    for (int t = 0; t < active_slices; t++) {
-        if (pool->slices[t].out.oom) {
-            *err_code = 6;
-            return false;
-        }
+    if (pool_slices_have_oom(pool, active_slices)) {
+        *err_code = 6;
+        return false;
     }
-
 #ifndef _WIN32
-    struct iovec iov[MAX_RENDER_THREADS + 2];
-    int iovcnt = 0;
-    if (header_len > 0) {
-        iov[iovcnt].iov_base = (void *)(uintptr_t)header;
-        iov[iovcnt].iov_len = header_len;
-        iovcnt++;
-    }
-    for (int t = 0; t < active_slices; t++) {
-        if (pool->slices[t].out.len > 0) {
-            iov[iovcnt].iov_base = pool->slices[t].out.data;
-            iov[iovcnt].iov_len = pool->slices[t].out.len;
-            iovcnt++;
-        }
-    }
-    if (footer_len > 0) {
-        iov[iovcnt].iov_base = (void *)(uintptr_t)footer;
-        iov[iovcnt].iov_len = footer_len;
-        iovcnt++;
-    }
-    if (iovcnt > 0 && !writev_all_fd(STDOUT_FILENO, iov, iovcnt)) {
-        *err_code = 1;
-        return false;
-    }
+    bool ok = flush_slices_writev(pool, active_slices, header, header_len, footer, footer_len);
 #else
-    if (header_len > 0 && !termprism_write_all_fd(STDOUT_FILENO, header, header_len)) {
-        *err_code = 1;
-        return false;
-    }
-    for (int t = 0; t < active_slices; t++) {
-        if (pool->slices[t].out.len > 0 &&
-            !termprism_write_all_fd(STDOUT_FILENO, pool->slices[t].out.data, pool->slices[t].out.len)) {
-            *err_code = 1;
-            return false;
-        }
-    }
-    if (footer_len > 0 && !termprism_write_all_fd(STDOUT_FILENO, footer, footer_len)) {
-        *err_code = 1;
-        return false;
-    }
+    bool ok = flush_slices_win32(pool, active_slices, header, header_len, footer, footer_len);
 #endif
+    if (!ok) {
+        *err_code = 1;
+        return false;
+    }
     return true;
 }

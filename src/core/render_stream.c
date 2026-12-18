@@ -134,15 +134,124 @@ static int process_stream_batch(RenderPool *pool, WorkerArg args[MAX_RENDER_THRE
     return 0;
 }
 
+static int flush_preloaded_stream(RenderPool *pool, WorkerArg *args,
+                                  const struct termprism_options *opts, Content *content_ptr,
+                                  int cpu_cap, int *line_count, int32_t *phase) {
+    if (content_ptr->count <= 0) return 0;
+    size_t pre_chars = 0;
+    for (int i = 0; i < content_ptr->count; i++) {
+        pre_chars += content_ptr->line_lens[i];
+    }
+    int rc = process_stream_batch(pool, args, opts, content_ptr, cpu_cap, line_count, phase, pre_chars);
+    content_ptr->count = 0;
+    return rc;
+}
+
+static int fill_stream_raw_buffer(uint8_t *raw, size_t raw_cap, size_t carry,
+                                  size_t *out_bytes_read, bool *eof) {
+    size_t bytes_read = 0;
+    bool skip_read = (carry >= raw_cap) || (carry > 0 && memchr(raw, '\n', carry) != NULL);
+    while (!skip_read && carry + bytes_read < raw_cap) {
+#ifdef _WIN32
+        int n = _read(_fileno(stdin), raw + carry + bytes_read,
+                      (unsigned int)(raw_cap - (carry + bytes_read)));
+#else
+        ssize_t n = read(STDIN_FILENO, raw + carry + bytes_read,
+                         raw_cap - (carry + bytes_read));
+#endif
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            *eof = true;
+            *out_bytes_read = bytes_read;
+            return 1;
+        }
+        if (n == 0) {
+            *eof = true;
+            break;
+        }
+        bytes_read += (size_t)n;
+#ifndef _WIN32
+        if (carry + bytes_read >= raw_cap) break;
+        struct pollfd pfd = {STDIN_FILENO, POLLIN, 0};
+        if (poll(&pfd, 1, 0) <= 0 || !(pfd.revents & POLLIN)) break;
+#else
+        break;
+#endif
+    }
+    *out_bytes_read = bytes_read;
+    return 0;
+}
+
+static size_t find_stream_decode_end(const uint8_t *raw, size_t total, size_t raw_cap,
+                                     bool eof, bool *has_trailing_partial, size_t *carry) {
+    *has_trailing_partial = false;
+    if (eof) return total;
+    size_t i = total;
+    while (i > 0 && raw[i - 1] != '\n') i--;
+    if (i > 0) return i;
+    if (total < raw_cap) {
+        *carry = total;
+        return 0;
+    }
+    *has_trailing_partial = true;
+    return total;
+}
+
+static bool commit_stream_tail_line(TermprismDecodeState *dec, Content *batch, StreamCommitCtx *sctx) {
+    if (dec->cur_len == 0) return true;
+    if (!termprism_ensure_input_pool(batch, &dec->pool_cap, dec->pool_used, 1) ||
+        !ensure_stream_line_slots(batch, &sctx->line_cap, batch->count + 1)) {
+        return false;
+    }
+    batch->pool[dec->pool_used++] = L'\0';
+    batch->line_lens[batch->count] = dec->cur_len;
+    batch->lines[batch->count++] = (wchar_t *)(uintptr_t)dec->line_start;
+    sctx->batch_chars += dec->cur_len;
+    dec->line_start = dec->pool_used;
+    dec->cur_len = 0;
+    return true;
+}
+
+static size_t take_pending_carry(Content *content_ptr, uint8_t *raw) {
+    if (!content_ptr->pending_bytes || content_ptr->pending_len == 0) return 0;
+    size_t carry = content_ptr->pending_len;
+    memcpy(raw, content_ptr->pending_bytes, carry);
+    free(content_ptr->pending_bytes);
+    content_ptr->pending_bytes = NULL;
+    content_ptr->pending_len = 0;
+    return carry;
+}
+
+static bool alloc_stream_buffers(size_t pending_len, size_t *out_raw_cap, uint8_t **out_raw,
+                                 Content *batch, int *out_line_cap, size_t *out_pool_cap) {
+    size_t raw_cap = (pending_len > 65536U) ? pending_len : 65536U;
+    uint8_t *raw = malloc(raw_cap + 16U);
+    int batch_line_cap = 1024;
+    size_t batch_pool_cap = 65536U;
+    batch->lines = malloc((size_t)batch_line_cap * sizeof(wchar_t *));
+    batch->line_lens = malloc((size_t)batch_line_cap * sizeof(size_t));
+    batch->pool = malloc(batch_pool_cap * sizeof(wchar_t));
+    if (!raw || !batch->lines || !batch->line_lens || !batch->pool) {
+        free(raw);
+        free(batch->lines);
+        free(batch->line_lens);
+        free(batch->pool);
+        return false;
+    }
+    *out_raw_cap = raw_cap;
+    *out_raw = raw;
+    *out_line_cap = batch_line_cap;
+    *out_pool_cap = batch_pool_cap;
+    return true;
+}
+
 int run_stream_mode(const struct termprism_options *opts, Content *content_ptr) {
     bool use_ansi = (opts->color_mode != COLOR_NONE);
     termprism_set_tty_escapes_active(use_ansi);
     bool utf8_fast = termprism_detect_utf8_locale();
     termprism_set_utf8_fast_active(utf8_fast);
 
-    if (use_ansi) {
-        if (!termprism_write_all_fd(STDOUT_FILENO, "\033[?7l\033[?25l", 11)) return 1;
-    }
+    if (use_ansi && !termprism_write_all_fd(STDOUT_FILENO, "\033[?7l\033[?25l", 11)) return 1;
 
     int cpu_cap = termprism_detect_cpu_threads();
     RenderPool pool;
@@ -154,51 +263,23 @@ int run_stream_mode(const struct termprism_options *opts, Content *content_ptr) 
 
     int line_count = 0;
     int32_t phase = opts->phase_fixed;
-    int exit_status = 0;
-
-    if (content_ptr->count > 0) {
-        size_t pre_chars = 0;
-        for (int i = 0; i < content_ptr->count; i++) {
-            pre_chars += content_ptr->line_lens[i];
-        }
-        exit_status = process_stream_batch(&pool, args, opts, content_ptr, cpu_cap, &line_count, &phase, pre_chars);
-        content_ptr->count = 0;
-        if (exit_status != 0) {
-            termprism_destroy_render_pool(&pool);
-            return exit_status;
-        }
-    }
-
-    size_t raw_cap = 65536;
-    if (content_ptr->pending_len > raw_cap) {
-        raw_cap = content_ptr->pending_len;
-    }
-    const size_t raw_pad = 16;
-    uint8_t *raw = malloc(raw_cap + raw_pad);
-    if (!raw) {
+    int exit_status = flush_preloaded_stream(&pool, args, opts, content_ptr, cpu_cap, &line_count, &phase);
+    if (exit_status != 0) {
         termprism_destroy_render_pool(&pool);
-        fprintf(stderr, "%s", MSG(MSG_ERR_MEMORY_ALLOC));
-        return 6;
+        return exit_status;
     }
 
+    size_t raw_cap = 0, batch_pool_cap = 0;
+    int batch_line_cap = 0;
+    uint8_t *raw = NULL;
     Content batch = {0};
-    int batch_line_cap = 1024;
-    batch.lines = malloc((size_t)batch_line_cap * sizeof(wchar_t *));
-    batch.line_lens = malloc((size_t)batch_line_cap * sizeof(size_t));
-    size_t batch_pool_cap = 65536;
-    batch.pool = malloc(batch_pool_cap * sizeof(wchar_t));
-    if (!batch.lines || !batch.line_lens || !batch.pool) {
-        free(raw);
-        free(batch.lines);
-        free(batch.line_lens);
-        free(batch.pool);
+    if (!alloc_stream_buffers(content_ptr->pending_len, &raw_cap, &raw, &batch, &batch_line_cap, &batch_pool_cap)) {
         termprism_destroy_render_pool(&pool);
         fprintf(stderr, "%s", MSG(MSG_ERR_MEMORY_ALLOC));
         return 6;
     }
 
-    TermprismDecodeState dec;
-    memset(&dec, 0, sizeof(dec));
+    TermprismDecodeState dec = {0};
     StreamCommitCtx sctx = {batch_line_cap, 0, &dec};
     dec.content = &batch;
     dec.pool_cap = batch_pool_cap;
@@ -206,69 +287,19 @@ int run_stream_mode(const struct termprism_options *opts, Content *content_ptr) 
     dec.commit_line = stream_commit_line_cb;
     dec.commit_ctx = &sctx;
 
-    size_t carry = 0;
-    if (content_ptr->pending_bytes && content_ptr->pending_len > 0) {
-        memcpy(raw, content_ptr->pending_bytes, content_ptr->pending_len);
-        carry = content_ptr->pending_len;
-        free(content_ptr->pending_bytes);
-        content_ptr->pending_bytes = NULL;
-        content_ptr->pending_len = 0;
-    }
+    size_t carry = take_pending_carry(content_ptr, raw);
     bool eof = false;
 
     while (!eof) {
         size_t bytes_read = 0;
-        bool skip_read = (carry >= raw_cap) || (carry > 0 && memchr(raw, '\n', carry) != NULL);
-        while (!skip_read && carry + bytes_read < raw_cap) {
-#ifdef _WIN32
-            int n = _read(_fileno(stdin), raw + carry + bytes_read,
-                          (unsigned int)(raw_cap - (carry + bytes_read)));
-#else
-            ssize_t n = read(STDIN_FILENO, raw + carry + bytes_read,
-                             raw_cap - (carry + bytes_read));
-#endif
-            if (n < 0) {
-                if (errno == EINTR) continue;
-                exit_status = 1;
-                eof = true;
-                break;
-            }
-            if (n == 0) {
-                eof = true;
-                break;
-            }
-            bytes_read += (size_t)n;
-#ifndef _WIN32
-            if (carry + bytes_read >= raw_cap) break;
-            struct pollfd pfd = {STDIN_FILENO, POLLIN, 0};
-            if (poll(&pfd, 1, 0) <= 0 || !(pfd.revents & POLLIN)) {
-                break;
-            }
-#else
-            break;
-#endif
-        }
-
+        exit_status = fill_stream_raw_buffer(raw, raw_cap, carry, &bytes_read, &eof);
         if (exit_status != 0) break;
 
         size_t total = carry + bytes_read;
         carry = 0;
-        size_t decode_end = total;
         bool has_trailing_partial = false;
-        if (!eof) {
-            size_t i = total;
-            while (i > 0 && raw[i - 1] != '\n') {
-                i--;
-            }
-            if (i > 0) {
-                decode_end = i;
-            } else if (total < raw_cap) {
-                carry = total;
-                continue;
-            } else {
-                has_trailing_partial = true;
-            }
-        }
+        size_t decode_end = find_stream_decode_end(raw, total, raw_cap, eof, &has_trailing_partial, &carry);
+        if (decode_end == 0 && !eof) continue;
 
         sctx.batch_chars = 0;
         batch.count = 0;
@@ -277,34 +308,16 @@ int run_stream_mode(const struct termprism_options *opts, Content *content_ptr) 
         dec.cur_len = 0;
 
         size_t pos = termprism_decode_block(&dec, raw, decode_end, has_trailing_partial);
-        if (dec.oom) {
+        if (dec.oom || !commit_stream_tail_line(&dec, &batch, &sctx)) {
             exit_status = 6;
             break;
         }
-
-        if (dec.cur_len > 0) {
-            if (!termprism_ensure_input_pool(&batch, &dec.pool_cap, dec.pool_used, 1) ||
-                !ensure_stream_line_slots(&batch, &sctx.line_cap, batch.count + 1)) {
-                exit_status = 6;
-                break;
-            }
-            batch.pool[dec.pool_used++] = L'\0';
-            batch.line_lens[batch.count] = dec.cur_len;
-            batch.lines[batch.count++] = (wchar_t *)(uintptr_t)dec.line_start;
-            sctx.batch_chars += dec.cur_len;
-            dec.line_start = dec.pool_used;
-            dec.cur_len = 0;
-        }
-
         if (pos < total) {
             carry = total - pos;
             memmove(raw, raw + pos, carry);
         }
-
         if (batch.count > 0) {
-            for (int i = 0; i < batch.count; i++) {
-                batch.lines[i] = batch.pool + (uintptr_t)batch.lines[i];
-            }
+            for (int i = 0; i < batch.count; i++) batch.lines[i] = batch.pool + (uintptr_t)batch.lines[i];
             exit_status = process_stream_batch(&pool, args, opts, &batch, cpu_cap, &line_count, &phase, sctx.batch_chars);
             if (exit_status != 0) break;
         }

@@ -1,0 +1,87 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'inrryoff@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isValidGalleryItem(data) {
+      return data.keys().hasAll([
+        'title', 'description', 'category', 'mediaType',
+        'imageUrl', 'storagePath', 'cliCommand',
+        'ownerId', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'title', 'description', 'category', 'mediaType',
+        'imageUrl', 'storagePath', 'cliCommand',
+        'ownerId', 'createdAt', 'updatedAt'
+      ])
+      && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+      && data.description is string && data.description.size() <= 400
+      && data.category in ['showcase', 'preset', 'reveal', 'mode', 'community']
+      && data.mediaType in ['image', 'gif']
+      && data.imageUrl is string && data.imageUrl.size() >= 8 && data.imageUrl.size() <= 1000
+      && data.imageUrl.matches('^https://.+')
+      && data.storagePath is string && data.storagePath.size() <= 300
+      && data.cliCommand is string && data.cliCommand.size() <= 240
+      && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    match /test/connection {
+      allow get: if true;
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid;
+      allow list, write: if false;
+    }
+
+    match /gallery_items/{itemId} {
+      allow get, list: if true;
+
+      allow create: if isAdmin()
+        && isValidId(itemId)
+        && isValidGalleryItem(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(itemId)
+        && isValidGalleryItem(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'category', 'cliCommand', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+  }
+}

@@ -337,48 +337,51 @@ static void init_scattered_schedule(RevealEngine *eng) {
     eng->duration_ms = max_end;
 }
 
-static void init_burn_schedule(RevealEngine *eng) {
-    uint32_t rng = eng->rng_seed ^ 0x4255524EU;
-    int fx[3];
-    int fy[3];
-    int w = (eng->max_w > 0) ? eng->max_w : 1;
-    int h = (eng->rows > 0) ? eng->rows : 1;
+static uint32_t burn_min_dist(size_t x, int y, const int fx[3], const int fy[3]) {
+    uint32_t best = UINT32_MAX;
     for (int k = 0; k < 3; k++) {
-        fx[k] = (int)(xorshift32(&rng) % (uint32_t)w);
-        fy[k] = (h / 2) + (int)(xorshift32(&rng) % (uint32_t)(h - (h / 2) > 0 ? h - (h / 2) : 1));
+        uint32_t adx = (uint32_t)((int)x > fx[k] ? (int)x - fx[k] : fx[k] - (int)x);
+        uint32_t ady = (uint32_t)(y > fy[k] ? y - fy[k] : fy[k] - y);
+        uint32_t d = adx + ady * 2U;
+        if (d < best) best = d;
     }
+    return best;
+}
+
+static uint32_t burn_find_max_dist(const RevealEngine *eng, const int fx[3], const int fy[3]) {
     uint32_t max_dist = 1U;
     for (int y = 0; y < eng->rows; y++) {
         size_t len = eng->row_lens[y];
         for (size_t x = 0; x < len; x++) {
-            RevealCell *c = &eng->cells[eng->row_offsets[y] + x];
+            const RevealCell *c = &eng->cells[eng->row_offsets[y] + x];
             if (!c->is_visible) continue;
-            uint32_t best = UINT32_MAX;
-            for (int k = 0; k < 3; k++) {
-                uint32_t adx = (uint32_t)((int)x > fx[k] ? (int)x - fx[k] : fx[k] - (int)x);
-                uint32_t ady = (uint32_t)(y > fy[k] ? y - fy[k] : fy[k] - y);
-                uint32_t d = adx + ady * 2U;
-                if (d < best) best = d;
-            }
+            uint32_t best = burn_min_dist(x, y, fx, fy);
             if (best > max_dist) max_dist = best;
         }
     }
+    return max_dist;
+}
 
+static void init_burn_schedule(RevealEngine *eng) {
+    uint32_t rng = eng->rng_seed ^ 0x4255524EU;
+    int fx[3], fy[3];
+    int w = (eng->max_w > 0) ? eng->max_w : 1;
+    int h = (eng->rows > 0) ? eng->rows : 1;
+    uint32_t y_span = (uint32_t)((h - (h / 2) > 0) ? (h - (h / 2)) : 1);
+    for (int k = 0; k < 3; k++) {
+        fx[k] = (int)(xorshift32(&rng) % (uint32_t)w);
+        fy[k] = (h / 2) + (int)(xorshift32(&rng) % y_span);
+    }
+
+    uint32_t max_dist = burn_find_max_dist(eng, fx, fy);
     uint32_t max_end = 0U;
     for (int y = 0; y < eng->rows; y++) {
         size_t len = eng->row_lens[y];
         for (size_t x = 0; x < len; x++) {
             RevealCell *c = &eng->cells[eng->row_offsets[y] + x];
             if (!c->is_visible) continue;
-            uint32_t best = UINT32_MAX;
-            for (int k = 0; k < 3; k++) {
-                uint32_t adx = (uint32_t)((int)x > fx[k] ? (int)x - fx[k] : fx[k] - (int)x);
-                uint32_t ady = (uint32_t)(y > fy[k] ? y - fy[k] : fy[k] - y);
-                uint32_t d = adx + ady * 2U;
-                if (d < best) best = d;
-            }
-            uint32_t noise = c->seed & 0x7FU;
-            uint32_t start = (uint32_t)(((uint64_t)best * 1200ULL) / (uint64_t)max_dist) + noise;
+            uint32_t best = burn_min_dist(x, y, fx, fy);
+            uint32_t start = (uint32_t)(((uint64_t)best * 1200ULL) / (uint64_t)max_dist) + (c->seed & 0x7FU);
             c->start_ms = start;
             c->settle_ms = start + 520U;
             if (c->settle_ms + 360U > max_end) max_end = c->settle_ms + 360U;
@@ -574,22 +577,7 @@ static const RevealInitFn g_init_fns[REVEAL_EFFECT_COUNT] = {
     [REVEAL_VHSTAPE]   = init_vhstape_schedule
 };
 
-bool reveal_engine_init(RevealEngine *eng, const Content *content,
-                        RevealEffectType effect, uint32_t seed,
-                        int32_t angle_fixed, bool unicode_glyphs) {
-    if (!eng || !content || effect <= REVEAL_NONE || effect >= REVEAL_EFFECT_COUNT) return false;
-    memset(eng, 0, sizeof(*eng));
-    eng->effect = effect;
-    eng->rows = content->count;
-    eng->rng_seed = (seed != 0U) ? seed : 0x9E3779B9U;
-    eng->angle_fixed = angle_fixed;
-    eng->unicode_glyphs = unicode_glyphs;
-
-    if (eng->rows <= 0) {
-        eng->completed = true;
-        return true;
-    }
-
+static bool reveal_measure_grid(RevealEngine *eng, const Content *content) {
     size_t total = 0;
     int max_w = 0;
     for (int y = 0; y < eng->rows; y++) {
@@ -600,22 +588,24 @@ bool reveal_engine_init(RevealEngine *eng, const Content *content,
     }
     eng->total_cells = total;
     eng->max_w = max_w;
+    return true;
+}
 
-    if (total == 0) {
-        eng->completed = true;
-        return true;
-    }
-
+static bool reveal_alloc_grid(RevealEngine *eng) {
+    size_t col_cap = (size_t)(eng->max_w > 0 ? eng->max_w : 1);
     eng->row_offsets = calloc((size_t)eng->rows, sizeof(size_t));
     eng->row_lens = calloc((size_t)eng->rows, sizeof(size_t));
-    eng->cells = calloc(total, sizeof(RevealCell));
-    eng->cols = calloc((size_t)(max_w > 0 ? max_w : 1), sizeof(RevealCol));
+    eng->cells = calloc(eng->total_cells, sizeof(RevealCell));
+    eng->cols = calloc(col_cap, sizeof(RevealCol));
     eng->row_meta = calloc((size_t)eng->rows, sizeof(RevealRow));
     if (!eng->row_offsets || !eng->row_lens || !eng->cells || !eng->cols || !eng->row_meta) {
         reveal_engine_free(eng);
         return false;
     }
+    return true;
+}
 
+static void reveal_populate_grid(RevealEngine *eng, const Content *content) {
     size_t cursor = 0;
     for (int y = 0; y < eng->rows; y++) {
         size_t len = content->line_lens[y];
@@ -628,32 +618,44 @@ bool reveal_engine_init(RevealEngine *eng, const Content *content,
             c->target_ch = ch;
             c->seed = cell_hash(eng->rng_seed, (int)x, y);
             c->is_visible = is_reveal_visible(ch) ? 1U : 0U;
+            c->tint_mode = RTINT_SHADER;
+            c->intensity = 0;
             if (c->is_visible) {
                 eng->visible_cells++;
                 c->state = RCELL_HIDDEN;
                 c->display_ch = L' ';
-                c->tint_mode = RTINT_SHADER;
-                c->intensity = 0;
             } else {
                 c->state = RCELL_SETTLED;
                 c->display_ch = ch;
-                c->tint_mode = RTINT_SHADER;
-                c->intensity = 0;
             }
         }
         cursor += len;
     }
+}
 
+bool reveal_engine_init(RevealEngine *eng, const Content *content,
+                        RevealEffectType effect, uint32_t seed,
+                        int32_t angle_fixed, bool unicode_glyphs) {
+    if (!eng || !content || effect <= REVEAL_NONE || effect >= REVEAL_EFFECT_COUNT) return false;
+    memset(eng, 0, sizeof(*eng));
+    eng->effect = effect;
+    eng->rows = content->count;
+    eng->rng_seed = (seed != 0U) ? seed : 0x9E3779B9U;
+    eng->angle_fixed = angle_fixed;
+    eng->unicode_glyphs = unicode_glyphs;
+
+    if (eng->rows <= 0) { eng->completed = true; return true; }
+    if (!reveal_measure_grid(eng, content)) return false;
+    if (eng->total_cells == 0) { eng->completed = true; return true; }
+    if (!reveal_alloc_grid(eng)) return false;
+
+    reveal_populate_grid(eng, content);
     if (eng->visible_cells == 0) {
         eng->completed = true;
         eng->duration_ms = 0;
         return true;
     }
-
-    if (g_init_fns[effect]) {
-        g_init_fns[effect](eng);
-    }
-
+    if (g_init_fns[effect]) g_init_fns[effect](eng);
     reveal_engine_step(eng, 0);
     return true;
 }
@@ -987,42 +989,46 @@ static void overlay_rain_matrix_particles(RevealEngine *eng, uint32_t t, bool *a
     }
 }
 
+static void overlay_hbeam_row(RevealEngine *eng, int y, uint32_t t, bool *all_done) {
+    const RevealRow *rm = &eng->row_meta[y];
+    if (t < rm->hbeam_start_ms || t > rm->hbeam_start_ms + rm->hbeam_dur_ms) return;
+    *all_done = false;
+    int w = eng->max_w > 0 ? eng->max_w : 1;
+    int pos_x = (int)(((uint64_t)(t - rm->hbeam_start_ms) * (uint64_t)(uint32_t)w) / (uint64_t)rm->hbeam_dur_ms);
+    if (rm->hbeam_dir != 0U) pos_x = (w - 1) - pos_x;
+    for (int d = -2; d <= 0; d++) {
+        int rx = (rm->hbeam_dir == 0U) ? (pos_x + d) : (pos_x - d);
+        if (rx < 0 || (size_t)rx >= eng->row_lens[y]) continue;
+        RevealCell *c = &eng->cells[eng->row_offsets[y] + (size_t)rx];
+        if (!c->is_visible) {
+            c->display_ch = eng->unicode_glyphs ? L'━' : L'-';
+            c->tint_mode = RTINT_BEAM_HEAD;
+            c->intensity = (d == 0) ? 255U : clamp_u8(210 + d * 60);
+        }
+    }
+}
+
+static void overlay_vbeam_col(RevealEngine *eng, int x, uint32_t t, bool *all_done) {
+    const RevealCol *col = &eng->cols[x];
+    if (t < col->start_ms || t > col->start_ms + col->fall_ms) return;
+    *all_done = false;
+    int h = eng->rows > 0 ? eng->rows : 1;
+    int pos_y = (int)(((uint64_t)(t - col->start_ms) * (uint64_t)(uint32_t)h) / (uint64_t)col->fall_ms);
+    for (int d = -1; d <= 0; d++) {
+        int ry = pos_y + d;
+        if (ry < 0 || ry >= eng->rows || (size_t)x >= eng->row_lens[ry]) continue;
+        RevealCell *c = &eng->cells[eng->row_offsets[ry] + (size_t)x];
+        if (!c->is_visible) {
+            c->display_ch = eng->unicode_glyphs ? L'┃' : L'|';
+            c->tint_mode = RTINT_BEAM_HEAD;
+            c->intensity = (d == 0) ? 255U : 170U;
+        }
+    }
+}
+
 static void overlay_beam_particles(RevealEngine *eng, uint32_t t, bool *all_done) {
-    for (int y = 0; y < eng->rows; y++) {
-        RevealRow *rm = &eng->row_meta[y];
-        if (t < rm->hbeam_start_ms || t > rm->hbeam_start_ms + rm->hbeam_dur_ms) continue;
-        *all_done = false;
-        int w = eng->max_w > 0 ? eng->max_w : 1;
-        int pos_x = (int)(((uint64_t)(t - rm->hbeam_start_ms) * (uint64_t)(uint32_t)w) / (uint64_t)rm->hbeam_dur_ms);
-        if (rm->hbeam_dir != 0U) pos_x = (w - 1) - pos_x;
-        for (int d = -2; d <= 0; d++) {
-            int rx = (rm->hbeam_dir == 0U) ? (pos_x + d) : (pos_x - d);
-            if (rx < 0 || (size_t)rx >= eng->row_lens[y]) continue;
-            RevealCell *c = &eng->cells[eng->row_offsets[y] + (size_t)rx];
-            if (!c->is_visible) {
-                c->display_ch = eng->unicode_glyphs ? L'━' : L'-';
-                c->tint_mode = RTINT_BEAM_HEAD;
-                c->intensity = (d == 0) ? 255U : clamp_u8(210 + d * 60);
-            }
-        }
-    }
-    for (int x = 0; x < eng->max_w; x++) {
-        RevealCol *col = &eng->cols[x];
-        if (t < col->start_ms || t > col->start_ms + col->fall_ms) continue;
-        *all_done = false;
-        int h = eng->rows > 0 ? eng->rows : 1;
-        int pos_y = (int)(((uint64_t)(t - col->start_ms) * (uint64_t)(uint32_t)h) / (uint64_t)col->fall_ms);
-        for (int d = -1; d <= 0; d++) {
-            int ry = pos_y + d;
-            if (ry < 0 || ry >= eng->rows || (size_t)x >= eng->row_lens[ry]) continue;
-            RevealCell *c = &eng->cells[eng->row_offsets[ry] + (size_t)x];
-            if (!c->is_visible) {
-                c->display_ch = eng->unicode_glyphs ? L'┃' : L'|';
-                c->tint_mode = RTINT_BEAM_HEAD;
-                c->intensity = (d == 0) ? 255U : 170U;
-            }
-        }
-    }
+    for (int y = 0; y < eng->rows; y++) overlay_hbeam_row(eng, y, t, all_done);
+    for (int x = 0; x < eng->max_w; x++) overlay_vbeam_col(eng, x, t, all_done);
 }
 
 static void overlay_vhs_particles(RevealEngine *eng, uint32_t t, bool *all_done) {
@@ -1083,48 +1089,75 @@ static void tint_rgb_mix(int *r, int *g, int *b, int tr, int tg, int tb, uint8_t
     *b = lerp_chan(*b, tb, intensity);
 }
 
+static void tint_ember_rgb(uint8_t intensity, int *r, int *g, int *b) {
+    if (intensity < 128U) {
+        tint_rgb_mix(r, g, b, 255, 80, 12, (uint8_t)(intensity * 2U));
+        return;
+    }
+    uint8_t k = (uint8_t)((intensity - 128U) * 2U);
+    *r = 255;
+    *g = lerp_chan(95, 240, k);
+    *b = lerp_chan(15, 130, k);
+}
+
+typedef struct {
+    uint8_t thresh;
+    int r_lo, g_lo, b_lo;
+    int r_hi, g_hi, b_hi;
+} RevealTintTarget;
+
+static const RevealTintTarget g_tint_targets[] = {
+    [RTINT_FLASH]       = {255U, 255, 255, 255, 255, 255, 255},
+    [RTINT_WAVE_CREST]  = {180U,  24, 195, 255, 205, 250, 255},
+    [RTINT_BEAM_HEAD]   = {190U,  70, 225, 255, 235, 255, 255},
+    [RTINT_RAIN_DROP]   = {210U,  65, 175, 255, 215, 245, 255},
+    [RTINT_MATRIX_HEAD] = {235U,   0, 255,  95, 210, 255, 210},
+    [RTINT_CIPHER]      = {255U,  80, 255, 175,  80, 255, 175},
+    [RTINT_VHS_GLITCH]  = {190U, 185, 245, 255, 255, 230, 255},
+};
+
 static void apply_reveal_tint(uint8_t tint_mode, uint8_t intensity, int *r, int *g, int *b) {
     if (tint_mode == RTINT_SHADER || intensity == 0U) return;
-    switch (tint_mode) {
-        case RTINT_FLASH:
-            tint_rgb_mix(r, g, b, 255, 255, 255, intensity);
-            break;
-        case RTINT_WAVE_CREST:
-            tint_rgb_mix(r, g, b, (intensity > 180U) ? 205 : 24, (intensity > 180U) ? 250 : 195, 255, intensity);
-            break;
-        case RTINT_BEAM_HEAD:
-            tint_rgb_mix(r, g, b, (intensity > 190U) ? 235 : 70, (intensity > 190U) ? 255 : 225, 255, intensity);
-            break;
-        case RTINT_RAIN_DROP:
-            tint_rgb_mix(r, g, b, (intensity > 210U) ? 215 : 65, (intensity > 210U) ? 245 : 175, 255, intensity);
-            break;
-        case RTINT_MATRIX_HEAD:
-            tint_rgb_mix(r, g, b, (intensity > 235U) ? 210 : 0, 255, (intensity > 235U) ? 210 : 95, intensity);
-            break;
-        case RTINT_EMBER:
-            if (intensity < 128U) {
-                tint_rgb_mix(r, g, b, 255, 80, 12, (uint8_t)(intensity * 2U));
-            } else {
-                uint8_t k = (uint8_t)((intensity - 128U) * 2U);
-                *r = 255;
-                *g = lerp_chan(95, 240, k);
-                *b = lerp_chan(15, 130, k);
-            }
-            break;
-        case RTINT_CIPHER:
-            tint_rgb_mix(r, g, b, 80, 255, 175, intensity);
-            break;
-        case RTINT_DIM_GHOST: {
-            int lum = (((*r) * 3 + (*g) * 6 + (*b)) / 30) + 32;
-            tint_rgb_mix(r, g, b, lum, lum, lum + 12, intensity);
-            break;
-        }
-        case RTINT_VHS_GLITCH:
-            tint_rgb_mix(r, g, b, (intensity > 190U) ? 255 : 185, (intensity > 190U) ? 230 : 245, 255, intensity);
-            break;
-        default:
-            break;
+    if (tint_mode == RTINT_EMBER) { tint_ember_rgb(intensity, r, g, b); return; }
+    if (tint_mode == RTINT_DIM_GHOST) {
+        int lum = (((*r) * 3 + (*g) * 6 + (*b)) / 30) + 32;
+        tint_rgb_mix(r, g, b, lum, lum, lum + 12, intensity);
+        return;
     }
+    if (tint_mode < (uint8_t)(sizeof(g_tint_targets) / sizeof(g_tint_targets[0]))) {
+        const RevealTintTarget *t = &g_tint_targets[tint_mode];
+        if (t->b_lo != 0 || t->g_lo != 0 || t->r_lo != 0) {
+            bool hi = (intensity > t->thresh);
+            tint_rgb_mix(r, g, b, hi ? t->r_hi : t->r_lo, hi ? t->g_hi : t->g_lo, hi ? t->b_hi : t->b_lo, intensity);
+        }
+    }
+}
+
+static int clamp_rgb_chan(int v) {
+    return (v < 0) ? 0 : ((v > 255) ? 255 : v);
+}
+
+static void render_reveal_cell(const TermprismContext *ctx, const RevealCell *c, size_t x,
+                               int32_t y_fixed, int32_t phase, int mode,
+                               int32_t cx_fixed, int32_t cy_fixed, int32_t max_dist_fixed,
+                               RenderDriver *driver, int *last_r, int *last_g, int *last_b) {
+    wchar_t ch = c->display_ch;
+    if (is_reveal_visible(ch)) {
+        int32_t rx = (int32_t)((uint32_t)x << FIXED_SHIFT);
+        int r = 0, g = 0, b = 0;
+        termprism_ctx_eval_cell_color(ctx, rx, y_fixed, mode, cx_fixed, cy_fixed, max_dist_fixed, phase, &r, &g, &b);
+        apply_reveal_tint(c->tint_mode, c->intensity, &r, &g, &b);
+        r = clamp_rgb_chan(r);
+        g = clamp_rgb_chan(g);
+        b = clamp_rgb_chan(b);
+        if (r != *last_r || g != *last_g || b != *last_b) {
+            driver->set_color(driver, r, g, b);
+            *last_r = r;
+            *last_g = g;
+            *last_b = b;
+        }
+    }
+    driver->put_char(driver, ch);
 }
 
 void reveal_render_line(const RevealEngine *eng, const TermprismContext *ctx,
@@ -1136,34 +1169,14 @@ void reveal_render_line(const RevealEngine *eng, const TermprismContext *ctx,
     const RevealCell *row_cells = &eng->cells[eng->row_offsets[row_y]];
 
     if (driver->color_mode == COLOR_NONE) {
-        for (size_t x = 0; x < len; x++) {
-            driver->put_char(driver, row_cells[x].display_ch);
-        }
+        for (size_t x = 0; x < len; x++) driver->put_char(driver, row_cells[x].display_ch);
         return;
     }
 
     int last_r = -1, last_g = -1, last_b = -1;
     for (size_t x = 0; x < len; x++) {
-        const RevealCell *c = &row_cells[x];
-        wchar_t ch = c->display_ch;
-        bool vis = (ch != L' ' && ch != L'\t' && ch != L'\r' && ch != L'\n');
-        if (vis) {
-            int32_t rx = (int32_t)((uint32_t)x << FIXED_SHIFT);
-            int r = 0, g = 0, b = 0;
-            termprism_ctx_eval_cell_color(ctx, rx, y_fixed, mode, cx_fixed, cy_fixed, max_dist_fixed, phase, &r, &g, &b);
-            apply_reveal_tint(c->tint_mode, c->intensity, &r, &g, &b);
-            if (r < 0) r = 0; else if (r > 255) r = 255;
-            if (g < 0) g = 0; else if (g > 255) g = 255;
-            if (b < 0) b = 0; else if (b > 255) b = 255;
-            if (r != last_r || g != last_g || b != last_b) {
-                driver->set_color(driver, r, g, b);
-                last_r = r;
-                last_g = g;
-                last_b = b;
-            }
-        }
-        driver->put_char(driver, ch);
+        render_reveal_cell(ctx, &row_cells[x], x, y_fixed, phase, mode,
+                           cx_fixed, cy_fixed, max_dist_fixed, driver, &last_r, &last_g, &last_b);
     }
     driver->reset_color(driver);
 }
-

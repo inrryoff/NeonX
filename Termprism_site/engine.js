@@ -143,47 +143,43 @@
     }
   }
 
-  function computeShader(x, y, mode, cx, cy, phase, cfg) {
+  function computeShaderLowMode(x, y, mode, cx, cy, phase) {
     let intensity = FIXED_ONE;
     let p = 0;
-
     switch (mode) {
       case 1:
         p = fastSinFixed((fixedMul(x, 9830) + phase) | 0) +
             fastSinFixed((fixedMul(y, 9830) + (phase >> 1)) | 0);
         break;
-      case 2:
-        p = phase;
-        break;
-      case 3:
-        p = ((y >> 1) + phase) | 0;
-        break;
-      case 4:
-        p = (fixedMul(y, 52428) + fixedMul(fastSinFixed(fixedMul(x, 19660)), 196608) + phase) | 0;
-        break;
-      case 5:
-        p = (distPts(x, y, cx, cy) - phase) | 0;
-        break;
+      case 2: p = phase; break;
+      case 3: p = ((y >> 1) + phase) | 0; break;
+      case 4: p = (fixedMul(y, 52428) + fixedMul(fastSinFixed(fixedMul(x, 19660)), 196608) + phase) | 0; break;
+      case 5: p = (distPts(x, y, cx, cy) - phase) | 0; break;
       case 6: {
         const py = (fixedMul(y, 13107) + FIXED_PI_2) | 0;
-        const w = fixedMul(fixedMul(fastSinFixed(fixedMul(x, 13107)), fastSinFixed(py)), 655360);
-        p = (w + phase) | 0;
+        p = (fixedMul(fixedMul(fastSinFixed(fixedMul(x, 13107)), fastSinFixed(py)), 655360) + phase) | 0;
         break;
       }
       case 7: {
-        const diff = Math.abs(x - cx);
-        const ratio = cx === 0 ? 0 : Math.floor((diff * FIXED_ONE) / cx);
+        const ratio = cx === 0 ? 0 : Math.floor((Math.abs(x - cx) * FIXED_ONE) / cx);
         intensity = Math.max(13107, FIXED_ONE - fixedMul(ratio, 52428));
         p = (phase + fixedMul(x, 6553)) | 0;
         break;
       }
       case 8: {
-        const diff = Math.abs(y - cy);
-        const ratio = cy === 0 ? 0 : Math.floor((diff * FIXED_ONE) / cy);
+        const ratio = cy === 0 ? 0 : Math.floor((Math.abs(y - cy) * FIXED_ONE) / cy);
         intensity = Math.max(19660, FIXED_ONE - fixedMul(ratio, 45875));
         p = (phase + fixedMul(y, 13107)) | 0;
         break;
       }
+    }
+    return { p, intensity };
+  }
+
+  function computeShaderHighMode(x, y, mode, cx, cy, phase) {
+    let intensity = FIXED_ONE;
+    let p = 0;
+    switch (mode) {
       case 9:
         intensity = ((x >> FIXED_SHIFT) % 2 === 0) ? FIXED_ONE : 39321;
         p = (phase + fixedMul(x, 6553)) | 0;
@@ -192,23 +188,18 @@
         p = (phase + fixedMul(x, 6553) + fixedMul(y, 6553)) | 0;
         const pulse = fixedMul(fastSinFixed(fixedMul(phase, 3)), 9830) + 55705;
         const ym = (((y >> FIXED_SHIFT) - (fixedMul(phase, 5) >> FIXED_SHIFT)) % 10 + 10) % 10;
-        const scan = ym < 1 ? 45875 : FIXED_ONE;
-        intensity = Math.max(9830, fixedMul(pulse, scan));
+        intensity = Math.max(9830, fixedMul(pulse, ym < 1 ? 45875 : FIXED_ONE));
         break;
       }
       case 11: {
-        const d = distPts(x, y, cx, cy);
-        const diff = d - phase;
+        const diff = distPts(x, y, cx, cy) - phase;
         p = diff | 0;
-        const s = fastSinFixed(diff >> 1);
-        intensity = fixedMul((s + FIXED_ONE) >> 1, 52428) + 13107;
+        intensity = fixedMul((fastSinFixed(diff >> 1) + FIXED_ONE) >> 1, 52428) + 13107;
         break;
       }
       case 12: {
-        const d = Math.max(1, distPts(x, y, cx, cy));
-        const inv = Math.floor((FIXED_ONE * 16384) / d);
-        const angle = fixedMul(x - cx, 13107) + fixedMul(y - cy, 6553);
-        p = (inv - phase + angle) | 0;
+        const inv = Math.floor((FIXED_ONE * 16384) / Math.max(1, distPts(x, y, cx, cy)));
+        p = (inv - phase + fixedMul(x - cx, 13107) + fixedMul(y - cy, 6553)) | 0;
         break;
       }
       case 13:
@@ -224,9 +215,7 @@
       case 15: {
         const period = FIXED_ONE * 32;
         const mask = period - 1;
-        const scanPos = phase & mask;
-        const yWrap = y & mask;
-        let ds = Math.abs(yWrap - scanPos);
+        let ds = Math.abs((y & mask) - (phase & mask));
         if (ds > (period >> 1)) ds = period - ds;
         intensity = ds < FIXED_ONE * 8 ? FIXED_ONE - fixedMul(ds, FIXED_ONE >> 4) : 32768;
         p = (phase + fixedMul(x, 6553)) | 0;
@@ -236,46 +225,55 @@
         p = (phase + fixedMul(x, 13107) + fixedMul(y, 6553)) | 0;
         break;
     }
+    return { p, intensity };
+  }
 
-    if (cfg.angleFixed >= 0) {
-      const rad = fixedMul(cfg.angleFixed, DEG_TO_RAD_FIXED);
-      const gs = fastSinFixed(rad);
-      const gc = fastSinFixed((rad + FIXED_PI_2) | 0);
-      p = (p + fixedMul(gc, x) + fixedMul(gs, y)) | 0;
-    }
-
-    const basePhase = fixedMul(cfg.freqFixed, p);
-    let r = 0, g = 0, b = 0;
-
+  function evalBaseShaderRgb(basePhase, cfg) {
     if (cfg.useCustomGrad) {
-      const s = fastSinFixed(basePhase);
-      const t = (s + FIXED_ONE) >> 1;
+      const t = (fastSinFixed(basePhase) + FIXED_ONE) >> 1;
       const invT = FIXED_ONE - t;
-      r = Number((BigInt(cfg.c1[0]) * BigInt(invT) + BigInt(cfg.c2[0]) * BigInt(t)) >> 16n);
-      g = Number((BigInt(cfg.c1[1]) * BigInt(invT) + BigInt(cfg.c2[1]) * BigInt(t)) >> 16n);
-      b = Number((BigInt(cfg.c1[2]) * BigInt(invT) + BigInt(cfg.c2[2]) * BigInt(t)) >> 16n);
-    } else {
-      r = ((fastSinFixed((basePhase + cfg.off[0]) | 0) * 127) >> 16) + 128;
-      g = ((fastSinFixed((basePhase + cfg.off[1]) | 0) * 127) >> 16) + 128;
-      b = ((fastSinFixed((basePhase + cfg.off[2]) | 0) * 127) >> 16) + 128;
+      return [
+        Number((BigInt(cfg.c1[0]) * BigInt(invT) + BigInt(cfg.c2[0]) * BigInt(t)) >> 16n),
+        Number((BigInt(cfg.c1[1]) * BigInt(invT) + BigInt(cfg.c2[1]) * BigInt(t)) >> 16n),
+        Number((BigInt(cfg.c1[2]) * BigInt(invT) + BigInt(cfg.c2[2]) * BigInt(t)) >> 16n)
+      ];
     }
+    return [
+      ((fastSinFixed((basePhase + cfg.off[0]) | 0) * 127) >> 16) + 128,
+      ((fastSinFixed((basePhase + cfg.off[1]) | 0) * 127) >> 16) + 128,
+      ((fastSinFixed((basePhase + cfg.off[2]) | 0) * 127) >> 16) + 128
+    ];
+  }
 
+  function applyShaderOpacity(rgb, x, y, cx, cy, cfg) {
+    if (cfg.opacityFixed <= 0) return rgb;
+    let factor = FIXED_ONE;
+    if (cfg.verticalOpacity) {
+      if (cy <= (FIXED_ONE >> 1)) return rgb;
+      const decay = fixedMul(Math.floor((Math.abs(y - cy) * FIXED_ONE) / cy), cfg.opacityFixed);
+      factor = decay >= FIXED_ONE ? 0 : FIXED_ONE - decay;
+    } else if (cfg.maxDist > 0) {
+      const decay = fixedMul(Math.floor((Math.abs(x - cx) * FIXED_ONE) / cfg.maxDist), cfg.opacityFixed);
+      factor = decay >= FIXED_ONE ? 0 : FIXED_ONE - decay;
+    }
+    return [(rgb[0] * factor) >> FIXED_SHIFT, (rgb[1] * factor) >> FIXED_SHIFT, (rgb[2] * factor) >> FIXED_SHIFT];
+  }
+
+  function applyShaderPostFx(rgb, x, y, cx, cy, mode, intensity, cfg) {
+    let [r, g, b] = rgb;
     if (mode !== 0 && intensity !== FIXED_ONE) {
       r = (r * intensity) >> 16;
       g = (g * intensity) >> 16;
       b = (b * intensity) >> 16;
     }
-
     r = clamp255(r);
     g = clamp255(g);
     b = clamp255(b);
-
     if (cfg.quant > 0) {
       r = quantizeChannel(r, cfg.quant);
       g = quantizeChannel(g, cfg.quant);
       b = quantizeChannel(b, cfg.quant);
     }
-
     if (cfg.matte > 0) {
       const matteInt = Math.max(0, Math.min(FIXED_ONE, Math.round(cfg.matte * FIXED_ONE)));
       const factor = FIXED_ONE - matteInt;
@@ -284,79 +282,60 @@
       g = ((g * factor) >> FIXED_SHIFT) + lift;
       b = ((b * factor) >> FIXED_SHIFT) + lift;
     }
-
-    if (cfg.opacityFixed > 0) {
-      if (cfg.verticalOpacity) {
-        if (cy > (FIXED_ONE >> 1)) {
-          const dy = Math.abs(y - cy);
-          const decay = fixedMul(Math.floor((dy * FIXED_ONE) / cy), cfg.opacityFixed);
-          const factor = decay >= FIXED_ONE ? 0 : FIXED_ONE - decay;
-          r = (r * factor) >> FIXED_SHIFT;
-          g = (g * factor) >> FIXED_SHIFT;
-          b = (b * factor) >> FIXED_SHIFT;
-        }
-      } else if (cfg.maxDist > 0) {
-        const d = Math.abs(x - cx);
-        const decay = fixedMul(Math.floor((d * FIXED_ONE) / cfg.maxDist), cfg.opacityFixed);
-        const factor = decay >= FIXED_ONE ? 0 : FIXED_ONE - decay;
-        r = (r * factor) >> FIXED_SHIFT;
-        g = (g * factor) >> FIXED_SHIFT;
-        b = (b * factor) >> FIXED_SHIFT;
-      }
-    }
-
-    return [clamp255(r), clamp255(g), clamp255(b)];
+    const faded = applyShaderOpacity([r, g, b], x, y, cx, cy, cfg);
+    return [clamp255(faded[0]), clamp255(faded[1]), clamp255(faded[2])];
   }
+
+  function computeShader(x, y, mode, cx, cy, phase, cfg) {
+    const res = (mode >= 1 && mode <= 8)
+      ? computeShaderLowMode(x, y, mode, cx, cy, phase)
+      : computeShaderHighMode(x, y, mode, cx, cy, phase);
+    let p = res.p;
+    if (cfg.angleFixed >= 0) {
+      const rad = fixedMul(cfg.angleFixed, DEG_TO_RAD_FIXED);
+      const gs = fastSinFixed(rad);
+      const gc = fastSinFixed((rad + FIXED_PI_2) | 0);
+      p = (p + fixedMul(gc, x) + fixedMul(gs, y)) | 0;
+    }
+    const rgb = evalBaseShaderRgb(fixedMul(cfg.freqFixed, p), cfg);
+    return applyShaderPostFx(rgb, x, y, cx, cy, mode, res.intensity, cfg);
+  }
+
+  function mixRgbTint(rgb, tr, tg, tb, k) {
+    return [lerpChan(rgb[0], tr, k), lerpChan(rgb[1], tg, k), lerpChan(rgb[2], tb, k)];
+  }
+
+  function applyEmberTint(rgb, intensity) {
+    if (intensity < 128) return mixRgbTint(rgb, 255, 80, 12, intensity * 2);
+    const k = (intensity - 128) * 2;
+    return [255, lerpChan(95, 240, k), lerpChan(15, 130, k)];
+  }
+
+  const REVEAL_TINT_TARGETS = {
+    [RTINT_FLASH]:       { th: 255, lo: [255, 255, 255], hi: [255, 255, 255] },
+    [RTINT_WAVE_CREST]:  { th: 180, lo: [ 24, 195, 255], hi: [205, 250, 255] },
+    [RTINT_BEAM_HEAD]:   { th: 190, lo: [ 70, 225, 255], hi: [235, 255, 255] },
+    [RTINT_RAIN_DROP]:   { th: 210, lo: [ 65, 175, 255], hi: [215, 245, 255] },
+    [RTINT_MATRIX_HEAD]: { th: 235, lo: [  0, 255,  95], hi: [210, 255, 210] },
+    [RTINT_CIPHER]:      { th: 255, lo: [ 80, 255, 175], hi: [ 80, 255, 175] },
+    [RTINT_VHS_GLITCH]:  { th: 190, lo: [185, 245, 255], hi: [255, 230, 255] }
+  };
 
   function applyRevealTint(tintMode, intensity, rgb) {
     if (tintMode === RTINT_SHADER || intensity <= 0) return rgb;
-    let r = rgb[0], g = rgb[1], b = rgb[2];
-    const mix = (tr, tg, tb, k) => {
-      r = lerpChan(r, tr, k);
-      g = lerpChan(g, tg, k);
-      b = lerpChan(b, tb, k);
-    };
-    switch (tintMode) {
-      case RTINT_FLASH:
-        mix(255, 255, 255, intensity);
-        break;
-      case RTINT_WAVE_CREST:
-        mix(intensity > 180 ? 205 : 24, intensity > 180 ? 250 : 195, 255, intensity);
-        break;
-      case RTINT_BEAM_HEAD:
-        mix(intensity > 190 ? 235 : 70, intensity > 190 ? 255 : 225, 255, intensity);
-        break;
-      case RTINT_RAIN_DROP:
-        mix(intensity > 210 ? 215 : 65, intensity > 210 ? 245 : 175, 255, intensity);
-        break;
-      case RTINT_MATRIX_HEAD:
-        mix(intensity > 235 ? 210 : 0, 255, intensity > 235 ? 210 : 95, intensity);
-        break;
-      case RTINT_EMBER:
-        if (intensity < 128) {
-          mix(255, 80, 12, intensity * 2);
-        } else {
-          const k = (intensity - 128) * 2;
-          r = 255;
-          g = lerpChan(95, 240, k);
-          b = lerpChan(15, 130, k);
-        }
-        break;
-      case RTINT_CIPHER:
-        mix(80, 255, 175, intensity);
-        break;
-      case RTINT_DIM_GHOST: {
-        const lum = ((r * 3 + g * 6 + b) / 30 | 0) + 32;
-        mix(lum, lum, lum + 12, intensity);
-        break;
-      }
-      case RTINT_VHS_GLITCH:
-        mix(intensity > 190 ? 255 : 185, intensity > 190 ? 230 : 245, 255, intensity);
-        break;
-      default:
-        break;
+    let out;
+    if (tintMode === RTINT_EMBER) {
+      out = applyEmberTint(rgb, intensity);
+    } else if (tintMode === RTINT_DIM_GHOST) {
+      const lum = ((rgb[0] * 3 + rgb[1] * 6 + rgb[2]) / 30 | 0) + 32;
+      out = mixRgbTint(rgb, lum, lum, lum + 12, intensity);
+    } else {
+      const rule = REVEAL_TINT_TARGETS[tintMode];
+      if (!rule) return [clamp255(rgb[0]), clamp255(rgb[1]), clamp255(rgb[2])];
+      const t = intensity > rule.th ? rule.hi : rule.lo;
+      out = mixRgbTint(rgb, t[0], t[1], t[2], intensity);
     }
-    return [clamp255(r), clamp255(g), clamp255(b)];
+    return [clamp255(out[0]), clamp255(out[1]), clamp255(out[2])];
   }
 
   function pickRamp(glyphs, pct1000) {
@@ -364,285 +343,195 @@
     return glyphs[Math.max(0, Math.min(glyphs.length - 1, idx))];
   }
 
+  function revealRainMatrixBlank(effect, x, y, h, tMs, seed, ch, rgb) {
+    const colH = cellHash((seed || 1) ^ 0x5241494E, x, 0);
+    const startMs = colH % 780;
+    const fallMs = 800 + ((colH >>> 8) % 500);
+    if (tMs < startMs || tMs > startMs + fallMs) return { ch, rgb };
+    const headRow = -1 + Math.floor(((tMs - startMs) * (h + 1)) / fallMs);
+    const dy = headRow - y;
+    const trail = effect === 'rain' ? 3 : 5;
+    if (dy < 0 || dy > trail) return { ch, rgb };
+    if (effect === 'rain') {
+      return { ch: dy === 0 ? 'o' : '│', rgb: applyRevealTint(RTINT_RAIN_DROP, clamp255(255 - dy * 55), [120, 200, 255]) };
+    }
+    const g = GLYPHS_MATRIX[(colH ^ (y * 2654435761) ^ Math.floor(tMs / 55)) % GLYPHS_MATRIX.length];
+    return { ch: g, rgb: applyRevealTint(RTINT_MATRIX_HEAD, dy === 0 ? 255 : clamp255(210 - dy * 35), [0, 220, 90]) };
+  }
+
+  function revealVhsBlank(y, h, tMs, hash, seed, ch, rgb) {
+    const rowH = cellHash((seed || 1) ^ 0x56485354, 0, y);
+    const rstart = Math.floor((y * 920) / Math.max(1, h - 1)) + (rowH % 220);
+    const rdur = 340 + ((rowH >>> 8) % 160);
+    if (tMs >= rstart && tMs <= rstart + rdur && ((hash ^ (Math.floor(tMs / 40) * 747796405)) % 17) === 0) {
+      return { ch: '░', rgb: applyRevealTint(RTINT_VHS_GLITCH, 190, [200, 210, 255]) };
+    }
+    return { ch, rgb };
+  }
+
+  function revealBlankOverlay(effect, x, y, h, tMs, hash, seed, ch, rgb) {
+    if (effect === 'rain' || effect === 'matrix') {
+      return revealRainMatrixBlank(effect, x, y, h, tMs, seed, ch, rgb);
+    }
+    if (effect === 'vhstape') {
+      return revealVhsBlank(y, h, tMs, hash, seed, ch, rgb);
+    }
+    return { ch, rgb };
+  }
+
+  const REVEAL_SCHEDULE_FNS = {
+    waves: (x, y, w, h, hash, seed) => {
+      const diagMax = Math.max(1, w + h * 2);
+      const waveOff = (fastSinFixed((y * 29491 + ((seed || 1) & 0xffff)) | 0) * 4) >> FIXED_SHIFT;
+      const coord = Math.max(0, Math.min(diagMax, x + y * 2 + waveOff));
+      const startMs = Math.floor((coord * 1450) / diagMax) + (hash & 0x3f);
+      return { startMs, settleMs: startMs + 480, coolMs: 220, coolTint: RTINT_WAVE_CREST };
+    },
+    beams: (x, y, w, h, _hash, seed) => {
+      const rowH = cellHash((seed || 1) ^ 0x4245414D, 0, y);
+      const colH = cellHash((seed || 1) ^ 0x4245414D, x, 1);
+      const hbS = (y % 4) * 180 + Math.floor((y * 780) / Math.max(1, h - 1)) + (rowH % 90);
+      const hbD = 420 + (rowH % 160);
+      const distX = (y & 1) === 0 ? x : (w - 1 - x);
+      const tH = hbS + Math.floor((distX * hbD) / Math.max(1, w));
+      const vbS = 320 + Math.floor((x * 920) / Math.max(1, w - 1)) + (colH % 110);
+      const vbD = 420 + (colH % 160);
+      const startMs = Math.min(tH, vbS + Math.floor((y * vbD) / Math.max(1, h)));
+      return { startMs, settleMs: startMs + 140, coolMs: 340, coolTint: RTINT_BEAM_HEAD };
+    },
+    rain: (x, y, _w, h, _hash, seed) => {
+      const colH = cellHash((seed || 1) ^ 0x5241494E, x, 0);
+      const colFall = 720 + ((colH >>> 8) % 520);
+      const startMs = (colH % 900) + Math.floor(((y + 1) * colFall) / Math.max(1, h + 1));
+      return { startMs, settleMs: startMs + 240, coolMs: 260, coolTint: RTINT_RAIN_DROP };
+    },
+    decrypt: (_x, _y, _w, _h, hash) => ({
+      startMs: hash % 520, settleMs: 800 + ((hash >>> 8) % 1250), coolMs: 280, coolTint: RTINT_FLASH
+    }),
+    matrix: (x, y, _w, h, _hash, seed) => {
+      const colH = cellHash((seed || 1) ^ 0x4D545258, x, 0);
+      const colFall = 820 + ((colH >>> 8) % 520);
+      const startMs = (colH % 780) + Math.floor(((y + 1) * colFall) / Math.max(1, h + 1));
+      return { startMs, settleMs: startMs + 300, coolMs: 300, coolTint: RTINT_MATRIX_HEAD };
+    },
+    wipe: (x, y, w, h) => {
+      const startMs = Math.floor(((x * 2 + y) * 1350) / Math.max(1, (w - 1) * 2 + (h - 1)));
+      return { startMs, settleMs: startMs + 300, coolMs: 200, coolTint: RTINT_FLASH };
+    },
+    scattered: (_x, _y, _w, _h, hash) => {
+      const startMs = hash % 850;
+      return { startMs, settleMs: startMs + 520 + ((hash >>> 10) % 360), coolMs: 240, coolTint: RTINT_FLASH };
+    },
+    burn: (x, y, w, h, hash) => {
+      const d1 = Math.abs(x - Math.floor(w * 0.25)) + Math.abs(y - (h - 1)) * 2;
+      const d2 = Math.abs(x - Math.floor(w * 0.7)) + Math.abs(y - Math.floor(h * 0.6)) * 2;
+      const startMs = Math.floor((Math.min(d1, d2) * 1200) / Math.max(1, w + h * 2)) + (hash & 0x7f);
+      return { startMs, settleMs: startMs + 520, coolMs: 340, coolTint: RTINT_EMBER };
+    },
+    expand: (x, y, w, h, hash) => {
+      const cx = Math.floor(w / 2), cy = Math.floor(h / 2);
+      const maxD = Math.max(1, Math.hypot(cx, cy * 2));
+      const startMs = Math.floor((Math.hypot(x - cx, (y - cy) * 2) * 1150) / maxD) + (hash & 0x3f);
+      return { startMs, settleMs: startMs + 380, coolMs: 240, coolTint: RTINT_WAVE_CREST };
+    },
+    middleout: (x, y, w, h) => {
+      const cx = Math.floor(w / 2), cy = Math.floor(h / 2);
+      const adx = Math.abs(x - cx), ady = Math.abs(y - cy);
+      const tH = Math.floor((adx * 580) / Math.max(1, cx));
+      const tV = Math.floor((ady * 760) / Math.max(1, cy));
+      const startMs = ady === 0 ? tH : (360 + tV + Math.floor(tH / 3));
+      return { startMs, settleMs: startMs + 300, coolMs: 260, coolTint: RTINT_BEAM_HEAD };
+    },
+    sweep: (x, _y, w) => {
+      const tFwd = Math.floor((x * 740) / Math.max(1, w - 1));
+      const tRev = 820 + (740 - Math.min(740, tFwd));
+      return { startMs: tFwd, settleMs: tRev + 220, coolMs: 220, coolTint: RTINT_FLASH };
+    },
+    print: (x, y, w, h) => {
+      const totalVis = Math.max(1, w * h);
+      const totalPrint = Math.max(700, Math.min(2000, totalVis * 18));
+      const startMs = Math.floor(((y * w + x) * totalPrint) / totalVis);
+      return { startMs, settleMs: startMs + 120, coolMs: 180, coolTint: RTINT_FLASH };
+    },
+    rings: (x, y, w, h) => {
+      const cx = Math.floor(w / 2), cy = Math.floor(h / 2);
+      const maxD = Math.max(1, Math.hypot(cx, cy * 2));
+      const dx = x - cx, dy = (y - cy) * 2;
+      const d = Math.round(Math.hypot(dx, dy));
+      const spin = ((Math.round((Math.atan2(dy, dx) + Math.PI) * 162.97) + d * 48) & 0xff);
+      const startMs = Math.floor((d * 1120) / maxD) + ((spin * 180) >> 8);
+      return { startMs, settleMs: startMs + 440, coolMs: 240, coolTint: RTINT_WAVE_CREST };
+    },
+    vhstape: (_x, y, _w, h, hash, seed) => {
+      const rowH = cellHash((seed || 1) ^ 0x56485354, 0, y);
+      const rstart = Math.floor((y * 920) / Math.max(1, h - 1)) + (rowH % 220);
+      const rdur = 340 + ((rowH >>> 8) % 160);
+      return { startMs: rstart + (hash % 90), settleMs: rstart + rdur, coolMs: 260, coolTint: RTINT_VHS_GLITCH };
+    }
+  };
+
+  const REVEAL_ACTIVE_FNS = {
+    waves: (ch, pct) => ({ dch: pct > 750 ? ch : pickRamp(GLYPHS_WAVES, pct), tintMode: RTINT_WAVE_CREST, inten: clamp255(255 - Math.floor(pct / 8)) }),
+    beams: (ch, pct) => ({ dch: pct < 350 ? '█' : ch, tintMode: RTINT_BEAM_HEAD, inten: 255 }),
+    rain: (ch, pct) => ({ dch: pct >= 450 ? ch : (pct < 200 ? 'o' : '*'), tintMode: RTINT_RAIN_DROP, inten: clamp255(255 - Math.floor(pct / 10)) }),
+    decrypt: (_ch, _pct, hash, tMs) => ({
+      dch: GLYPHS_CRYPT[(hash ^ Math.imul(Math.floor(tMs / 45), 2654435761)) % GLYPHS_CRYPT.length],
+      tintMode: RTINT_CIPHER,
+      inten: 220
+    }),
+    matrix: (ch, pct, hash, tMs) => ({
+      dch: pct >= 750 ? ch : GLYPHS_MATRIX[(hash ^ Math.imul(Math.floor(tMs / 55), 2246822519)) % GLYPHS_MATRIX.length],
+      tintMode: RTINT_MATRIX_HEAD,
+      inten: pct < 250 ? 255 : clamp255(230 - Math.floor(pct / 10))
+    }),
+    wipe: (ch, pct) => ({ dch: pct > 650 ? ch : pickRamp(GLYPHS_WIPE, pct), tintMode: RTINT_FLASH, inten: clamp255(240 - Math.floor(pct / 8)) }),
+    scattered: (ch, pct, hash, tMs) => ({
+      dch: pct > 760 ? ch : GLYPHS_SCATTER[(hash ^ Math.imul(Math.floor(tMs / 45), 1103515245)) % GLYPHS_SCATTER.length],
+      tintMode: RTINT_FLASH,
+      inten: clamp255(160 + Math.floor(pct / 11))
+    }),
+    burn: (ch, pct, hash, tMs) => ({
+      dch: pct > 700 ? ch : GLYPHS_EMBER[(hash ^ Math.imul(Math.floor(tMs / 50), 747796405)) % GLYPHS_EMBER.length],
+      tintMode: RTINT_EMBER,
+      inten: clamp255(Math.floor((pct * 255) / 1000))
+    }),
+    expand: (ch, pct) => ({ dch: pct >= 720 ? ch : pickRamp(GLYPHS_EXPAND, pct), tintMode: RTINT_WAVE_CREST, inten: clamp255(255 - Math.floor(pct / 10)) }),
+    middleout: (ch, pct) => ({ dch: pct < 400 ? '─' : (pct < 700 ? '█' : ch), tintMode: RTINT_BEAM_HEAD, inten: 255 }),
+    sweep: (ch, _pct, _hash, tMs, startMs, settleMs) => {
+      const revStart = settleMs > 220 ? settleMs - 220 : startMs;
+      if (tMs < startMs + 90) return { dch: '▌', tintMode: RTINT_FLASH, inten: 220 };
+      if (tMs < revStart) return { dch: ch, tintMode: RTINT_DIM_GHOST, inten: 185 };
+      return { dch: ch, tintMode: RTINT_FLASH, inten: 255 };
+    },
+    print: (ch, pct) => ({ dch: pct < 450 ? '█' : ch, tintMode: RTINT_FLASH, inten: pct < 450 ? 255 : 190 }),
+    rings: (ch, pct, hash, tMs) => ({
+      dch: pct >= 720 ? ch : GLYPHS_RINGS[(hash + Math.floor(tMs / 40)) % GLYPHS_RINGS.length],
+      tintMode: RTINT_WAVE_CREST,
+      inten: clamp255(240 - Math.floor(pct / 9))
+    }),
+    vhstape: (ch, pct, hash, tMs) => ({
+      dch: pct >= 780 ? ch : GLYPHS_VHS[(hash ^ Math.imul(Math.floor(tMs / 35), 1664525)) % GLYPHS_VHS.length],
+      tintMode: RTINT_VHS_GLITCH,
+      inten: clamp255(245 - Math.floor(pct / 8))
+    })
+  };
+
   function revealSample(effect, x, y, w, h, progress, ch, rgb, seed) {
     if (effect === 'none' || progress >= 1) return { ch, rgb };
     const vis = ch !== ' ' && ch !== '\t' && ch !== '\r';
     const hash = cellHash(seed || 0x9E3779B9, x, y);
     const tMs = Math.max(0, Math.min(2400, Math.round(progress * 2100)));
+    if (!vis) return revealBlankOverlay(effect, x, y, h, tMs, hash, seed, ch, rgb);
 
-    if (!vis) {
-      if (effect === 'rain' || effect === 'matrix') {
-        const colH = cellHash((seed || 1) ^ 0x5241494E, x, 0);
-        const startMs = colH % 780;
-        const fallMs = 800 + ((colH >>> 8) % 500);
-        if (tMs >= startMs && tMs <= startMs + fallMs) {
-          const span = h + 1;
-          const headRow = -1 + Math.floor(((tMs - startMs) * span) / fallMs);
-          const dy = headRow - y;
-          const trail = effect === 'rain' ? 3 : 5;
-          if (dy >= 0 && dy <= trail) {
-            if (effect === 'rain') {
-              const inten = clamp255(255 - dy * 55);
-              return { ch: dy === 0 ? 'o' : '│', rgb: applyRevealTint(RTINT_RAIN_DROP, inten, [120, 200, 255]) };
-            }
-            const g = GLYPHS_MATRIX[(colH ^ (y * 2654435761) ^ Math.floor(tMs / 55)) % GLYPHS_MATRIX.length];
-            const inten = dy === 0 ? 255 : clamp255(210 - dy * 35);
-            return { ch: g, rgb: applyRevealTint(RTINT_MATRIX_HEAD, inten, [0, 220, 90]) };
-          }
-        }
-      } else if (effect === 'vhstape') {
-        const rowH = cellHash((seed || 1) ^ 0x56485354, 0, y);
-        const rstart = Math.floor((y * 920) / Math.max(1, h - 1)) + (rowH % 220);
-        const rdur = 340 + ((rowH >>> 8) % 160);
-        if (tMs >= rstart && tMs <= rstart + rdur && ((hash ^ (Math.floor(tMs / 40) * 747796405)) % 17) === 0) {
-          return { ch: '░', rgb: applyRevealTint(RTINT_VHS_GLITCH, 190, [200, 210, 255]) };
-        }
-      }
-      return { ch, rgb };
-    }
-
-    let startMs = 0;
-    let settleMs = 300;
-    let coolMs = 220;
-    let coolTint = RTINT_FLASH;
-
-    switch (effect) {
-      case 'waves': {
-        const diagMax = Math.max(1, w + h * 2);
-        const sinV = fastSinFixed((y * 29491 + ((seed || 1) & 0xffff)) | 0);
-        const waveOff = (sinV * 4) >> FIXED_SHIFT;
-        const coord = Math.max(0, Math.min(diagMax, x + y * 2 + waveOff));
-        startMs = Math.floor((coord * 1450) / diagMax) + (hash & 0x3f);
-        settleMs = startMs + 480;
-        coolMs = 220;
-        coolTint = RTINT_WAVE_CREST;
-        break;
-      }
-      case 'beams': {
-        const rowH = cellHash((seed || 1) ^ 0x4245414D, 0, y);
-        const colH = cellHash((seed || 1) ^ 0x4245414D, x, 1);
-        const hbS = (y % 4) * 180 + Math.floor((y * 780) / Math.max(1, h - 1)) + (rowH % 90);
-        const hbD = 420 + (rowH % 160);
-        const distX = (y & 1) === 0 ? x : (w - 1 - x);
-        const tH = hbS + Math.floor((distX * hbD) / Math.max(1, w));
-        const vbS = 320 + Math.floor((x * 920) / Math.max(1, w - 1)) + (colH % 110);
-        const vbD = 420 + (colH % 160);
-        const tV = vbS + Math.floor((y * vbD) / Math.max(1, h));
-        startMs = Math.min(tH, tV);
-        settleMs = startMs + 140;
-        coolMs = 340;
-        coolTint = RTINT_BEAM_HEAD;
-        break;
-      }
-      case 'rain': {
-        const colH = cellHash((seed || 1) ^ 0x5241494E, x, 0);
-        const colStart = colH % 900;
-        const colFall = 720 + ((colH >>> 8) % 520);
-        startMs = colStart + Math.floor(((y + 1) * colFall) / Math.max(1, h + 1));
-        settleMs = startMs + 240;
-        coolMs = 260;
-        coolTint = RTINT_RAIN_DROP;
-        break;
-      }
-      case 'decrypt':
-        startMs = hash % 520;
-        settleMs = 800 + ((hash >>> 8) % 1250);
-        coolMs = 280;
-        coolTint = RTINT_FLASH;
-        break;
-      case 'matrix': {
-        const colH = cellHash((seed || 1) ^ 0x4D545258, x, 0);
-        const colStart = colH % 780;
-        const colFall = 820 + ((colH >>> 8) % 520);
-        startMs = colStart + Math.floor(((y + 1) * colFall) / Math.max(1, h + 1));
-        settleMs = startMs + 300;
-        coolMs = 300;
-        coolTint = RTINT_MATRIX_HEAD;
-        break;
-      }
-      case 'wipe': {
-        const span = Math.max(1, (w - 1) * 2 + (h - 1));
-        startMs = Math.floor(((x * 2 + y) * 1350) / span);
-        settleMs = startMs + 300;
-        coolMs = 200;
-        coolTint = RTINT_FLASH;
-        break;
-      }
-      case 'scattered':
-        startMs = hash % 850;
-        settleMs = startMs + 520 + ((hash >>> 10) % 360);
-        coolMs = 240;
-        coolTint = RTINT_FLASH;
-        break;
-      case 'burn': {
-        const d1 = Math.abs(x - Math.floor(w * 0.25)) + Math.abs(y - (h - 1)) * 2;
-        const d2 = Math.abs(x - Math.floor(w * 0.7)) + Math.abs(y - Math.floor(h * 0.6)) * 2;
-        const maxD = Math.max(1, w + h * 2);
-        startMs = Math.floor((Math.min(d1, d2) * 1200) / maxD) + (hash & 0x7f);
-        settleMs = startMs + 520;
-        coolMs = 340;
-        coolTint = RTINT_EMBER;
-        break;
-      }
-      case 'expand': {
-        const cx = Math.floor(w / 2);
-        const cy = Math.floor(h / 2);
-        const maxD = Math.max(1, Math.hypot(cx, cy * 2));
-        const d = Math.hypot(x - cx, (y - cy) * 2);
-        startMs = Math.floor((d * 1150) / maxD) + (hash & 0x3f);
-        settleMs = startMs + 380;
-        coolMs = 240;
-        coolTint = RTINT_WAVE_CREST;
-        break;
-      }
-      case 'middleout': {
-        const cx = Math.floor(w / 2);
-        const cy = Math.floor(h / 2);
-        const adx = Math.abs(x - cx);
-        const ady = Math.abs(y - cy);
-        const tH = Math.floor((adx * 580) / Math.max(1, cx));
-        const tV = Math.floor((ady * 760) / Math.max(1, cy));
-        startMs = ady === 0 ? tH : (360 + tV + Math.floor(tH / 3));
-        settleMs = startMs + 300;
-        coolMs = 260;
-        coolTint = RTINT_BEAM_HEAD;
-        break;
-      }
-      case 'sweep': {
-        const span = Math.max(1, w - 1);
-        const tFwd = Math.floor((x * 740) / span);
-        const tRev = 820 + (740 - Math.min(740, tFwd));
-        startMs = tFwd;
-        settleMs = tRev + 220;
-        coolMs = 220;
-        coolTint = RTINT_FLASH;
-        break;
-      }
-      case 'print': {
-        const totalVis = Math.max(1, w * h);
-        const totalPrint = Math.max(700, Math.min(2000, totalVis * 18));
-        startMs = Math.floor(((y * w + x) * totalPrint) / totalVis);
-        settleMs = startMs + 120;
-        coolMs = 180;
-        coolTint = RTINT_FLASH;
-        break;
-      }
-      case 'rings': {
-        const cx = Math.floor(w / 2);
-        const cy = Math.floor(h / 2);
-        const maxD = Math.max(1, Math.hypot(cx, cy * 2));
-        const dx = x - cx;
-        const dy = (y - cy) * 2;
-        const d = Math.round(Math.hypot(dx, dy));
-        const spin = ((Math.round((Math.atan2(dy, dx) + Math.PI) * 162.97) + d * 48) & 0xff);
-        startMs = Math.floor((d * 1120) / maxD) + ((spin * 180) >> 8);
-        settleMs = startMs + 440;
-        coolMs = 240;
-        coolTint = RTINT_WAVE_CREST;
-        break;
-      }
-      case 'vhstape': {
-        const rowH = cellHash((seed || 1) ^ 0x56485354, 0, y);
-        const rstart = Math.floor((y * 920) / Math.max(1, h - 1)) + (rowH % 220);
-        const rdur = 340 + ((rowH >>> 8) % 160);
-        startMs = rstart + (hash % 90);
-        settleMs = rstart + rdur;
-        coolMs = 260;
-        coolTint = RTINT_VHS_GLITCH;
-        break;
-      }
-      default:
-        return { ch, rgb };
-    }
-
+    const schedFn = REVEAL_SCHEDULE_FNS[effect];
+    if (!schedFn) return { ch, rgb };
+    const { startMs, settleMs, coolMs, coolTint } = schedFn(x, y, w, h, hash, seed);
     if (tMs < startMs) return { ch: ' ', rgb: [0, 0, 0] };
 
     if (tMs < settleMs) {
-      const dur = Math.max(1, settleMs - startMs);
-      const pct = Math.floor(((tMs - startMs) * 1000) / dur);
-      let dch = ch;
-      let tintMode = RTINT_SHADER;
-      let inten = 0;
-
-      switch (effect) {
-        case 'waves':
-          dch = pct > 750 ? ch : pickRamp(GLYPHS_WAVES, pct);
-          tintMode = RTINT_WAVE_CREST;
-          inten = clamp255(255 - Math.floor(pct / 8));
-          break;
-        case 'beams':
-          dch = pct < 350 ? '█' : ch;
-          tintMode = RTINT_BEAM_HEAD;
-          inten = 255;
-          break;
-        case 'rain':
-          dch = pct >= 450 ? ch : (pct < 200 ? 'o' : '*');
-          tintMode = RTINT_RAIN_DROP;
-          inten = clamp255(255 - Math.floor(pct / 10));
-          break;
-        case 'decrypt':
-          dch = GLYPHS_CRYPT[(hash ^ Math.imul(Math.floor(tMs / 45), 2654435761)) % GLYPHS_CRYPT.length];
-          tintMode = RTINT_CIPHER;
-          inten = 220;
-          break;
-        case 'matrix':
-          dch = pct >= 750 ? ch : GLYPHS_MATRIX[(hash ^ Math.imul(Math.floor(tMs / 55), 2246822519)) % GLYPHS_MATRIX.length];
-          tintMode = RTINT_MATRIX_HEAD;
-          inten = pct < 250 ? 255 : clamp255(230 - Math.floor(pct / 10));
-          break;
-        case 'wipe':
-          dch = pct > 650 ? ch : pickRamp(GLYPHS_WIPE, pct);
-          tintMode = RTINT_FLASH;
-          inten = clamp255(240 - Math.floor(pct / 8));
-          break;
-        case 'scattered':
-          dch = pct > 760 ? ch : GLYPHS_SCATTER[(hash ^ Math.imul(Math.floor(tMs / 45), 1103515245)) % GLYPHS_SCATTER.length];
-          tintMode = RTINT_FLASH;
-          inten = clamp255(160 + Math.floor(pct / 11));
-          break;
-        case 'burn':
-          dch = pct > 700 ? ch : GLYPHS_EMBER[(hash ^ Math.imul(Math.floor(tMs / 50), 747796405)) % GLYPHS_EMBER.length];
-          tintMode = RTINT_EMBER;
-          inten = clamp255(Math.floor((pct * 255) / 1000));
-          break;
-        case 'expand':
-          dch = pct >= 720 ? ch : pickRamp(GLYPHS_EXPAND, pct);
-          tintMode = RTINT_WAVE_CREST;
-          inten = clamp255(255 - Math.floor(pct / 10));
-          break;
-        case 'middleout':
-          dch = pct < 400 ? '─' : (pct < 700 ? '█' : ch);
-          tintMode = RTINT_BEAM_HEAD;
-          inten = 255;
-          break;
-        case 'sweep': {
-          const revStart = settleMs > 220 ? settleMs - 220 : startMs;
-          if (tMs < startMs + 90) {
-            dch = '▌'; tintMode = RTINT_FLASH; inten = 220;
-          } else if (tMs < revStart) {
-            dch = ch; tintMode = RTINT_DIM_GHOST; inten = 185;
-          } else {
-            dch = ch; tintMode = RTINT_FLASH; inten = 255;
-          }
-          break;
-        }
-        case 'print':
-          dch = pct < 450 ? '█' : ch;
-          tintMode = RTINT_FLASH;
-          inten = pct < 450 ? 255 : 190;
-          break;
-        case 'rings':
-          dch = pct >= 720 ? ch : GLYPHS_RINGS[(hash + Math.floor(tMs / 40)) % GLYPHS_RINGS.length];
-          tintMode = RTINT_WAVE_CREST;
-          inten = clamp255(240 - Math.floor(pct / 9));
-          break;
-        case 'vhstape':
-          dch = pct >= 780 ? ch : GLYPHS_VHS[(hash ^ Math.imul(Math.floor(tMs / 35), 1664525)) % GLYPHS_VHS.length];
-          tintMode = RTINT_VHS_GLITCH;
-          inten = clamp255(245 - Math.floor(pct / 8));
-          break;
-      }
-      return { ch: dch, rgb: applyRevealTint(tintMode, inten, rgb) };
+      const pct = Math.floor(((tMs - startMs) * 1000) / Math.max(1, settleMs - startMs));
+      const act = REVEAL_ACTIVE_FNS[effect](ch, pct, hash, tMs, startMs, settleMs);
+      return { ch: act.dch, rgb: applyRevealTint(act.tintMode, act.inten, rgb) };
     }
 
     const post = tMs - settleMs;

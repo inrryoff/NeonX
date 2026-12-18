@@ -528,8 +528,7 @@ static void rcap_put_char(RenderDriver *self, wchar_t ch) {
     if (c->len < 255U) c->buf[c->len++] = ch;
 }
 
-static void test_reveal_state_matrix(void) {
-    printf(CLR_B "=== Testando Efeitos de Revelação (Matrizes de Estado) ===\n" CLR_N);
+static void test_reveal_effect_parsing(void) {
 
     RevealEffectType eff = REVEAL_NONE;
     assert_int_equal("Parse waves", reveal_parse_effect("waves", &eff) ? 1 : 0, 1, "waves parsed");
@@ -557,6 +556,9 @@ static void test_reveal_state_matrix(void) {
     assert_int_equal("Random effect deterministic", (int)rnd1, (int)rnd2, "same seed picks same effect");
     assert_int_equal("Random effect range", (rnd1 >= REVEAL_WAVES && rnd1 < REVEAL_EFFECT_COUNT) ? 1 : 0, 1, "valid effect");
 
+}
+
+static void test_reveal_cli_flags(void) {
     /* CLI flags -e / --effect / -R / -wr / --always-reveal */
     struct termprism_options opts;
     termprism_cli_init_options(&opts, COLOR_TRUE);
@@ -586,12 +588,97 @@ static void test_reveal_state_matrix(void) {
     char *argv_bad[] = {"tprism", "--effect", "bogus"};
     assert_int_equal("CLI invalid effect RC", termprism_cli_parse_arguments(3, argv_bad, &opts), 3, "invalid effect fails");
 
+}
+
+static void test_reveal_cli_and_parsing(void) {
+    test_reveal_effect_parsing();
+    test_reveal_cli_flags();
     /* Virtual speed scaling */
     uint64_t ms_def = reveal_virtual_ms(1000000ULL, 13107);
     uint64_t ms_fast = reveal_virtual_ms(1000000ULL, 65536);
     assert_int_equal("Reveal default 1s ms", (ms_def >= 995ULL && ms_def <= 1005ULL) ? 1 : 0, 1, "1x virtual ms");
     assert_int_equal("Reveal 5x speed ms", (ms_fast >= 4990ULL && ms_fast <= 5010ULL) ? 1 : 0, 1, "5x virtual ms");
 
+}
+
+static int check_reveal_grid_settled(const RevealEngine *eng) {
+    for (size_t i = 0; i < eng->total_cells; i++) {
+        if (eng->cells[i].state != RCELL_SETTLED ||
+            eng->cells[i].display_ch != eng->cells[i].target_ch ||
+            eng->cells[i].tint_mode != RTINT_SHADER ||
+            eng->cells[i].intensity != 0U) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void verify_single_reveal_effect(const Content *content, const TermprismContext *nctx,
+                                        RevealEffectType eff, const wchar_t *line2, size_t line0_len) {
+    RevealEngine eng;
+    assert_int_equal("RevealEngine init", reveal_engine_init(&eng, content, eff, 1337U, -65536, true) ? 1 : 0, 1, "init succeeds");
+    assert_int_equal("Initial not completed", eng.completed ? 1 : 0, 0, "t=0 incomplete");
+
+    reveal_engine_step(&eng, eng.duration_ms / 2U);
+    RevealTestCap cap_mid = {{0}, 0, 0};
+    RenderDriver drv_mid = {rcap_set_color, rcap_reset_color, rcap_put_char, &cap_mid, COLOR_TRUE};
+    reveal_render_line(&eng, nctx, 0, 0, 0, 0, 5 << FIXED_SHIFT, 1 << FIXED_SHIFT, 8 << FIXED_SHIFT, &drv_mid);
+    assert_int_equal("Mid-reveal line length", (int)cap_mid.len, (int)line0_len, "exact column width preserved");
+
+    reveal_engine_step(&eng, (uint64_t)eng.duration_ms + 500ULL);
+    assert_int_equal("Final completed", eng.completed ? 1 : 0, 1, "all cells settled");
+    assert_int_equal("Settled grid exact target_ch", check_reveal_grid_settled(&eng), 1, "final matrix matches original text");
+
+    RevealTestCap cap_end = {{0}, 0, 0};
+    RenderDriver drv_end = {rcap_set_color, rcap_reset_color, rcap_put_char, &cap_end, COLOR_NONE};
+    reveal_render_line(&eng, nctx, 2, 2 << FIXED_SHIFT, 0, 0, 5 << FIXED_SHIFT, 1 << FIXED_SHIFT, 8 << FIXED_SHIFT, &drv_end);
+    cap_end.buf[cap_end.len] = L'\0';
+    assert_int_equal("Final UTF-8 line exact", wcscmp(cap_end.buf, line2) == 0 ? 1 : 0, 1, "no-ansi settled line matches input");
+
+    reveal_engine_step(&eng, (uint64_t)eng.duration_ms + 500ULL);
+    assert_int_equal("Final completed", eng.completed ? 1 : 0, 1, "all cells settled");
+
+    reveal_engine_step(&eng, 0ULL);
+    assert_int_equal("Rewind incomplete", eng.completed ? 1 : 0, 0, "cycle rewind resets completed");
+    reveal_engine_free(&eng);
+}
+
+static void verify_sweep_reveal_ghost(const Content *content) {
+    /* REVEAL_SWEEP enters RTINT_DIM_GHOST between forward and reverse passes */
+    RevealEngine sweep_eng;
+    assert_int_equal("Sweep init", reveal_engine_init(&sweep_eng, content, REVEAL_SWEEP, 77U, -65536, true) ? 1 : 0, 1, "sweep init ok");
+    reveal_engine_step(&sweep_eng, sweep_eng.duration_ms / 2U);
+    int saw_ghost = 0;
+    for (size_t i = 0; i < sweep_eng.total_cells; i++) {
+        if (sweep_eng.cells[i].state == RCELL_ACTIVE && sweep_eng.cells[i].tint_mode == RTINT_DIM_GHOST) {
+            saw_ghost = 1;
+            break;
+        }
+    }
+    assert_int_equal("Sweep dim ghost midpoint", saw_ghost, 1, "forward sweep reveals dim ghost before colorizing pass");
+    reveal_engine_free(&sweep_eng);
+
+}
+
+static void verify_whitespace_reveal(void) {
+    /* Whitespace-only input must complete gracefully without hanging */
+    wchar_t ws_line[] = L"    \t  ";
+    wchar_t *ws_lines[1] = {ws_line};
+    size_t ws_lens[1] = {wcslen(ws_line)};
+    Content ws_content = {0};
+    ws_content.lines = ws_lines;
+    ws_content.line_lens = ws_lens;
+    ws_content.count = 1;
+    ws_content.max_line_len = (int)ws_lens[0];
+    RevealEngine ws_eng;
+    assert_int_equal("Whitespace-only reveal init", reveal_engine_init(&ws_eng, &ws_content, REVEAL_RAIN, 99U, -65536, false) ? 1 : 0, 1, "whitespace init ok");
+    assert_int_equal("Whitespace-only completed immediately", ws_eng.completed ? 1 : 0, 1, "never hangs");
+    reveal_engine_free(&ws_eng);
+}
+
+static void test_reveal_state_matrix(void) {
+    printf(CLR_B "=== Testando Efeitos de Revelação (Matrizes de Estado) ===\n" CLR_N);
+    test_reveal_cli_and_parsing();
     /* State-matrix lifecycle across all 14 effects */
     wchar_t line0[] = L"TERMPRISM  2026";
     wchar_t line1[] = L"";
@@ -608,76 +695,10 @@ static void test_reveal_state_matrix(void) {
     termprism_context_init(&nctx);
 
     for (int e = (int)REVEAL_WAVES; e < (int)REVEAL_EFFECT_COUNT; e++) {
-        RevealEngine eng;
-        assert_int_equal("RevealEngine init", reveal_engine_init(&eng, &content, (RevealEffectType)e, 1337U, -65536, true) ? 1 : 0, 1, "init succeeds");
-        assert_int_equal("Initial not completed", eng.completed ? 1 : 0, 0, "t=0 incomplete");
-
-        /* Mid-reveal snapshot + render driver check */
-        reveal_engine_step(&eng, eng.duration_ms / 2U);
-        RevealTestCap cap_mid = {{0}, 0, 0};
-        RenderDriver drv_mid = {rcap_set_color, rcap_reset_color, rcap_put_char, &cap_mid, COLOR_TRUE};
-        reveal_render_line(&eng, &nctx, 0, 0, 0, 0, 5 << FIXED_SHIFT, 1 << FIXED_SHIFT, 8 << FIXED_SHIFT, &drv_mid);
-        assert_int_equal("Mid-reveal line length", (int)cap_mid.len, (int)lens[0], "exact column width preserved");
-
-        /* Final settled state */
-        reveal_engine_step(&eng, (uint64_t)eng.duration_ms + 500ULL);
-        assert_int_equal("Final completed", eng.completed ? 1 : 0, 1, "all cells settled");
-
-        int settled_match = 1;
-        for (size_t i = 0; i < eng.total_cells; i++) {
-            if (eng.cells[i].state != RCELL_SETTLED ||
-                eng.cells[i].display_ch != eng.cells[i].target_ch ||
-                eng.cells[i].tint_mode != RTINT_SHADER ||
-                eng.cells[i].intensity != 0U) {
-                settled_match = 0;
-                break;
-            }
-        }
-        assert_int_equal("Settled grid exact target_ch", settled_match, 1, "final matrix matches original text");
-
-        RevealTestCap cap_end = {{0}, 0, 0};
-        RenderDriver drv_end = {rcap_set_color, rcap_reset_color, rcap_put_char, &cap_end, COLOR_NONE};
-        reveal_render_line(&eng, &nctx, 2, 2 << FIXED_SHIFT, 0, 0, 5 << FIXED_SHIFT, 1 << FIXED_SHIFT, 8 << FIXED_SHIFT, &drv_end);
-        cap_end.buf[cap_end.len] = L'\0';
-        assert_int_equal("Final UTF-8 line exact", wcscmp(cap_end.buf, line2) == 0 ? 1 : 0, 1, "no-ansi settled line matches input");
-
-        reveal_engine_step(&eng, (uint64_t)eng.duration_ms + 500ULL);
-        assert_int_equal("Final completed", eng.completed ? 1 : 0, 1, "all cells settled");
-
-        /* Cycle rewind to t=0 for -wr always-reveal loop */
-        reveal_engine_step(&eng, 0ULL);
-        assert_int_equal("Rewind incomplete", eng.completed ? 1 : 0, 0, "cycle rewind resets completed");
-
-        reveal_engine_free(&eng);
+        verify_single_reveal_effect(&content, &nctx, (RevealEffectType)e, line2, lens[0]);
     }
-
-    /* REVEAL_SWEEP enters RTINT_DIM_GHOST between forward and reverse passes */
-    RevealEngine sweep_eng;
-    assert_int_equal("Sweep init", reveal_engine_init(&sweep_eng, &content, REVEAL_SWEEP, 77U, -65536, true) ? 1 : 0, 1, "sweep init ok");
-    reveal_engine_step(&sweep_eng, sweep_eng.duration_ms / 2U);
-    int saw_ghost = 0;
-    for (size_t i = 0; i < sweep_eng.total_cells; i++) {
-        if (sweep_eng.cells[i].state == RCELL_ACTIVE && sweep_eng.cells[i].tint_mode == RTINT_DIM_GHOST) {
-            saw_ghost = 1;
-            break;
-        }
-    }
-    assert_int_equal("Sweep dim ghost midpoint", saw_ghost, 1, "forward sweep reveals dim ghost before colorizing pass");
-    reveal_engine_free(&sweep_eng);
-
-    /* Whitespace-only input must complete gracefully without hanging */
-    wchar_t ws_line[] = L"    \t  ";
-    wchar_t *ws_lines[1] = {ws_line};
-    size_t ws_lens[1] = {wcslen(ws_line)};
-    Content ws_content = {0};
-    ws_content.lines = ws_lines;
-    ws_content.line_lens = ws_lens;
-    ws_content.count = 1;
-    ws_content.max_line_len = (int)ws_lens[0];
-    RevealEngine ws_eng;
-    assert_int_equal("Whitespace-only reveal init", reveal_engine_init(&ws_eng, &ws_content, REVEAL_RAIN, 99U, -65536, false) ? 1 : 0, 1, "whitespace init ok");
-    assert_int_equal("Whitespace-only completed immediately", ws_eng.completed ? 1 : 0, 1, "never hangs");
-    reveal_engine_free(&ws_eng);
+    verify_sweep_reveal_ghost(&content);
+    verify_whitespace_reveal();
 }
 
 int main(int argc, char** argv) {

@@ -75,6 +75,63 @@ static void run_spin_tool(void) {
     printf("\n");
 }
 
+static bool redirect_input_file(const struct termprism_options *opts) {
+    if (!opts->input_file || strcmp(opts->input_file, "-") == 0) return true;
+#ifdef _WIN32
+    int fd = _open(opts->input_file, _O_RDONLY | _O_BINARY);
+    if (fd < 0 || _dup2(fd, _fileno(stdin)) != 0) {
+        if (fd >= 0) _close(fd);
+        fprintf(stderr, "%s", MSG_F(MSG_ERRO_ABRIR, opts->disable_ansi));
+        return false;
+    }
+    _close(fd);
+#else
+    int fd = open(opts->input_file, O_RDONLY);
+    if (fd < 0 || (fd != STDIN_FILENO && dup2(fd, STDIN_FILENO) < 0)) {
+        if (fd >= 0) close(fd);
+        fprintf(stderr, "%s", MSG_F(MSG_ERRO_ABRIR, opts->disable_ansi));
+        return false;
+    }
+    if (fd != STDIN_FILENO) close(fd);
+#endif
+    return true;
+}
+
+static void apply_runtime_options(const struct termprism_options *opts) {
+    termprism_set_frequency(opts->freq_fixed);
+    termprism_set_gradient_angle(opts->angle_fixed);
+    termprism_set_quantization_level(opts->quantization_level);
+    if (opts->custom_gradient_active) {
+        termprism_set_custom_gradient(opts->c1_r, opts->c1_g, opts->c1_b,
+                                      opts->c2_r, opts->c2_g, opts->c2_b);
+    }
+}
+
+static void resolve_phase_and_reveal(struct termprism_options *opts) {
+    if (!opts->phase_fixed_set) {
+        opts->phase_fixed = termprism_random_phase();
+    }
+    if (opts->random_effect) {
+        opts->reveal_effect = reveal_pick_random((uint32_t)opts->phase_fixed);
+    } else if (opts->always_reveal && opts->reveal_effect == REVEAL_NONE) {
+        opts->reveal_effect = REVEAL_WAVES;
+    }
+}
+
+static bool init_content_storage(Content *content) {
+    content->lines = calloc((size_t)g_max_lines_limit, sizeof(wchar_t*));
+    content->line_lens = calloc((size_t)g_max_lines_limit, sizeof(size_t));
+    if (!content->lines || !content->line_lens) {
+        fprintf(stderr, "%s", MSG(MSG_ERR_MEMORY_ALLOC));
+        free(content->lines);
+        free(content->line_lens);
+        content->lines = NULL;
+        content->line_lens = NULL;
+        return false;
+    }
+    return true;
+}
+
 int main(int argc, char *argv[]) {
     init_system_context();
 
@@ -87,73 +144,24 @@ int main(int argc, char *argv[]) {
         return parse_res;
     }
 
-    termprism_set_frequency(opts.freq_fixed);
-    termprism_set_gradient_angle(opts.angle_fixed);
-    termprism_set_quantization_level(opts.quantization_level);
-
-    if (opts.custom_gradient_active) {
-        termprism_set_custom_gradient(opts.c1_r, opts.c1_g, opts.c1_b, opts.c2_r, opts.c2_g, opts.c2_b);
-    }
+    apply_runtime_options(&opts);
 
     int info_res = handle_info_commands(&opts);
     if (info_res != -1) return info_res;
-
     if (opts.spin_flag) {
         run_spin_tool();
         return 0;
     }
+    if (!redirect_input_file(&opts)) return 1;
 
-    if (opts.input_file && strcmp(opts.input_file, "-") != 0) {
-#ifdef _WIN32
-        int fd = _open(opts.input_file, _O_RDONLY | _O_BINARY);
-        if (fd < 0 || _dup2(fd, _fileno(stdin)) != 0) {
-            if (fd >= 0) _close(fd);
-            fprintf(stderr, "%s", MSG_F(MSG_ERRO_ABRIR, opts.disable_ansi));
-            return 1;
-        }
-        _close(fd);
-#else
-        int fd = open(opts.input_file, O_RDONLY);
-        if (fd < 0 || (fd != STDIN_FILENO && dup2(fd, STDIN_FILENO) < 0)) {
-            if (fd >= 0) close(fd);
-            fprintf(stderr, "%s", MSG_F(MSG_ERRO_ABRIR, opts.disable_ansi));
-            return 1;
-        }
-        if (fd != STDIN_FILENO) close(fd);
-#endif
-    }
-
-    if (!opts.phase_fixed_set) {
-        opts.phase_fixed = termprism_random_phase();
-    }
-    if (opts.random_effect) {
-        opts.reveal_effect = reveal_pick_random((uint32_t)opts.phase_fixed);
-    } else if (opts.always_reveal && opts.reveal_effect == REVEAL_NONE) {
-        opts.reveal_effect = REVEAL_WAVES;
-    }
+    resolve_phase_and_reveal(&opts);
 
     Content content = {0};
     terminal_setup_signals(&content);
-
-    content.lines = malloc((size_t)g_max_lines_limit * sizeof(wchar_t*));
-    content.line_lens = malloc((size_t)g_max_lines_limit * sizeof(size_t));
-    if (!content.lines || !content.line_lens) {
-        fprintf(stderr, "%s", MSG(MSG_ERR_MEMORY_ALLOC));
-        if (content.lines) free(content.lines);
-        if (content.line_lens) free(content.line_lens);
-        return 1;
-    }
-    memset(content.lines, 0, (size_t)g_max_lines_limit * sizeof(wchar_t*));
-    memset(content.line_lens, 0, (size_t)g_max_lines_limit * sizeof(size_t));
+    if (!init_content_storage(&content)) return 1;
 
     load_input_data(&opts, &content);
-
-    int res;
-    if (opts.stream_mode) {
-        res = run_stream_mode(&opts, &content);
-    } else {
-        res = run_buffered_mode(&opts, &content);
-    }
+    int res = opts.stream_mode ? run_stream_mode(&opts, &content) : run_buffered_mode(&opts, &content);
     cleanup_and_exit(&content, res);
     return res;
 }

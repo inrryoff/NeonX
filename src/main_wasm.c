@@ -103,37 +103,46 @@ static size_t wasm_append_u8_ascii(char *dst, int val) {
     return 1U;
 }
 
-static size_t wasm_decode_utf8_cp(const unsigned char *s, size_t rem, uint32_t *out_cp) {
-    if (rem == 0U) {
-        *out_cp = 0U;
-        return 0U;
+static bool wasm_utf8_cont_ok(const unsigned char *s, size_t n) {
+    for (size_t i = 1; i < n; i++) {
+        if ((s[i] & 0xC0U) != 0x80U) return false;
     }
+    return true;
+}
+
+static size_t wasm_decode_utf8_seq_n(const unsigned char *s, size_t seq_len,
+                                       uint32_t lead_mask, uint32_t min_cp, uint32_t max_cp,
+                                       bool reject_surrogate, uint32_t *out_cp) {
+    if (!wasm_utf8_cont_ok(s, seq_len)) return 0U;
+    uint32_t cp = (uint32_t)(s[0] & lead_mask);
+    for (size_t i = 1; i < seq_len; i++) {
+        cp = (cp << 6) | (uint32_t)(s[i] & 0x3FU);
+    }
+    if (cp < min_cp || cp > max_cp) return 0U;
+    if (reject_surrogate && cp >= 0xD800U && cp <= 0xDFFFU) return 0U;
+    *out_cp = cp;
+    return seq_len;
+}
+
+static size_t wasm_decode_utf8_multi(const unsigned char *s, size_t rem, uint32_t *out_cp) {
     unsigned char b0 = s[0];
-    if (b0 < 0x80U) {
-        *out_cp = (uint32_t)b0;
-        return 1U;
+    size_t got = 0U;
+    if ((b0 & 0xE0U) == 0xC0U && rem >= 2U) {
+        got = wasm_decode_utf8_seq_n(s, 2U, 0x1FU, 0x80U, 0x7FFU, false, out_cp);
+    } else if ((b0 & 0xF0U) == 0xE0U && rem >= 3U) {
+        got = wasm_decode_utf8_seq_n(s, 3U, 0x0FU, 0x800U, 0xFFFFU, true, out_cp);
+    } else if ((b0 & 0xF8U) == 0xF0U && rem >= 4U) {
+        got = wasm_decode_utf8_seq_n(s, 4U, 0x07U, 0x10000U, 0x10FFFFU, false, out_cp);
     }
-    if ((b0 & 0xE0U) == 0xC0U && rem >= 2U && (s[1] & 0xC0U) == 0x80U) {
-        uint32_t cp = ((uint32_t)(b0 & 0x1FU) << 6) | (uint32_t)(s[1] & 0x3FU);
-        if (cp >= 0x80U) {
-            *out_cp = cp;
-            return 2U;
-        }
-    } else if ((b0 & 0xF0U) == 0xE0U && rem >= 3U && (s[1] & 0xC0U) == 0x80U && (s[2] & 0xC0U) == 0x80U) {
-        uint32_t cp = ((uint32_t)(b0 & 0x0FU) << 12) | ((uint32_t)(s[1] & 0x3FU) << 6) | (uint32_t)(s[2] & 0x3FU);
-        if (cp >= 0x800U && (cp < 0xD800U || cp > 0xDFFFU)) {
-            *out_cp = cp;
-            return 3U;
-        }
-    } else if ((b0 & 0xF8U) == 0xF0U && rem >= 4U && (s[1] & 0xC0U) == 0x80U && (s[2] & 0xC0U) == 0x80U && (s[3] & 0xC0U) == 0x80U) {
-        uint32_t cp = ((uint32_t)(b0 & 0x07U) << 18) | ((uint32_t)(s[1] & 0x3FU) << 12) | ((uint32_t)(s[2] & 0x3FU) << 6) | (uint32_t)(s[3] & 0x3FU);
-        if (cp >= 0x10000U && cp <= 0x10FFFFU) {
-            *out_cp = cp;
-            return 4U;
-        }
-    }
+    if (got > 0U) return got;
     *out_cp = 0xFFFDUL;
     return 1U;
+}
+
+static size_t wasm_decode_utf8_cp(const unsigned char *s, size_t rem, uint32_t *out_cp) {
+    if (rem == 0U) { *out_cp = 0U; return 0U; }
+    if (s[0] < 0x80U) { *out_cp = (uint32_t)s[0]; return 1U; }
+    return wasm_decode_utf8_multi(s, rem, out_cp);
 }
 
 static size_t wasm_encode_utf8_cp(uint32_t cp, char out[4]) {
@@ -253,101 +262,100 @@ static void wasm_free_content_cache(void) {
     g_cache.max_w = 0;
 }
 
+typedef struct {
+    wchar_t **lines;
+    size_t *line_lens;
+    wchar_t *pool;
+    char *text_copy;
+    int line_cap;
+    int line_count;
+    size_t pool_cap;
+    size_t pool_used;
+    size_t line_start_idx;
+    int max_w;
+} WasmParseBuf;
+
+static void wasm_free_parse_buf(WasmParseBuf *b) {
+    free(b->lines);
+    free(b->line_lens);
+    free(b->pool);
+    free(b->text_copy);
+}
+
+static bool wasm_ensure_pool_room(WasmParseBuf *b, size_t need) {
+    if (b->pool_used + need <= b->pool_cap) return true;
+    size_t next_cap = b->pool_cap * 2U + 16U;
+    wchar_t *np = (wchar_t *)realloc(b->pool, next_cap * sizeof(wchar_t));
+    if (!np) return false;
+    b->pool = np;
+    b->pool_cap = next_cap;
+    return true;
+}
+
+static bool wasm_commit_parsed_line(WasmParseBuf *b) {
+    size_t line_len = b->pool_used - b->line_start_idx;
+    if (!wasm_ensure_pool_room(b, 1U)) return false;
+    b->pool[b->pool_used++] = L'\0';
+    if (b->line_count >= b->line_cap) {
+        int next_lcap = b->line_cap * 2;
+        wchar_t **nl = (wchar_t **)realloc(b->lines, (size_t)next_lcap * sizeof(wchar_t *));
+        size_t *nll = (size_t *)realloc(b->line_lens, (size_t)next_lcap * sizeof(size_t));
+        if (!nl || !nll) {
+            if (nl) b->lines = nl;
+            if (nll) b->line_lens = nll;
+            return false;
+        }
+        b->lines = nl;
+        b->line_lens = nll;
+        b->line_cap = next_lcap;
+    }
+    b->lines[b->line_count] = (wchar_t *)(uintptr_t)b->line_start_idx;
+    b->line_lens[b->line_count] = line_len;
+    if ((int)line_len > b->max_w) b->max_w = (int)line_len;
+    b->line_count++;
+    b->line_start_idx = b->pool_used;
+    return true;
+}
+
 static bool wasm_parse_utf8_content(const char *input_text, size_t len) {
-    int line_cap = 16;
-    int line_count = 0;
-    wchar_t **lines = (wchar_t **)calloc((size_t)line_cap, sizeof(wchar_t *));
-    size_t *line_lens = (size_t *)calloc((size_t)line_cap, sizeof(size_t));
-    size_t pool_cap = len + 32U;
-    wchar_t *pool = (wchar_t *)malloc(pool_cap * sizeof(wchar_t));
-    char *text_copy = (char *)malloc(len + 1U);
-    if (!lines || !line_lens || !pool || !text_copy) {
-        free(lines);
-        free(line_lens);
-        free(pool);
-        free(text_copy);
+    WasmParseBuf b = {0};
+    b.line_cap = 16;
+    b.pool_cap = len + 32U;
+    b.max_w = 1;
+    b.lines = (wchar_t **)calloc((size_t)b.line_cap, sizeof(wchar_t *));
+    b.line_lens = (size_t *)calloc((size_t)b.line_cap, sizeof(size_t));
+    b.pool = (wchar_t *)malloc(b.pool_cap * sizeof(wchar_t));
+    b.text_copy = (char *)malloc(len + 1U);
+    if (!b.lines || !b.line_lens || !b.pool || !b.text_copy) {
+        wasm_free_parse_buf(&b);
         return false;
     }
-    memcpy(text_copy, input_text, len + 1U);
+    memcpy(b.text_copy, input_text, len + 1U);
 
-    size_t pool_used = 0U;
-    size_t line_start_idx = 0U;
-    int max_w = 1;
     const unsigned char *bytes = (const unsigned char *)input_text;
     size_t pos = 0U;
-
     while (pos <= len) {
         bool at_end = (pos == len);
         uint32_t cp = 0U;
         size_t adv = at_end ? 1U : wasm_decode_utf8_cp(bytes + pos, len - pos, &cp);
-
         if (at_end || cp == (uint32_t)'\n') {
-            size_t line_len = pool_used - line_start_idx;
-            if (pool_used + 1U > pool_cap) {
-                size_t next_cap = pool_cap * 2U + 16U;
-                wchar_t *np = (wchar_t *)realloc(pool, next_cap * sizeof(wchar_t));
-                if (!np) {
-                    free(lines); free(line_lens); free(pool); free(text_copy);
-                    return false;
-                }
-                pool = np;
-                pool_cap = next_cap;
-            }
-            pool[pool_used++] = L'\0';
-            if (line_count >= line_cap) {
-                int next_lcap = line_cap * 2;
-                wchar_t **nl = (wchar_t **)realloc(lines, (size_t)next_lcap * sizeof(wchar_t *));
-                size_t *nll = (size_t *)realloc(line_lens, (size_t)next_lcap * sizeof(size_t));
-                if (!nl || !nll) {
-                    free(nl ? nl : lines);
-                    free(nll ? nll : line_lens);
-                    free(pool);
-                    free(text_copy);
-                    return false;
-                }
-                lines = nl;
-                line_lens = nll;
-                line_cap = next_lcap;
-            }
-            /* Store relative offsets temporarily until pool stops moving */
-            lines[line_count] = (wchar_t *)(uintptr_t)line_start_idx;
-            line_lens[line_count] = line_len;
-            if ((int)line_len > max_w) max_w = (int)line_len;
-            line_count++;
-            line_start_idx = pool_used;
-            pos += adv;
-            continue;
-        }
-
-        if (cp != (uint32_t)'\r' && cp != 0x1BU) {
-            if (pool_used + 2U > pool_cap) {
-                size_t next_cap = pool_cap * 2U + 16U;
-                wchar_t *np = (wchar_t *)realloc(pool, next_cap * sizeof(wchar_t));
-                if (!np) {
-                    free(lines); free(line_lens); free(pool); free(text_copy);
-                    return false;
-                }
-                pool = np;
-                pool_cap = next_cap;
-            }
-            pool[pool_used++] = (wchar_t)cp;
+            if (!wasm_commit_parsed_line(&b)) { wasm_free_parse_buf(&b); return false; }
+        } else if (cp != (uint32_t)'\r' && cp != 0x1BU) {
+            if (!wasm_ensure_pool_room(&b, 2U)) { wasm_free_parse_buf(&b); return false; }
+            b.pool[b.pool_used++] = (wchar_t)cp;
         }
         pos += adv;
     }
 
-    for (int i = 0; i < line_count; i++) {
-        size_t off = (size_t)(uintptr_t)lines[i];
-        lines[i] = pool + off;
-    }
-
+    for (int i = 0; i < b.line_count; i++) b.lines[i] = b.pool + (size_t)(uintptr_t)b.lines[i];
     wasm_free_content_cache();
-    g_cache.text_copy = text_copy;
+    g_cache.text_copy = b.text_copy;
     g_cache.text_len = len;
-    g_cache.content.lines = lines;
-    g_cache.content.line_lens = line_lens;
-    g_cache.content.count = line_count;
-    g_cache.content.pool = pool;
-    g_cache.max_w = max_w;
+    g_cache.content.lines = b.lines;
+    g_cache.content.line_lens = b.line_lens;
+    g_cache.content.count = b.line_count;
+    g_cache.content.pool = b.pool;
+    g_cache.max_w = b.max_w;
     g_cache.has_content = true;
     return true;
 }
@@ -464,21 +472,50 @@ bool termprism_wasm_set_preset(const char *name, int *out_mode, int32_t *out_spe
     return false;
 }
 
-static char *wasm_render_internal(const char *input_text, int mode, int width, int height,
-                                  int32_t phase, const char *reveal_name, int32_t reveal_progress_q16,
-                                  uint32_t seed, bool html_mode) {
-    if (!input_text) return NULL;
+static bool wasm_ensure_render_buffer(void) {
     if (!wasm_buffer) {
         wasm_buffer_cap = 16384U;
         wasm_buffer = (char *)malloc(wasm_buffer_cap);
-        if (!wasm_buffer) return NULL;
+        if (!wasm_buffer) return false;
     }
     wasm_buffer[0] = '\0';
+    return true;
+}
+
+static void wasm_step_reveal_progress(RevealEffectType eff, int32_t reveal_progress_q16) {
+    if (eff <= REVEAL_NONE || !g_cache.has_reveal) return;
+    uint64_t vms = g_cache.reveal.duration_ms;
+    if (reveal_progress_q16 <= 0) {
+        vms = 0ULL;
+    } else if (reveal_progress_q16 < FIXED_ONE) {
+        vms = ((uint64_t)(uint32_t)reveal_progress_q16 * (uint64_t)g_cache.reveal.duration_ms) >> FIXED_SHIFT;
+    }
+    reveal_engine_step(&g_cache.reveal, vms);
+}
+
+static void wasm_emit_rendered_lines(const TermprismContext *def_ctx, RevealEffectType eff,
+                                     int mode, int32_t phase, int32_t cx, int32_t cy,
+                                     int32_t max_dist, RenderDriver *driver) {
+    bool use_reveal = (eff > REVEAL_NONE && g_cache.has_reveal);
+    for (int y = 0; y < g_cache.content.count; y++) {
+        int32_t y_fixed = (int32_t)((uint32_t)y << FIXED_SHIFT);
+        if (use_reveal) {
+            reveal_render_line(&g_cache.reveal, def_ctx, y, y_fixed, phase, mode, cx, cy, max_dist, driver);
+        } else {
+            termprism_ctx_render_line(def_ctx, g_cache.content.lines[y], g_cache.content.line_lens[y],
+                                      y_fixed, phase, mode, cx, cy, max_dist, driver);
+        }
+        if (y + 1 < g_cache.content.count) wasm_put_char(driver, L'\n');
+    }
+}
+
+static char *wasm_render_internal(const char *input_text, int mode, int width, int height,
+                                  int32_t phase, const char *reveal_name, int32_t reveal_progress_q16,
+                                  uint32_t seed, bool html_mode) {
+    if (!input_text || !wasm_ensure_render_buffer()) return NULL;
 
     RevealEffectType eff = REVEAL_NONE;
-    if (reveal_name && *reveal_name) {
-        (void)reveal_parse_effect(reveal_name, &eff);
-    }
+    if (reveal_name && *reveal_name) (void)reveal_parse_effect(reveal_name, &eff);
 
     const TermprismContext *def_ctx = termprism_default_context();
     int32_t angle_fixed = def_ctx ? def_ctx->gradient_angle_fixed : -FIXED_ONE;
@@ -486,47 +523,15 @@ static char *wasm_render_internal(const char *input_text, int mode, int width, i
 
     int w = (width > 0) ? width : g_cache.max_w;
     int h = (height > 0) ? height : g_cache.content.count;
-    if (w < 1) w = 1;
-    if (h < 1) h = 1;
-
-    int32_t cx = (int32_t)w << (FIXED_SHIFT - 1);
-    int32_t cy = (int32_t)h << (FIXED_SHIFT - 1);
+    int32_t cx = (int32_t)(w < 1 ? 1 : w) << (FIXED_SHIFT - 1);
+    int32_t cy = (int32_t)(h < 1 ? 1 : h) << (FIXED_SHIFT - 1);
     int32_t max_dist = termprism_fast_dist_fixed(cx, cy);
 
-    if (eff > REVEAL_NONE && g_cache.has_reveal) {
-        uint64_t vms = g_cache.reveal.duration_ms;
-        if (reveal_progress_q16 <= 0) {
-            vms = 0ULL;
-        } else if (reveal_progress_q16 < FIXED_ONE) {
-            vms = ((uint64_t)(uint32_t)reveal_progress_q16 * (uint64_t)g_cache.reveal.duration_ms) >> FIXED_SHIFT;
-        }
-        reveal_engine_step(&g_cache.reveal, vms);
-    }
+    wasm_step_reveal_progress(eff, reveal_progress_q16);
 
-    WasmDriverCtx ctx = {
-        wasm_buffer,
-        0U,
-        wasm_buffer_cap,
-        -1,
-        -1,
-        -1,
-        html_mode,
-        false
-    };
-    RenderDriver driver = { wasm_set_color, wasm_reset_color, wasm_put_char, &ctx, COLOR_TRUE };
-
-    for (int y = 0; y < g_cache.content.count; y++) {
-        int32_t y_fixed = (int32_t)((uint32_t)y << FIXED_SHIFT);
-        if (eff > REVEAL_NONE && g_cache.has_reveal) {
-            reveal_render_line(&g_cache.reveal, def_ctx, y, y_fixed, phase, mode, cx, cy, max_dist, &driver);
-        } else {
-            termprism_ctx_render_line(def_ctx, g_cache.content.lines[y], g_cache.content.line_lens[y],
-                                      y_fixed, phase, mode, cx, cy, max_dist, &driver);
-        }
-        if (y + 1 < g_cache.content.count) {
-            wasm_put_char(&driver, L'\n');
-        }
-    }
+    WasmDriverCtx ctx = {wasm_buffer, 0U, wasm_buffer_cap, -1, -1, -1, html_mode, false};
+    RenderDriver driver = {wasm_set_color, wasm_reset_color, wasm_put_char, &ctx, COLOR_TRUE};
+    wasm_emit_rendered_lines(def_ctx, eff, mode, phase, cx, cy, max_dist, &driver);
     return ctx.buf ? ctx.buf : wasm_buffer;
 }
 

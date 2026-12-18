@@ -218,10 +218,10 @@ sudo make install`
     }).catch(() => {});
   }
 
-  // 0. Mobile menu toggle
-  const navToggle = document.querySelector('[data-nav-toggle]');
-  const mobileNav = document.getElementById('mobile-nav');
-  if (navToggle && mobileNav) {
+  function initMobileNav() {
+    const navToggle = document.querySelector('[data-nav-toggle]');
+    const mobileNav = document.getElementById('mobile-nav');
+    if (!navToggle || !mobileNav) return;
     navToggle.addEventListener('click', () => {
       const open = mobileNav.getAttribute('data-open') === 'true';
       mobileNav.setAttribute('data-open', open ? 'false' : 'true');
@@ -229,17 +229,18 @@ sudo make install`
     });
   }
 
-  // 1. Copy buttons on static elements
-  document.querySelectorAll('[data-copy-target]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const target = document.getElementById(btn.getAttribute('data-copy-target'));
-      if (target) copyWithFeedback(btn, target.textContent.trim());
+  function initCopyButtons() {
+    document.querySelectorAll('[data-copy-target]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = document.getElementById(btn.getAttribute('data-copy-target'));
+        if (target) copyWithFeedback(btn, target.textContent.trim());
+      });
     });
-  });
+  }
 
-  // 2. Story chapter tabs (index.html)
-  const storyButtons = document.querySelectorAll('[data-chapter]');
-  if (storyButtons.length > 0 && document.getElementById('story-title')) {
+  function initStoryTabs() {
+    const storyButtons = document.querySelectorAll('[data-chapter]');
+    if (storyButtons.length === 0 || !document.getElementById('story-title')) return;
     const renderChapter = (key) => {
       const ch = CHAPTERS[key];
       if (!ch) return;
@@ -262,48 +263,27 @@ sudo make install`
     renderChapter('renascimento');
   }
 
-  // 3. Architecture Code tabs (arquitetura.html)
-  const codeButtons = document.querySelectorAll('[data-code-tab]');
-  const codePre = document.getElementById('arch-code-pre');
-  if (codeButtons.length > 0 && codePre) {
-    const renderCodeTab = (key) => {
-      if (!CODE_SNIPPETS[key]) return;
-      codePre.textContent = CODE_SNIPPETS[key];
-      codeButtons.forEach((b) => {
-        const on = b.getAttribute('data-code-tab') === key;
+  function initPreTabs(selector, attr, preId, snippets, defaultKey) {
+    const buttons = document.querySelectorAll(selector);
+    const pre = document.getElementById(preId);
+    if (buttons.length === 0 || !pre) return;
+    const renderTab = (key) => {
+      if (!snippets[key]) return;
+      pre.textContent = snippets[key];
+      buttons.forEach((b) => {
+        const on = b.getAttribute(attr) === key;
         b.classList.toggle('active', on);
         b.setAttribute('aria-selected', on ? 'true' : 'false');
       });
     };
-    codeButtons.forEach((btn) => {
-      btn.addEventListener('click', () => renderCodeTab(btn.getAttribute('data-code-tab')));
-    });
-    renderCodeTab('cli');
+    buttons.forEach((btn) => btn.addEventListener('click', () => renderTab(btn.getAttribute(attr))));
+    renderTab(defaultKey);
   }
 
-  // 4. Install OS tabs (instalar.html)
-  const osButtons = document.querySelectorAll('[data-os-tab]');
-  const osPre = document.getElementById('install-code-pre');
-  if (osButtons.length > 0 && osPre) {
-    const renderOsTab = (key) => {
-      if (!INSTALL_SNIPPETS[key]) return;
-      osPre.textContent = INSTALL_SNIPPETS[key];
-      osButtons.forEach((b) => {
-        const on = b.getAttribute('data-os-tab') === key;
-        b.classList.toggle('active', on);
-        b.setAttribute('aria-selected', on ? 'true' : 'false');
-      });
-    };
-    osButtons.forEach((btn) => {
-      btn.addEventListener('click', () => renderOsTab(btn.getAttribute('data-os-tab')));
-    });
-    renderOsTab('linux');
-  }
-
-  // 5. Interactive Simulator (simulador.html)
-  const elOut = document.getElementById('term-output');
-  const elInput = document.getElementById('term-input');
-  if (!elOut || !elInput) return;
+  function initSimulator() {
+    const elOut = document.getElementById('term-output');
+    const elInput = document.getElementById('term-input');
+    if (!elOut || !elInput) return;
 
   const MAX_SIM_INPUT_CHARS = 8192;
   const sim = {
@@ -788,7 +768,15 @@ sudo make install`
       }
       renderNow();
     }
+      requestAnimationFrame(tick);
+    }
     requestAnimationFrame(tick);
   }
-  requestAnimationFrame(tick);
+
+  initMobileNav();
+  initCopyButtons();
+  initStoryTabs();
+  initPreTabs('[data-code-tab]', 'data-code-tab', 'arch-code-pre', CODE_SNIPPETS, 'cli');
+  initPreTabs('[data-os-tab]', 'data-os-tab', 'install-code-pre', INSTALL_SNIPPETS, 'linux');
+  initSimulator();
 })();

@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.cloudfunctions.net https://*.firebasestorage.app wss://*.firebaseio.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <title>Galeria de GIFs &amp; Mídia ADM — Termprism</title>
+  <meta name="description" content="Suíte oficial com os 64 GIFs dos 31 presets, 14 efeitos de revelação e 16 modos do Termprism, além da galeria visual gerenciada pelo administrador." />
+  <meta property="og:title" content="Galeria de GIFs &amp; Mídia ADM — Termprism" />
+  <meta property="og:description" content="Explore todos os presets, efeitos de revelação e modos em GIFs leves e confira as capturas publicadas na galeria oficial." />
+  <meta name="google-site-verification" content="c_YaLHnmaq_he17Y6skIlv4CSQCmn8T9V1JfJE3p-NM" />
+  <meta name="author" content="inrryoff" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="theme-color" content="#08090d" />
+  <link rel="canonical" href="https://termprism.web.app/galeria.html" />
+  <meta property="og:site_name" content="Termprism" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="pt_BR" />
+  <meta property="og:url" content="https://termprism.web.app/galeria.html" />
+  <meta property="og:image" content="https://termprism.web.app/assets/hero-prism.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/png" href="assets/termprism-ico.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link id="gfonts-css" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body id="top">
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="brand-wordmark">Termprism</a>
+
+      <nav class="header-nav" aria-label="Navegação principal">
+        <a href="index.html">Início</a>
+        <a href="simulador.html">Simulador</a>
+        <a href="galeria.html" aria-current="page">Galeria</a>
+        <a href="arquitetura.html">Arquitetura</a>
+        <a href="instalar.html">Instalar</a>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" id="adm-auth-btn" class="header-cta">Login ADM</button>
+        <button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="mobile-nav" aria-label="Abrir menu de navegação">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <nav id="mobile-nav" class="mobile-nav" data-open="false" aria-label="Menu móvel">
+      <div class="mobile-nav-inner">
+        <a href="index.html">Início</a>
+        <a href="simulador.html">Simulador Interativo</a>
+        <a href="galeria.html" aria-current="page">Galeria de GIFs &amp; Mídia</a>
+        <a href="arquitetura.html">Arquitetura &amp; API C</a>
+        <a href="instalar.html">Instalar tprism</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container page-hero-inner">
+        <div class="page-hero-copy">
+          <div class="kicker">Suíte Oficial · 64 GIFs + Curadoria ADM</div>
+          <h1 class="page-title">Todos os efeitos em movimento e galeria do projeto.</h1>
+          <p class="page-desc">
+            Cada GIF foi gerado quadro a quadro diretamente pelo núcleo Q16.16 em C. Abaixo você explora todos os 31 presets, 14 revelações e 16 modos — e o administrador publica novas capturas via Firebase.
+          </p>
+        </div>
+        <a href="simulador.html" class="btn-secondary">Abrir Simulador</a>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div class="kicker">01. Destaques Principais</div>
+          <h2 class="section-title">Capturas showcase da engine C.</h2>
+        </div>
+        <div id="showcase-grid" class="gallery-grid gallery-grid-3"></div>
+      </div>
+    </section>
+
+    <section class="section" id="sessao-gifs">
+      <div class="container">
+        <div class="gallery-toolbar">
+          <div>
+            <div class="kicker">02. Sessão de GIFs</div>
+            <h2 class="section-title">31 Presets · 14 Revelações · 16 Modos</h2>
+          </div>
+          <div class="gallery-controls">
+            <div class="segmented-bar" id="gif-filter-bar" role="tablist" aria-label="Filtrar GIFs">
+              <button type="button" class="seg-btn is-active" data-filter="all">Todos (61)</button>
+              <button type="button" class="seg-btn" data-filter="preset">Presets (31)</button>
+              <button type="button" class="seg-btn" data-filter="reveal">Revelação (14)</button>
+              <button type="button" class="seg-btn" data-filter="mode">Modos (16)</button>
+            </div>
+            <input type="search" id="gif-search-input" class="gallery-search" placeholder="Filtrar nome ou flag..." aria-label="Filtrar GIFs" />
+          </div>
+        </div>
+        <div id="gif-catalog-grid" class="gallery-grid gallery-grid-4"></div>
+      </div>
+    </section>
+
+    <section class="section" id="suite-imagens">
+      <div class="container">
+        <div class="gallery-toolbar">
+          <div>
+            <div class="kicker">03. Suíte de Imagens</div>
+            <h2 class="section-title">Acervo visual e uploads do administrador.</h2>
+          </div>
+          <div class="gallery-controls">
+            <button type="button" id="refresh-gallery-btn" class="btn-secondary">Atualizar</button>
+          </div>
+        </div>
+
+        <div id="adm-panel" class="adm-panel" hidden>
+          <div class="adm-panel-head">
+            <h3>Publicar nova mídia (Somente ADM)</h3>
+            <span id="adm-user-email" class="adm-meta"></span>
+          </div>
+          <div id="adm-verify-banner" class="adm-alert" hidden>
+            <p>As regras exigem e-mail verificado (<code>email_verified == true</code>) ou UID na coleção <code>/admins</code>.</p>
+            <div class="adm-alert-actions">
+              <button type="button" id="send-verify-btn" class="btn-primary">Enviar verificação</button>
+              <button type="button" id="reload-session-btn" class="btn-secondary">Atualizar sessão</button>
+            </div>
+            <p id="verify-status-msg"></p>
+          </div>
+          <form id="adm-upload-form" class="adm-form">
+            <div class="adm-row">
+              <label>
+                <span>Título</span>
+                <input type="text" id="pub-title" required maxlength="120" placeholder="Ex: Banner Matrix 120x35" />
+              </label>
+              <label>
+                <span>Categoria</span>
+                <select id="pub-cat">
+                  <option value="showcase">Showcase</option>
+                  <option value="preset">Preset</option>
+                  <option value="reveal">Revelação</option>
+                  <option value="mode">Modo</option>
+                  <option value="community">Comunidade</option>
+                </select>
+              </label>
+              <label>
+                <span>Tipo</span>
+                <select id="pub-type">
+                  <option value="image">Imagem</option>
+                  <option value="gif">GIF animado</option>
+                </select>
+              </label>
+            </div>
+            <div class="adm-row">
+              <label>
+                <span>Arquivo local (PNG, JPG, WebP, GIF · até 10 MB)</span>
+                <input type="file" id="pub-file" accept="image/png,image/jpeg,image/webp,image/gif" />
+              </label>
+              <label>
+                <span>Ou URL HTTPS externa</span>
+                <input type="url" id="pub-url" maxlength="1000" placeholder="https://..." />
+              </label>
+            </div>
+            <div class="adm-row">
+              <label>
+                <span>Comando CLI (opcional)</span>
+                <input type="text" id="pub-cli" maxlength="240" placeholder="tprism banner.txt --preset cyberpunk" />
+              </label>
+              <label>
+                <span>Descrição (opcional)</span>
+                <input type="text" id="pub-desc" maxlength="400" placeholder="Notas sobre paleta ou captura..." />
+              </label>
+            </div>
+            <div id="pub-progress-wrap" class="adm-progress" hidden>
+              <div id="pub-progress-bar" class="adm-progress-bar"></div>
+            </div>
+            <p id="pub-feedback" class="adm-feedback" hidden></p>
+            <div class="adm-submit-row">
+              <button type="submit" id="pub-submit-btn" class="btn-primary">Publicar na Galeria</button>
+            </div>
+          </form>
+        </div>
+
+        <p id="gallery-sync-note" class="gallery-note"></p>
+        <div id="image-suite-grid" class="gallery-grid gallery-grid-3"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="adm-auth-modal" class="tp-modal" hidden role="dialog" aria-modal="true" aria-label="Login Administrador">
+    <div class="tp-modal-card tp-modal-sm">
+      <div class="tp-modal-head">
+        <h3>Acesso do Administrador</h3>
+        <button type="button" class="tp-modal-close" data-close-auth aria-label="Fechar">✕</button>
+      </div>
+      <form id="adm-login-form" class="adm-login-form">
+        <label>
+          <span>E-mail</span>
+          <input type="email" id="login-email" required autocomplete="email" value="inrryoff@gmail.com" />
+        </label>
+        <label>
+          <span>Senha</span>
+          <input type="password" id="login-pass" required autocomplete="current-password" placeholder="Sua senha do Firebase Auth" />
+        </label>
+        <p id="login-error" class="adm-error" hidden></p>
+        <div class="adm-submit-row">
+          <button type="button" class="btn-secondary" data-close-auth>Cancelar</button>
+          <button type="submit" id="login-submit-btn" class="btn-primary">Entrar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="lightbox-modal" class="tp-modal" hidden role="dialog" aria-modal="true" aria-label="Visualização ampliada">
+    <div class="tp-modal-card">
+      <div class="tp-modal-head">
+        <div>
+          <p id="lb-meta" class="adm-meta"></p>
+          <h3 id="lb-title"></h3>
+        </div>
+        <button type="button" class="tp-modal-close" data-close-lb aria-label="Fechar">✕</button>
+      </div>
+      <div class="tp-modal-media">
+        <img id="lb-img" src="" alt="" referrerpolicy="no-referrer" />
+      </div>
+      <div class="tp-modal-foot">
+        <p id="lb-desc" class="adm-meta"></p>
+        <div class="tp-modal-actions">
+          <button type="button" id="lb-copy-btn" class="btn-secondary"></button>
+          <a id="lb-download-btn" href="#" download class="btn-primary">Baixar arquivo</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>Termprism · Binário CLI <code>tprism</code> · Licença GPLv3 · © 2026 <a href="https://github.com/inrryoff" target="_blank" rel="noopener noreferrer">inrryoff</a></div>
+      <div class="footer-links">
+        <a href="https://github.com/inrryoff/Termprism" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/inrryoff/Termprism/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/inrryoff/Termprism/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+        <a href="https://t.me/inrryoff" target="_blank" rel="noopener noreferrer">Telegram</a>
+        <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener noreferrer">GPL v3</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="gallery-app.js"></script>
+</body>
+</html>

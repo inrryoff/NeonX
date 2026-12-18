@@ -140,112 +140,123 @@ static bool commit_decode_line(TermprismDecodeState *st) {
     return true;
 }
 
+static bool flush_line_if_full(TermprismDecodeState *st, size_t need_slots) {
+    if (st->cur_len + need_slots <= (size_t)(MAX_LINE_LEN - 1)) return true;
+    return commit_decode_line(st) && !st->abort_stop;
+}
+
+static size_t ensure_ascii_pool_avail(TermprismDecodeState *st, size_t rem_bytes) {
+    size_t avail = st->pool_cap - st->pool_used;
+    if (avail > 0) return avail;
+    size_t rem_line = (size_t)(MAX_LINE_LEN - 1) - st->cur_len;
+    size_t want = (rem_bytes < rem_line) ? rem_bytes : rem_line;
+    if (want == 0) want = 1;
+    if (!termprism_ensure_input_pool(st->content, &st->pool_cap, st->pool_used, want)) {
+        st->oom = true;
+        return 0;
+    }
+    return st->pool_cap - st->pool_used;
+}
+
+static bool decode_ascii_step(TermprismDecodeState *st, const uint8_t *buf, size_t len, size_t *pos) {
+    if (buf[*pos] == '\n') {
+        if (!commit_decode_line(st)) return false;
+        (*pos)++;
+        return true;
+    }
+    if (!flush_line_if_full(st, 1)) return false;
+
+    size_t run_max = ensure_ascii_pool_avail(st, len - *pos);
+    if (run_max == 0) return false;
+    size_t avail_line = (size_t)(MAX_LINE_LEN - 1) - st->cur_len;
+    size_t avail_raw = len - *pos;
+    if (avail_line < run_max) run_max = avail_line;
+    if (avail_raw < run_max) run_max = avail_raw;
+
+    const uint8_t *src = buf + *pos;
+    wchar_t *dst = st->content->pool + st->pool_used;
+    size_t k = 0;
+    for (; k < run_max; k++) {
+        uint8_t c = src[k];
+        if (c >= 0x80 || c == '\n') break;
+        dst[k] = (c == 0x1B) ? L'?' : (c == 0 ? L' ' : (wchar_t)c);
+    }
+    *pos += k;
+    st->pool_used += k;
+    st->cur_len += k;
+    return true;
+}
+
+static bool append_surrogate_pair(TermprismDecodeState *st, uint32_t cp) {
+    if (!flush_line_if_full(st, 2)) return false;
+    if (!termprism_ensure_input_pool(st->content, &st->pool_cap, st->pool_used, 2)) {
+        st->oom = true;
+        return false;
+    }
+    uint32_t u = cp - 0x10000U;
+    st->content->pool[st->pool_used++] = (wchar_t)(0xD800U + (u >> 10));
+    st->content->pool[st->pool_used++] = (wchar_t)(0xDC00U + (u & 0x3FFU));
+    st->cur_len += 2;
+    return true;
+}
+
+static bool decode_utf8_step(TermprismDecodeState *st, const uint8_t *buf, size_t len, size_t *pos, bool carry_incomplete) {
+    uint32_t cp = 0;
+    size_t seq = termprism_decode_utf8_seq(buf + *pos, len - *pos, &cp);
+    if (seq == 0) {
+        if (!carry_incomplete) *pos = len;
+        return false;
+    }
+    if (seq == (size_t)-1) {
+        if (!append_decoded_wchar(st, L'?')) return false;
+        (*pos)++;
+        return true;
+    }
+    if (sizeof(wchar_t) >= 4 || cp <= 0xFFFF) {
+        if (!append_decoded_wchar(st, (wchar_t)cp)) return false;
+        *pos += seq;
+        return true;
+    }
+    if (!append_surrogate_pair(st, cp)) return false;
+    *pos += seq;
+    return true;
+}
+
+static bool decode_mbrtowc_step(TermprismDecodeState *st, const uint8_t *buf, size_t len, size_t *pos, bool carry_incomplete) {
+    wchar_t wc = 0;
+    size_t rc = mbrtowc(&wc, (const char *)(buf + *pos), len - *pos, &st->mbs);
+    if (rc == (size_t)-2) {
+        if (!carry_incomplete) *pos = len;
+        return false;
+    }
+    if (rc == (size_t)-1) {
+        memset(&st->mbs, 0, sizeof(st->mbs));
+        wc = L'?';
+        rc = 1;
+    } else if (rc == 0) {
+        wc = L' ';
+        rc = 1;
+    } else if (wc == (wchar_t)0x1B) {
+        wc = L'?';
+    }
+    if (!append_decoded_wchar(st, wc)) return false;
+    *pos += rc;
+    return true;
+}
+
 size_t termprism_decode_block(TermprismDecodeState *st, const uint8_t *buf, size_t len, bool carry_incomplete) {
     size_t pos = 0;
     while (pos < len && !st->abort_stop && !st->oom) {
-        uint8_t b0 = buf[pos];
-        if (b0 < 0x80) {
-            if (b0 == '\n') {
-                if (!commit_decode_line(st)) break;
-                pos++;
-                continue;
-            }
-
-            if (st->cur_len >= (size_t)(MAX_LINE_LEN - 1)) {
-                if (!commit_decode_line(st)) break;
-                if (st->abort_stop) break;
-            }
-
-            size_t avail_pool = st->pool_cap - st->pool_used;
-            if (avail_pool == 0) {
-                size_t want = len - pos;
-                size_t rem_line = (size_t)(MAX_LINE_LEN - 1) - st->cur_len;
-                if (want > rem_line) want = rem_line;
-                if (want == 0) want = 1;
-                if (!termprism_ensure_input_pool(st->content, &st->pool_cap, st->pool_used, want)) {
-                    st->oom = true;
-                    break;
-                }
-                avail_pool = st->pool_cap - st->pool_used;
-            }
-
-            size_t run_max = avail_pool;
-            size_t avail_line = (size_t)(MAX_LINE_LEN - 1) - st->cur_len;
-            size_t avail_raw = len - pos;
-            if (avail_line < run_max) run_max = avail_line;
-            if (avail_raw < run_max) run_max = avail_raw;
-
-            const uint8_t *src = buf + pos;
-            wchar_t *dst = st->content->pool + st->pool_used;
-            size_t k = 0;
-            for (; k < run_max; k++) {
-                uint8_t c = src[k];
-                if (c >= 0x80 || c == '\n') break;
-                if (c == 0x1B) dst[k] = L'?';
-                else if (c == 0) dst[k] = L' ';
-                else dst[k] = (wchar_t)c;
-            }
-            pos += k;
-            st->pool_used += k;
-            st->cur_len += k;
+        if (buf[pos] < 0x80) {
+            if (!decode_ascii_step(st, buf, len, &pos)) break;
             continue;
         }
-
-        if (carry_incomplete && (len - pos) < 8) {
-            break;
-        }
-
-        if (st->cur_len >= (size_t)(MAX_LINE_LEN - 1)) {
-            if (!commit_decode_line(st)) break;
-            if (st->abort_stop) break;
-        }
-
-        if (st->utf8_fast) {
-            uint32_t cp = 0;
-            size_t seq = termprism_decode_utf8_seq(buf + pos, len - pos, &cp);
-            if (seq == 0) {
-                if (!carry_incomplete) pos = len;
-                break;
-            } else if (seq == (size_t)-1) {
-                if (!append_decoded_wchar(st, L'?')) break;
-                pos++;
-            } else if (sizeof(wchar_t) >= 4 || cp <= 0xFFFF) {
-                if (!append_decoded_wchar(st, (wchar_t)cp)) break;
-                pos += seq;
-            } else {
-                if (st->cur_len + 2 > (size_t)(MAX_LINE_LEN - 1)) {
-                    if (!commit_decode_line(st)) break;
-                    if (st->abort_stop) break;
-                }
-                if (!termprism_ensure_input_pool(st->content, &st->pool_cap, st->pool_used, 2)) {
-                    st->oom = true;
-                    break;
-                }
-                uint32_t u = cp - 0x10000U;
-                st->content->pool[st->pool_used++] = (wchar_t)(0xD800U + (u >> 10));
-                st->content->pool[st->pool_used++] = (wchar_t)(0xDC00U + (u & 0x3FFU));
-                st->cur_len += 2;
-                pos += seq;
-            }
-        } else {
-            wchar_t wc = 0;
-            size_t rc = mbrtowc(&wc, (const char *)(buf + pos), len - pos, &st->mbs);
-            if (rc == (size_t)-2) {
-                if (!carry_incomplete) pos = len;
-                break;
-            } else if (rc == (size_t)-1) {
-                memset(&st->mbs, 0, sizeof(st->mbs));
-                wc = L'?';
-                rc = 1;
-            } else if (rc == 0) {
-                wc = L' ';
-                rc = 1;
-            } else if (wc == (wchar_t)0x1B) {
-                wc = L'?';
-            }
-            if (!append_decoded_wchar(st, wc)) break;
-            pos += rc;
-        }
+        if (carry_incomplete && (len - pos) < 8) break;
+        if (!flush_line_if_full(st, 1)) break;
+        bool ok = st->utf8_fast
+            ? decode_utf8_step(st, buf, len, &pos, carry_incomplete)
+            : decode_mbrtowc_step(st, buf, len, &pos, carry_incomplete);
+        if (!ok) break;
     }
     return pos;
 }
