@@ -298,7 +298,7 @@ rm -f "termprism_linux-${arch}.zip"
 ### 🤖 Android
 
 <details>
-<summary><strong>🤖 Android / Termux (ARM64 & ARM32 Bionic)</strong></summary>
+<summary><strong>🤖 Android Bionic (ARM64 & ARM32)</strong></summary>
 
 ```bash
 case "$(uname -m)" in
@@ -314,7 +314,7 @@ chmod +x "$PREFIX/bin/tprism"
 rm -f "termprism_android-${arch}.zip"
 ```
 
-> Ou compile direto no Termux: `pkg install clang make git && git clone https://github.com/inrryoff/Termprism.git && cd Termprism && make && make install PREFIX="$PREFIX"`
+> Ou compile direto no Termux: `pkg install clang make git && git clone https://github.com/inrryoff/Termprism.git && cd Termprism && make install`
 
 </details>
 
