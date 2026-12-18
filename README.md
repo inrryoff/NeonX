@@ -1,7 +1,7 @@
 <!-- ────────────────────────────────────────────────
      NeonX — Colorizador de Terminal Profissional
      Termprism — Colorizador de Terminal Profissional
-     README v3.0.3-STABLE
+     README v3.0.4-STABLE
      ──────────────────────────────────────────────── -->
 
 <div align="center">
@@ -14,7 +14,7 @@
 **Um Shader Engine de Terminal Profissional
 rápido, bonito e multi‑plataforma**
 
-[![Versão](https://img.shields.io/badge/version-3.0.3--STABLE-blue?style=flat-square)](https://github.com/inrryoff/Termprism/releases)
+[![Versão](https://img.shields.io/badge/version-3.0.4--STABLE-blue?style=flat-square)](https://github.com/inrryoff/Termprism/releases)
 [![Termprism Web](https://img.shields.io/badge/Termprism-Web_Demo-0a0a0f?style=flat-square&logo=terminal&logoColor=00ffcc)](https://termprism-web.netlify.app/)
 [![Plataformas](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Android%20%7C%20Windows%20%7C%20WASM-brightgreen?style=flat-square)]()
 [![Licença](https://img.shields.io/badge/license-GPL%20v3-red?style=flat-square)](./LICENSE)
@@ -119,14 +119,12 @@ Associam automaticamente modo de shader + paleta RGB + ângulo. Exemplos: `cyber
 ---
 
 
-## 🆕 Novidades da v3.0.3-STABLE
+## 🆕 Novidades da v3.0.4-STABLE
 
-- **RevealEngine** — introdução de 14 efeitos de revelação temporal com suporte a loops e transições aleatórias.
-- **Suporte WebAssembly** — compatibilidade total com navegadores via drivers para HTML, ANSI e Canvas RGBA.
-- **Arquitetura Modular** — refatoração do núcleo em módulos especializados para melhor manutenção e escalabilidade.
-- **Otimização de Paralelismo** — escalonamento dinâmico de threads baseado na densidade de caracteres e linhas.
-- **Processamento de Entrada** — novo carregador com decodificação UTF-8 e sanitização ANSI em uma única passada.
-- **Performance de E/S** — implementação de emissão atômica via `writev()` para reduzir o overhead de chamadas de sistema.
+- **Deploy automatizado** — Adicionado workflow no GitHub Actions para publicação contínua do site oficial no Firebase Hosting.
+- **Infraestrutura Firebase** — Configurados cabeçalhos de segurança, políticas de cache para ativos estáticos e exclusão de arquivos temporários no Git.
+- **Migração de domínio** — Atualizadas URLs canônicas, metadados de SEO, `sitemap.xml` e `robots.txt` para o novo endereço `termprism.web.app`.
+- **Limpeza de configuração** — Removido o arquivo `.env.example` após a transição para o fluxo de hospedagem estática.
 
 ---
 

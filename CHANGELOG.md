@@ -2,6 +2,25 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [3.0.4-STABLE] – 2026
+
+> Comparação base: `v3.0.3..v3.0.4`
+
+### Adicionado
+
+- **CI/CD / Workflow:** Implementação do workflow `firebase-hosting.yml` via GitHub Actions para automação do deploy do site oficial. O gatilho é acionado por pushes na branch `main` que contenham alterações no diretório `Termprism_site/` ou em arquivos de configuração do Firebase.
+- **Infraestrutura / Firebase:** Inclusão dos arquivos de configuração `.firebaserc` e `firebase.json`, definindo o projeto `termprism` como destino, configurando o diretório público para `Termprism_site` e estabelecendo políticas de cabeçalhos de segurança (`X-Content-Type-Options`, `X-Frame-Options`) e estratégias de cache para ativos estáticos (CSS, JS e imagens).
+- **Build / Git:** Adição da entrada `.firebase/` ao arquivo `.gitignore` para evitar o versionamento de arquivos temporários da CLI do Firebase.
+
+### Alterado
+
+- **Documentação / Site:** Migração da URL canônica e dos metadados de SEO (Open Graph e Twitter Card) de `termprism-web.netlify.app` para o novo domínio oficial `termprism.web.app` em todas as páginas HTML (`index.html`, `arquitetura.html`, `instalar.html`, `simulador.html`).
+- **SEO / Indexação:** Atualização das referências de localização no arquivo `sitemap.xml` e do caminho do sitemap no arquivo `robots.txt` para refletir o novo domínio no Firebase.
+
+### Removido
+
+- **Configuração:** Exclusão do arquivo `.env.example`, removendo a definição de porta padrão (`PORT=3000`) que não é mais necessária para o novo fluxo de hospedagem estática.
+
 # [3.0.3-STABLE] – 2026
 
 > Comparação base: `v3.0.1..v3.0.3`
