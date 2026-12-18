@@ -15,7 +15,7 @@
 rápido, bonito e multi‑plataforma**
 
 [![Versão](https://img.shields.io/badge/version-3.0.4--STABLE-blue?style=flat-square)](https://github.com/inrryoff/Termprism/releases)
-[![Termprism Web](https://img.shields.io/badge/Termprism-Web_Demo-0a0a0f?style=flat-square&logo=terminal&logoColor=00ffcc)](https://termprism-web.netlify.app/)
+[![Termprism Web](https://img.shields.io/badge/Termprism-Web_Demo-0a0a0f?style=flat-square&logo=terminal&logoColor=00ffcc)](https://termprism.web.app)
 [![Plataformas](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Android%20%7C%20Windows%20%7C%20WASM-brightgreen?style=flat-square)]()
 [![Licença](https://img.shields.io/badge/license-GPL%20v3-red?style=flat-square)](./LICENSE)
 [![Testes](https://img.shields.io/github/actions/workflow/status/inrryoff/Termprism/tests.yml?branch=main&label=tests&style=flat-square)](https://github.com/inrryoff/Termprism/actions/workflows/tests.yml)
@@ -114,7 +114,7 @@ Associam automaticamente modo de shader + paleta RGB + ângulo. Exemplos: `cyber
 
 ---
 
-> 🌐 **[Ver comparativo completo com análise detalhada →](https://termprism-web.netlify.app/comparativo?v=2)**
+> 🌐 **[Ver comparativo completo com análise detalhada](https://termprism.web.app)**
 
 ---
 
