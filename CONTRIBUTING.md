@@ -9,7 +9,7 @@ Bem-vindo(a) ao **Termprism**! Este documento centraliza tudo o que você precis
   - [2. Melhorando a Documentação (PRs de Docs)](#2-melhorando-a-documentação-prs-de-docs)
   - [3. Sugerindo Presets, Paletas e Melhorias](#3-sugerindo-presets-paletas-e-melhorias)
   - [4. Fluxo de Pull Request e Tags de Automação](#4-fluxo-de-pull-request-e-tags-de-automação)
-- [Parte 2 — Para Desenvolvedores (Arquitetura & Programação)](#-parte-2--para-desenvolvedores])
+- [Parte 2 — Para Desenvolvedores (Arquitetura & Programação)](#-parte-2--para-desenvolvedores)
   - [1. Arquitetura do Termprism](#1-arquitetura-do-termprism)
   - [2. Desenvolvendo no Termprism (Guia Prático)](#2-desenvolvendo-no-termprism-guia-prático)
   - [3. Boas Práticas de Programação do Termprism](#3-boas-práticas-de-programação-do-termprism)
