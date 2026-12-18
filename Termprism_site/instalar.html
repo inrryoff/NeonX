@@ -8,11 +8,26 @@
   <meta name="description" content="Instale o binário tprism no Linux, Android (Termux), macOS, Windows ou compile da fonte a partir do repositório oficial no GitHub." />
   <meta property="og:title" content="Instalar tprism &amp; Releases — Termprism" />
   <meta property="og:description" content="Instale o binário tprism no Linux, Android (Termux), macOS, Windows ou compile a partir do código fonte." />
-  <meta name="google-site-verific>ation" content="c_YaLHnmaq_he17Y6skIlv4CSQCmn8T9V1JfJE3p-NM" />
+  <meta name="google-site-verification" content="c_YaLHnmaq_he17Y6skIlv4CSQCmn8T9V1JfJE3p-NM" />
+  <meta name="keywords" content="instalar tprism, download termprism, termux tprism, linux cli shader, macos homebrew alternative, windows terminal shader" />
+  <meta name="author" content="inrryoff" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="theme-color" content="#08090d" />
+  <link rel="canonical" href="https://termprism-web.netlify.app/instalar.html" />
+  <meta property="og:site_name" content="Termprism" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="pt_BR" />
+  <meta property="og:url" content="https://termprism-web.netlify.app/instalar.html" />
+  <meta property="og:image" content="https://termprism-web.netlify.app/assets/hero-prism.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Instalar tprism &amp; Releases — Termprism" />
+  <meta name="twitter:description" content="Baixe e instale o binário tprism para Linux, Android Termux, macOS e Windows." />
+  <meta name="twitter:image" content="https://termprism-web.netlify.app/assets/hero-prism.jpg" />
   <link rel="icon" type="image/png" href="assets/termprism-ico.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link id="gfonts-css" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body id="top">
@@ -68,15 +83,17 @@
         <div class="code-panel">
           <div class="code-panel-head">
             <div class="segmented-bar" role="tablist" aria-label="Sistemas suportados">
-              <button type="button" class="seg-btn active" data-os-tab="linux">Linux</button>
-              <button type="button" class="seg-btn" data-os-tab="android">Android (Termux)</button>
-              <button type="button" class="seg-btn" data-os-tab="macos">macOS</button>
-              <button type="button" class="seg-btn" data-os-tab="win_ps">Windows PowerShell</button>
-              <button type="button" class="seg-btn" data-os-tab="source">Compilar da Fonte</button>
+              <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-os-tab="linux">Linux</button>
+              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-os-tab="android">Android (Termux)</button>
+              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-os-tab="macos">macOS</button>
+              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-os-tab="win_ps">Windows PowerShell</button>
+              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-os-tab="source">Compilar da Fonte</button>
             </div>
             <button type="button" class="copy-mini" data-copy-target="install-code-pre">Copiar comandos</button>
           </div>
-          <pre id="install-code-pre" class="code-pre"></pre>
+          <pre id="install-code-pre" class="code-pre">curl -LO "https://github.com/inrryoff/Termprism/releases/latest/download/termprism_linux-x64.zip"
+unzip -o "termprism_linux-x64.zip"
+sudo mv tprism /usr/local/bin/ &amp;&amp; sudo chmod +x /usr/local/bin/tprism</pre>
         </div>
       </div>
     </section>
@@ -156,7 +173,7 @@
     </div>
   </footer>
 
-  <script src="engine.js"></script>
-  <script src="app.js"></script>
+  <script src="engine.js" defer></script>
+  <script src="app.js" defer></script>
 </body>
 </html>

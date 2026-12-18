@@ -8,11 +8,26 @@
   <meta name="description" content="Teste em tempo real os 16 modos de shader, 31 presets e 14 efeitos de revelação do Termprism diretamente no navegador com WASM ou fallback Q16.16." />
   <meta property="og:title" content="Simulador Interativo Q16.16 — Termprism" />
   <meta property="og:description" content="Teste em tempo real os 16 modos de shader, 31 presets e 14 efeitos de revelação do Termprism diretamente no navegador." />
-  <meta name="google-site-verific>ation" content="c_YaLHnmaq_he17Y6skIlv4CSQCmn8T9V1JfJE3p-NM" />
+  <meta name="google-site-verification" content="c_YaLHnmaq_he17Y6skIlv4CSQCmn8T9V1JfJE3p-NM" />
+  <meta name="keywords" content="termprism simulador, tprism online, webassembly shader terminal, testar presets cli, efeitos de revelação terminal" />
+  <meta name="author" content="inrryoff" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="theme-color" content="#08090d" />
+  <link rel="canonical" href="https://termprism-web.netlify.app/simulador.html" />
+  <meta property="og:site_name" content="Termprism" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="pt_BR" />
+  <meta property="og:url" content="https://termprism-web.netlify.app/simulador.html" />
+  <meta property="og:image" content="https://termprism-web.netlify.app/assets/hero-prism.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Simulador Interativo — Termprism" />
+  <meta name="twitter:description" content="Teste os 16 shaders, 31 presets e 14 efeitos de revelação do Termprism diretamente no navegador." />
+  <meta name="twitter:image" content="https://termprism-web.netlify.app/assets/hero-prism.jpg" />
   <link rel="icon" type="image/png" href="assets/termprism-ico.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link id="gfonts-css" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body id="top">
@@ -112,7 +127,7 @@
               </div>
 
               <div class="switch-row">
-                <span>Loop contínuo de revelação (-wr)</span>
+                <label for="sim-wr">Loop contínuo de revelação (-wr)</label>
                 <input type="checkbox" id="sim-wr" class="switch-input" />
               </div>
 
@@ -242,7 +257,7 @@
     </div>
   </footer>
 
-  <script src="engine.js"></script>
-  <script src="app.js"></script>
+  <script src="engine.js" defer></script>
+  <script src="app.js" defer></script>
 </body>
 </html>

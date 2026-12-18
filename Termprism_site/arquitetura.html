@@ -8,11 +8,26 @@
   <meta name="description" content="Entenda a arquitetura Q16.16 do Termprism, RenderPool multithread, drivers desacoplados em termprism.h, ponte Emscripten WASM e lista de shaders." />
   <meta property="og:title" content="Arquitetura &amp; Biblioteca C — Termprism" />
   <meta property="og:description" content="Entenda a arquitetura Q16.16 do Termprism, RenderPool multithread, API termprism.h e ponte Emscripten WASM." />
-  <meta name="google-site-verific>ation" content="c_YaLHnmaq_he17Y6skIlv4CSQCmn8T9V1JfJE3p-NM" />
+  <meta name="google-site-verification" content="c_YaLHnmaq_he17Y6skIlv4CSQCmn8T9V1JfJE3p-NM" />
+  <meta name="keywords" content="termprism arquitetura, termprism.h, ponto fixo Q16.16, RenderPool writev, WebAssembly C99, biblioteca C terminal" />
+  <meta name="author" content="inrryoff" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="theme-color" content="#08090d" />
+  <link rel="canonical" href="https://termprism-web.netlify.app/arquitetura.html" />
+  <meta property="og:site_name" content="Termprism" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="pt_BR" />
+  <meta property="og:url" content="https://termprism-web.netlify.app/arquitetura.html" />
+  <meta property="og:image" content="https://termprism-web.netlify.app/assets/hero-prism.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Arquitetura &amp; Biblioteca C — Termprism" />
+  <meta name="twitter:description" content="Aritmética Q16.16 sem FPU, RenderPool multithread e API termprism.h." />
+  <meta name="twitter:image" content="https://termprism-web.netlify.app/assets/hero-prism.jpg" />
   <link rel="icon" type="image/png" href="assets/termprism-ico.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link id="gfonts-css" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body id="top">
@@ -68,7 +83,7 @@
         <div class="bento-grid">
           <article class="bento-card bento-wide">
             <div class="bento-index">01 · Núcleo Matemático</div>
-            <h3>Aritmética de Ponto Fixo Q16.16</h3>
+            <h2>Aritmética de Ponto Fixo Q16.16</h2>
             <p>
               Todos os shaders, rotações, decaimentos e curvas trigonométricas operam com inteiros de 32 e 64 bits (65536 = 1.0) sobre uma LUT senoidal de 4096 posições gerada por série de Taylor inteira de 7ª ordem. Isso elimina variações de FPU entre x86, ARM64, ARM32 e WebAssembly.
             </p>
@@ -76,7 +91,7 @@
 
           <article class="bento-card">
             <div class="bento-index">02 · Concorrência</div>
-            <h3>RenderPool + writev atômico</h3>
+            <h2>RenderPool + writev atômico</h2>
             <p>
               Fatias alinhadas em cache (64 bytes) entre threads persistentes, com cache por pixel adjacente e emissão atômica em lote via writev para zerar flickering no TTY.
             </p>
@@ -84,7 +99,7 @@
 
           <article class="bento-card">
             <div class="bento-index">03 · Biblioteca Pública</div>
-            <h3>termprism.h e TermprismContext</h3>
+            <h2>termprism.h e TermprismContext</h2>
             <p>
               Contextos isolados permitem que múltiplas threads renderizem presets e gradientes distintos simultaneamente através da interface abstrata RenderDriver.
             </p>
@@ -92,7 +107,7 @@
 
           <article class="bento-card bento-wide">
             <div class="bento-index">04 · Efeitos Temporais &amp; CI</div>
-            <h3>14 matrizes de revelação, Android NDK nativo e sanitizers</h3>
+            <h2>14 matrizes de revelação, Android NDK nativo e sanitizers</h2>
             <p>
               Os modos de revelação operam em matriz 2D independente da taxa de quadros, com modo contínuo (-wr). Cada release passa por compilação com -Werror, testes unitários, fuzzing de parser, ASan/UBSan e validação Bionic ELF para Termux.
             </p>
@@ -101,7 +116,7 @@
 
         <div class="catalog-grid">
           <section class="catalog-card">
-            <h3>16 Modos de Shader (-m)</h3>
+            <h2>16 Modos de Shader (-m)</h2>
             <ul class="catalog-list">
               <li><strong>00</strong>Gradiente Diagonal</li>
               <li><strong>01</strong>Sunset Duplo</li>
@@ -123,7 +138,7 @@
           </section>
 
           <section class="catalog-card">
-            <h3>14 Efeitos de Revelação (-e)</h3>
+            <h2>14 Efeitos de Revelação (-e)</h2>
             <ul class="catalog-list">
               <li><strong>01</strong>waves</li>
               <li><strong>02</strong>beams</li>
@@ -146,13 +161,14 @@
         <div class="code-panel">
           <div class="code-panel-head">
             <div class="segmented-bar" role="tablist" aria-label="Exemplos de uso">
-              <button type="button" class="seg-btn active" data-code-tab="cli">Uso na CLI (tprism)</button>
-              <button type="button" class="seg-btn" data-code-tab="clib">Biblioteca C (termprism.h)</button>
-              <button type="button" class="seg-btn" data-code-tab="wasm">WebAssembly (JS)</button>
+              <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-code-tab="cli">Uso na CLI (tprism)</button>
+              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-code-tab="clib">Biblioteca C (termprism.h)</button>
+              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-code-tab="wasm">WebAssembly (JS)</button>
             </div>
             <button type="button" class="copy-mini" data-copy-target="arch-code-pre">Copiar código</button>
           </div>
-          <pre id="arch-code-pre" class="code-pre"></pre>
+          <pre id="arch-code-pre" class="code-pre"># Efeito de revelação em loop contínuo com preset aleatório
+cat banner.txt | tprism -e waves --preset cyberpunk</pre>
         </div>
 
         <div class="note-box">
@@ -178,7 +194,7 @@
     </div>
   </footer>
 
-  <script src="engine.js"></script>
-  <script src="app.js"></script>
+  <script src="engine.js" defer></script>
+  <script src="app.js" defer></script>
 </body>
 </html>

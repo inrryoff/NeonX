@@ -8,11 +8,27 @@
   <meta name="description" content="Termprism (binário tprism): a evolução do NeonX em C puro com aritmética Q16.16, 16 modos de shader, 31 presets, 14 efeitos de revelação e suporte nativo multiplataforma." />
   <meta property="og:title" content="Termprism — Motor de Shaders e Revelação para Terminal" />
   <meta property="og:description" content="Termprism (binário tprism): a evolução do NeonX em C puro com aritmética Q16.16, 16 modos de shader, 31 presets, 14 efeitos de revelação e suporte nativo multiplataforma." />
-  <meta name="google-site-verific>ation" content="c_YaLHnmaq_he17Y6skIlv4CSQCmn8T9V1JfJE3p-NM" />
+  <meta name="google-site-verification" content="c_YaLHnmaq_he17Y6skIlv4CSQCmn8T9V1JfJE3p-NM" />
+  <meta name="keywords" content="termprism, tprism, neonx, colorizador de terminal, shader engine terminal, lolcat alternative, terminal em C, WebAssembly terminal, Q16.16, efeitos de terminal, ANSI colors, CLI shader" />
+  <meta name="author" content="inrryoff" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <meta name="theme-color" content="#08090d" />
+  <link rel="canonical" href="https://termprism-web.netlify.app/" />
+  <meta property="og:site_name" content="Termprism" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="pt_BR" />
+  <meta property="og:url" content="https://termprism-web.netlify.app/" />
+  <meta property="og:image" content="https://termprism-web.netlify.app/assets/hero-prism.jpg" />
+  <meta property="og:image:alt" content="Termprism — Motor de Shaders e Revelação para Terminal" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Termprism — Motor de Shaders e Revelação para Terminal" />
+  <meta name="twitter:description" content="Motor de shaders procedurais para terminal em C puro com aritmética Q16.16, 16 shaders, 31 presets, 14 efeitos de revelação e WebAssembly." />
+  <meta name="twitter:image" content="https://termprism-web.netlify.app/assets/hero-prism.jpg" />
   <link rel="icon" type="image/png" href="assets/termprism-ico.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link id="gfonts-css" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body id="top">
@@ -76,11 +92,18 @@
           </div>
 
           <div class="hero-media">
-            <img
-              src="assets/hero-prism.jpg"
-              alt="Prisma óptico refratando feixes espectrais sobre superfície escura de laboratório"
-              referrerpolicy="no-referrer"
-            />
+            <picture>
+              <source srcset="assets/hero-prism.webp" type="image/webp" />
+              <img
+                src="assets/hero-prism.jpg"
+                width="960"
+                height="536"
+                fetchpriority="high"
+                decoding="async"
+                alt="Prisma óptico refratando feixes espectrais sobre superfície escura de laboratório"
+                referrerpolicy="no-referrer"
+              />
+            </picture>
             <div class="media-scrim">
               <p class="media-caption">
                 <strong>Quadro completo em vez de linha a linha.</strong> Cada frame calcula coordenadas 2D, paleta RGB e estados de revelação antes de emitir uma única escrita atômica.
@@ -121,10 +144,10 @@
         </div>
 
         <div class="segmented-bar" role="tablist" aria-label="Capítulos da evolução">
-          <button type="button" class="seg-btn" data-chapter="origem">01. Origem no Termux</button>
-          <button type="button" class="seg-btn" data-chapter="q16">02. Ponto Fixo Q16.16</button>
-          <button type="button" class="seg-btn" data-chapter="neonx">03. Era NeonX</button>
-          <button type="button" class="seg-btn active" data-chapter="renascimento">04. Renascimento Termprism</button>
+          <button type="button" class="seg-btn" role="tab" aria-selected="false" data-chapter="origem">01. Origem no Termux</button>
+          <button type="button" class="seg-btn" role="tab" aria-selected="false" data-chapter="q16">02. Ponto Fixo Q16.16</button>
+          <button type="button" class="seg-btn" role="tab" aria-selected="false" data-chapter="neonx">03. Era NeonX</button>
+          <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-chapter="renascimento">04. Renascimento Termprism</button>
         </div>
 
         <div class="story-grid">
@@ -132,26 +155,33 @@
             <div>
               <div class="story-meta" id="story-meta">Capítulo 04 · O Renascimento</div>
               <h3 id="story-title">Identidade única, biblioteca reentrante e binário enxuto</h3>
-              <p id="story-body" class="story-body"></p>
+              <p id="story-body" class="story-body">Para romper a colisão de nomes no ecossistema e consolidar a maturidade da engine C, o projeto renasce como Termprism. O cabeçalho mestre termprism.h introduz TermprismContext para renderização paralela sem estado global, pacotes de distribuição organizados e o comando direto tprism no terminal.</p>
             </div>
             <div class="story-diff">
               <div class="story-diff-col">
-                <h4 id="story-before-title">Antes</h4>
-                <p id="story-before-body"></p>
+                <h4 id="story-before-title">NeonX monolítico</h4>
+                <p id="story-before-body">Nome genérico e estado compartilhado estático limitando múltiplos contextos.</p>
               </div>
               <div class="story-diff-col">
-                <h4 id="story-after-title">Agora</h4>
-                <p id="story-after-body"></p>
+                <h4 id="story-after-title">Termprism + tprism</h4>
+                <p id="story-after-body">Marca própria, TermprismContext thread-safe, builds Android Bionic verificados e comando ágil.</p>
               </div>
             </div>
           </article>
 
           <div class="story-photo">
-            <img
-              src="assets/studio-craft.jpg"
-              alt="Ambiente de desenvolvimento minimalista dedicado à engenharia de software em C"
-              referrerpolicy="no-referrer"
-            />
+            <picture>
+              <source srcset="assets/studio-craft.webp" type="image/webp" />
+              <img
+                src="assets/studio-craft.jpg"
+                width="760"
+                height="568"
+                loading="lazy"
+                decoding="async"
+                alt="Ambiente de desenvolvimento minimalista dedicado à engenharia de software em C"
+                referrerpolicy="no-referrer"
+              />
+            </picture>
           </div>
         </div>
 
@@ -277,7 +307,7 @@
     </div>
   </footer>
 
-  <script src="engine.js"></script>
-  <script src="app.js"></script>
+  <script src="engine.js" defer></script>
+  <script src="app.js" defer></script>
 </body>
 </html>

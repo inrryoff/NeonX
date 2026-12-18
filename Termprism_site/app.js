@@ -1,6 +1,11 @@
 (function () {
   'use strict';
 
+  const gfontsLink = document.getElementById('gfonts-css');
+  if (gfontsLink && gfontsLink.media !== 'all') {
+    gfontsLink.media = 'all';
+  }
+
   const E = window.TermprismWebEngine;
   if (!E) return;
 
@@ -245,7 +250,11 @@ sudo make install`
       document.getElementById('story-before-body').textContent = ch.beforeBody;
       document.getElementById('story-after-title').textContent = ch.afterTitle;
       document.getElementById('story-after-body').textContent = ch.afterBody;
-      storyButtons.forEach((b) => b.classList.toggle('active', b.getAttribute('data-chapter') === key));
+      storyButtons.forEach((b) => {
+        const on = b.getAttribute('data-chapter') === key;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
     };
     storyButtons.forEach((btn) => {
       btn.addEventListener('click', () => renderChapter(btn.getAttribute('data-chapter')));
@@ -260,7 +269,11 @@ sudo make install`
     const renderCodeTab = (key) => {
       if (!CODE_SNIPPETS[key]) return;
       codePre.textContent = CODE_SNIPPETS[key];
-      codeButtons.forEach((b) => b.classList.toggle('active', b.getAttribute('data-code-tab') === key));
+      codeButtons.forEach((b) => {
+        const on = b.getAttribute('data-code-tab') === key;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
     };
     codeButtons.forEach((btn) => {
       btn.addEventListener('click', () => renderCodeTab(btn.getAttribute('data-code-tab')));
@@ -275,7 +288,11 @@ sudo make install`
     const renderOsTab = (key) => {
       if (!INSTALL_SNIPPETS[key]) return;
       osPre.textContent = INSTALL_SNIPPETS[key];
-      osButtons.forEach((b) => b.classList.toggle('active', b.getAttribute('data-os-tab') === key));
+      osButtons.forEach((b) => {
+        const on = b.getAttribute('data-os-tab') === key;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
     };
     osButtons.forEach((btn) => {
       btn.addEventListener('click', () => renderOsTab(btn.getAttribute('data-os-tab')));
