@@ -295,6 +295,8 @@ rm -f "termprism_linux-${arch}.zip"
 
 </details>
 
+### 🤖 Android
+
 <details>
 <summary><strong>🤖 Android / Termux (ARM64 & ARM32 Bionic)</strong></summary>
 
@@ -316,8 +318,10 @@ rm -f "termprism_android-${arch}.zip"
 
 </details>
 
+### 🍏 MacOS
+
 <details>
-<summary><strong>🍏 macOS (Apple Silicon & Intel)</strong></summary>
+<summary><strong>🍏 MacOS (Apple Silicon & Intel)</strong></summary>
 
 ```bash
 case "$(uname -m)" in
@@ -336,8 +340,10 @@ rm -f "termprism_macos-${arch}.zip"
 
 </details>
 
+### 🖥️ Windows
+
 <details>
-<summary><strong>🪟 Windows (CMD & PowerShell — x64 / x86)</strong></summary>
+<summary><strong>🖥️ Windows (CMD & PowerShell — x64 / x86)</strong></summary>
 
 **CMD (Prompt como Administrador):**
 ```cmd
@@ -359,6 +365,8 @@ Remove-Item "termprism_windows-$arch.zip" -Force
 ```
 
 </details>
+
+### 🌐 WebAssembly
 
 <details>
 <summary><strong>🌐 WebAssembly (Pacote WASM)</strong></summary>
