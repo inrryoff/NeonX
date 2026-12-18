@@ -20,6 +20,14 @@
 # Termprism Builder
 # =====================================================
 
+set -e
+
+touch .time_ref
+find src -type f -newer .time_ref -exec touch {} +
+rm -f .time_ref
+
+set +e
+
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd -- "$SCRIPT_DIR" || { echo "Erro: não foi possível acessar o diretório do Termprism ($SCRIPT_DIR)." >&2; exit 1; }
 
