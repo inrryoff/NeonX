@@ -2,6 +2,33 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [3.0.3-beta.29] – 2026
+
+> Comparação base: `v3.0.2..v3.0.3-beta.29`
+
+### Adicionado
+
+- **Site / SEO:** Inclusão de meta tags abrangentes para SEO e redes sociais (OpenGraph e Twitter Cards), incluindo `keywords`, `author`, `canonical URL` e `theme-color` em todas as páginas.
+- **Site / Performance:** Implementação de suporte a imagens em formato WebP com fallback para JPG via elemento `<picture>`, visando redução de payload.
+- **Site / Infraestrutura:** Criação do arquivo `_headers` para configuração de políticas de cache agressivas (`immutable` para assets, `stale-while-revalidate` para JS/CSS) e cabeçalhos de segurança (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`).
+- **Site / Indexação:** Adição dos arquivos `robots.txt` e `sitemap.xml` para melhoria da rastreabilidade por motores de busca.
+- **Site / Acessibilidade:** Implementação de atributos `aria-selected` e `role="tab"` nos botões de alternância de capítulos e snippets de código para melhor suporte a leitores de tela.
+
+### Otimizado
+
+- **Site / Carregamento:** Adição do atributo `defer` em todos os scripts (`engine.js`, `app.js`) e técnica de carregamento assíncrono de fontes do Google (usando `media="print"` com troca para `all` via JS) para reduzir o bloqueio de renderização e melhorar o CLS (*Cumulative Layout Shift*).
+- **Site / Imagens:** Definição explícita de `width`, `height`, `fetchpriority="high"` e `decoding="async"` nas imagens principais para otimizar o LCP (*Largest Contentful Paint*).
+- **Site / Conteúdo:** Preenchimento de conteúdo estático padrão nos parágrafos da seção "Evolução" para evitar saltos de layout antes da execução do JavaScript.
+
+### Corrigido
+
+- **Site / HTML:** Correção de erro de sintaxe na meta tag `google-site-verification` que possuía um caractere de quebra inesperado (`verific>ation`).
+- **Site / Semântica:** Ajuste na hierarquia de títulos, alterando tags `<h3>` para `<h2>` em seções principais de arquitetura para melhor estrutura de documentos (SEO/Acessibilidade).
+
+### Alterado
+
+- **Site / UX:** Atualização dos snippets de código iniciais para exibir exemplos reais de uso da CLI (`tprism -e waves`) e da biblioteca C imediatamente no carregamento da página.
+
 # [3.0.2-STABLE] – 2026
 
 > Comparação base: `v3.0.1..v3.0.2`
