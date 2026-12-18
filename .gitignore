@@ -6,3 +6,4 @@ build/
 bzip/
 obj/
 node_modules/
+.firebase/
