@@ -8,26 +8,20 @@
 <div align="center">
 
 <h1>
-  <img src="https://raw.githubusercontent.com/inrryoff/Termprism/main/assets/imgs/termprism-ico.png" width="38" align="top" alt="Termprism">
   Termprism
 </h1>
 
 **Engine procedural de shaders para terminal em C puro — 60–360 FPS, Zero FPU (Q16.16), Multithread e WebAssembly.**
-[![Versão](https://img.shields.io/badge/version-3.0.5--STABLE-blue?style=flat-square)](https://github.com/inrryoff/Termprism/releases)
-[![Termprism Web](https://img.shields.io/badge/Termprism-Web_Demo-0a0a0f?style=flat-square&logo=terminal&logoColor=00ffcc)](https://termprism.web.app)
-[![Plataformas](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Android%20%7C%20Windows%20%7C%20WASM-brightgreen?style=flat-square)]()
-<br>
 
-[![Versão](https://img.shields.io/badge/version-3.0.4--STABLE-blue?style=flat-square)](https://github.com/inrryoff/Termprism/releases)
-[![Simulador Web](https://img.shields.io/badge/Web_Demo-Simulador_Ao_Vivo-0a0a0f?style=flat-square&logo=webassembly&logoColor=00ffcc)](https://termprism.web.app/simulador.html)
-[![Galeria de GIFs](https://img.shields.io/badge/Galeria-64_GIFs_%26_M%C3%ADdia-00e5b0?style=flat-square&logo=firebase&logoColor=04120e)](https://termprism.web.app/galeria.html)
+[![Versão](https://img.shields.io/badge/version-3.0.5--STABLE-blue?style=flat-square)](https://github.com/inrryoff/Termprism/releases)
+[![Galeria de GIFs](https://img.shields.io/badge/Galeria-GIFs_%26_M%C3%ADdia-00e5b0?style=flat-square&logo=firebase&logoColor=04120e)](https://termprism.web.app/galeria.html)
+[![Demonstração Web](https://img.shields.io/badge/Termprism_Web-Demo%20%7C%20Wiki%20%7C%20Web-0a0a0f?style=flat-square&logo=webassembly&logoColor=00ffcc)](https://termprism.web.app/simulador.html)
 [![Plataformas](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Android%20%7C%20Windows%20%7C%20WASM-brightgreen?style=flat-square)](#-instalação-oficial-pré-compilada)
 [![Testes CI](https://img.shields.io/github/actions/workflow/status/inrryoff/Termprism/tests.yml?branch=main&label=CI%20tests&style=flat-square)](https://github.com/inrryoff/Termprism/actions/workflows/tests.yml)
 [![Deploy Firebase](https://img.shields.io/github/actions/workflow/status/inrryoff/Termprism/firebase-hosting.yml?branch=main&label=firebase%20hosting&style=flat-square)](https://github.com/inrryoff/Termprism/actions/workflows/firebase-hosting.yml)
 [![Licença](https://img.shields.io/badge/license-GPL%20v3-red?style=flat-square)](./LICENSE)
 
 <sub>&nbsp;</sub>
-
 [![Escrito em C11](https://img.shields.io/badge/C11-Puro_%E2%80%A2_Zero_FPU-00599C?style=for-the-badge&logo=c&logoColor=white)](#-por-que-c-puro-e-ponto-fixo-q1616)
 [![WebAssembly](https://img.shields.io/badge/WebAssembly-WASM_Engine-654FF0?style=for-the-badge&logo=webassembly&logoColor=white)](https://termprism.web.app/simulador.html)
 [![Desenvolvido no Termux](https://img.shields.io/badge/Developed_on-Termux-0F172A?style=for-the-badge&logo=android&logoColor=3DDC84)](#-a-história-do-termprism)
@@ -37,7 +31,7 @@
 [🌐 **Testar no Simulador**](https://termprism.web.app/simulador.html) ·
 [🎬 **Sessão de GIFs**](#-sessão-de-gifs-31-presets--14-revelações--16-modos) ·
 [🖼️ **Galeria no Site**](https://termprism.web.app/galeria.html) ·
-[📦 **Instalar Agora**](#-instalação-oficial-pré-compilada) ·
+[📦 **Instalar Agora**](#-instalação-já-compilada-oficial) ·
 [🧩 **Biblioteca C (`termprism.h`)**](./CONTRIBUTING.md#2-usando-o-termprism-como-biblioteca-c-termprismh) ·
 [🤝 **Contribuir**](./CONTRIBUTING.md)
 
