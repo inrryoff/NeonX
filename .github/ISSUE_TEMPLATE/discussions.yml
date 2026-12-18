@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Dúvidas e Perguntas
+    url: https://github.com/inrryoff/Termprism/discussions
+    about: Use o Discussions para perguntas sobre instalação, uso ou ideias abertas.

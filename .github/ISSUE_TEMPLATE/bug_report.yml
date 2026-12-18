@@ -12,7 +12,8 @@ body:
     attributes:
       label: O que aconteceu?
       description: Descreva claramente o comportamento inesperado.
-      placeholder: Ex: Ao rodar o preset fire com largura 120 e shader vhstape, o terminal exibe artefatos incorretos...
+      placeholder: |
+              Ex: Ao rodar o preset fire com largura 120 e shader vhstape, o terminal exibe artefatos incorretos...
     validations:
       required: true
   - type: textarea
