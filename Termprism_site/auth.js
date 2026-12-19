@@ -82,14 +82,18 @@
       card.appendChild(head);
 
       var body = el('div', 'auth-setup-body');
-      body.appendChild(el('p', 'tp-modal-meta', 'O login seguro via Firebase Auth (plano gratuito) ainda precisa ser ativado no projeto termprism.'));
-      var list = el('ol', 'auth-setup-steps');
-      list.appendChild(el('li', '', 'No Firebase Console (projeto termprism), ative Authentication → GitHub.'));
-      list.appendChild(el('li', '', 'Crie um OAuth App em GitHub → Developer settings usando o callback https://termprism.firebaseapp.com/__/auth/handler.'));
-      list.appendChild(el('li', '', 'Cole apiKey e appId públicos em Termprism_site/auth-config.js.'));
-      body.appendChild(list);
+      if (!isConfigured) {
+        body.appendChild(el('p', 'tp-modal-meta', 'O login seguro via Firebase Auth (plano gratuito) ainda precisa ser ativado no projeto termprism.'));
+      }
+      if (!isConfigured) {
+        var list = el('ol', 'auth-setup-steps');
+        list.appendChild(el('li', '', 'No Firebase Console (projeto termprism), ative Authentication → GitHub.'));
+        list.appendChild(el('li', '', 'Crie um OAuth App em GitHub → Developer settings usando o callback https://termprism.firebaseapp.com/__/auth/handler.'));
+        list.appendChild(el('li', '', 'Cole apiKey e appId públicos em Termprism_site/auth-config.js.'));
+        body.appendChild(list);
+      }
 
-      if (statusNote) body.appendChild(el('p', 'auth-setup-error', statusNote));
+
 
       var foot = el('div', 'auth-setup-foot');
       var ghLink = el('a', 'btn-secondary tp-consent-btn', 'Abrir GitHub Sponsors');
@@ -106,6 +110,18 @@
       setupModalEl.appendChild(card);
       setupModalEl.addEventListener('click', function (ev) { if (ev.target === setupModalEl) setupModalEl.hidden = true; });
       document.body.appendChild(setupModalEl);
+    }
+    var errEl = setupModalEl.querySelector('.auth-setup-error');
+    if (statusNote) {
+      if (!errEl) {
+        errEl = el('p', 'auth-setup-error', statusNote);
+        var b = setupModalEl.querySelector('.auth-setup-body');
+        if (b) b.insertBefore(errEl, b.querySelector('.auth-setup-foot'));
+      } else {
+        errEl.textContent = statusNote;
+      }
+    } else if (errEl) {
+      errEl.remove();
     }
     setupModalEl.hidden = false;
   }
@@ -242,6 +258,7 @@
   }
 
   function handleSignIn() {
+    statusNote = '';
     if (!isConfigured) {
       openSetupModal();
       return;
