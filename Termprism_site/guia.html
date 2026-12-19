@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebase.googleapis.com; frame-src https://github.com https://termprism.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <title>Guia de Contribuição — Termprism</title>
   <meta name="description" content="Passo a passo prático para compilar, testar e contribuir com código, shaders, presets e documentação no projeto Termprism." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
@@ -39,13 +39,16 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link id="gfonts-css" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261219c" />
 </head>
 <body id="top">
   <a class="skip-link" href="#main-content">Pular para o conteúdo</a>
   <header class="site-header">
     <div class="container header-inner">
-      <a href="/" class="brand-wordmark">Termprism</a>
+      <div class="header-left">
+        <div id="auth-slot" class="auth-slot"></div>
+        <a href="/" class="brand-wordmark">Termprism</a>
+      </div>
 
       <nav class="header-nav" aria-label="Navegação principal">
         <a href="/">Início</a>
@@ -130,11 +133,15 @@ make test WERROR=1</code></pre>
         <a href="https://github.com/inrryoff/Termprism/releases" target="_blank" rel="noopener noreferrer">Releases</a>
         <a href="https://github.com/inrryoff/Termprism/issues" target="_blank" rel="noopener noreferrer">Issues</a>
         <a href="https://t.me/inrryoff" target="_blank" rel="noopener noreferrer">Telegram</a>
+        <button type="button" class="footer-link-btn" data-open-cookie-prefs>Cookies</button>
         <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener noreferrer">GPL v3</a>
       </div>
     </div>
   </footer>
 
-  <script src="app.js" defer></script>
+  <script src="consent.js?v=20261219c" defer></script>
+  <script src="auth-config.js?v=20261219c" defer></script>
+  <script src="auth.js?v=20261219c" defer></script>
+  <script src="app.js?v=20261219c" defer></script>
 </body>
 </html>

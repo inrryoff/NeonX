@@ -281,7 +281,10 @@ def _parse_tiers_html(raw: str, is_one_time: bool) -> list[dict[str, object]]:
         if m_title:
             body_html = body_html.replace(m_title.group(0), "", 1)
         desc = _strip_tags(body_html)
-        url = f"https://github.com/sponsors/{OWNER_LOGIN}?frequency={freq}"
+        if m_tid:
+            url = f"https://github.com/sponsors/{OWNER_LOGIN}/sponsorships?tier_id={tier_id}&preview=false"
+        else:
+            url = f"https://github.com/sponsors/{OWNER_LOGIN}?frequency={freq}"
         tiers.append(
             {
                 "id": str(tier_id),

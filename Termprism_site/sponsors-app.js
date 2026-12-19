@@ -23,10 +23,47 @@
     }
   }
 
+  var sponsorIframe = document.getElementById('sponsor-embed-iframe');
+  var sponsorFrameWrap = document.getElementById('sponsor-embed-frame-wrap');
+  var sponsorConsentGate = document.getElementById('sponsor-consent-gate');
+  var sponsorAllowBtn = document.getElementById('sponsor-allow-embed-btn');
+
+  function syncSponsorIframeConsent() {
+    if (!sponsorIframe || !sponsorFrameWrap || !sponsorConsentGate) return;
+    var allowed = Boolean(window.tpConsent && typeof window.tpConsent.hasExternal === 'function' && window.tpConsent.hasExternal());
+    if (allowed) {
+      var targetSrc = sponsorIframe.getAttribute('data-src');
+      if (targetSrc && sponsorIframe.getAttribute('src') !== targetSrc) {
+        sponsorIframe.setAttribute('src', targetSrc);
+      }
+      sponsorFrameWrap.hidden = false;
+      sponsorConsentGate.hidden = true;
+    } else {
+      if (sponsorIframe.hasAttribute('src')) {
+        sponsorIframe.removeAttribute('src');
+      }
+      sponsorFrameWrap.hidden = true;
+      sponsorConsentGate.hidden = false;
+    }
+  }
+
+  if (sponsorAllowBtn) {
+    sponsorAllowBtn.addEventListener('click', function () {
+      if (window.tpConsent && typeof window.tpConsent.setExternal === 'function') {
+        window.tpConsent.setExternal(true);
+      }
+      syncSponsorIframeConsent();
+    });
+  }
+
+  document.addEventListener('tp:consentchange', syncSponsorIframeConsent);
+  syncSponsorIframeConsent();
+
   function setSponsorPanelOpen(open, shouldScroll) {
     if (!toggleBtn || !embedPanel) return;
     toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
     embedPanel.hidden = !open;
+    if (open) syncSponsorIframeConsent();
     if (open && shouldScroll) {
       embedPanel.scrollIntoView({
         behavior: prefersReducedMotion() ? 'auto' : 'smooth',
