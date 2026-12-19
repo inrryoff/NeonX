@@ -2,6 +2,41 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [3.0.7-beta.34] – 2026
+
+> Comparação base: `v3.0.6..v3.0.7-beta.34`
+
+### Adicionado
+
+- **Site / SEO:** Implementação de metadados estruturados JSON-LD (`TechArticle`) e tags Open Graph/Twitter Card para melhorar o compartilhamento em redes sociais e a indexação em motores de busca.
+- **Site / Acessibilidade:** Adição de "skip links" para navegação via teclado e atributos `tabindex` para melhorar a experiência de usuários com tecnologias assistivas.
+- **Site / Documentação:** Criação do arquivo `Termprism_site/llms.txt` para fornecer contexto otimizado a modelos de linguagem e assistentes de IA.
+- **Site / Assets:** Inclusão de novas imagens otimizadas em formato WebP (`hero-prism.webp` e `studio-craft.webp`).
+- **Build / Firebase:** Novo arquivo de configuração `firebase.assets.json` para gerenciamento granular de recursos de hospedagem.
+
+### Otimizado
+
+- **Workflows / CI:** Refatoração da lógica de controle dos bots nos workflows `beta-release.yml`, `bot.yml` e `release.yml`. Agora é possível forçar a execução do bot via commit message usando a tag `[force bot]`.
+- **Workflows / Deploy:** Otimização do workflow `firebase-hosting.yml` com a implementação de um "gate" que verifica alterações específicas em diretórios (`Termprism_site/`) ou arquivos de configuração antes de disparar o deploy, economizando recursos de CI.
+- **Workflows / Testes:** Adição de filtros no `tests.yml` para ignorar execuções desnecessárias quando as tags `[skip tests]` ou `[skip ci]` estiverem presentes no commit.
+- **Site / Performance:** Substituição de imagens duplicadas por links simbólicos e conversão de mídias para formatos mais eficientes, reduzindo o footprint do repositório.
+
+### Corrigido
+
+- **Workflows / Git:** Parametrização do nome e e-mail do bot de release utilizando variáveis de ambiente (`BOT_NAME`, `BOT_EMAIL`), removendo valores hardcoded e permitindo maior flexibilidade.
+- **Documentação / Links:** Correção de caminhos e referências no `MD_to_html/README.md` e `CONTRIBUTING.md` para refletir a nova estrutura de diretórios do projeto.
+- **Scripts:** Ajuste no `scripts/build_site.py` para garantir a transpilação correta de Markdown para HTML com suporte a slugs e metadados de navegação.
+
+### Alterado
+
+- **Documentação / Guia:** Reformulação completa do `MD_to_html/pages/guia.md`. O conteúdo deixou de ser focado apenas na edição do site para se tornar um **Guia de Contribuição Técnico**, detalhando regras do núcleo em C (ponto fixo Q16.16, complexidade ciclomática CCN <= 15), fluxos de `make` e instruções para criação de novos shaders e presets.
+- **Estrutura de Projeto:** Reorganização dos arquivos de documentação técnica e scripts de auxílio (`build_site.py`, `serve_site.py`) dentro do `CONTRIBUTING.md`.
+- **CLI / Feedback:** Alteração da mensagem de log de 'Hello' para 'Goodbye' em funções de saída de texto (fmt).
+
+### Removido
+
+- **Site / Mídia:** Eliminação de arquivos de imagem duplicados em favor de uma estrutura baseada em simlinks para reduzir o tamanho do build final.
+
 # [3.0.6-STABLE] – 2026
 
 > Comparação base: `v3.0.5..v3.0.6`
