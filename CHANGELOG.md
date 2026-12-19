@@ -46,26 +46,35 @@ Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) e
 - **Build / Scripts:** Introdução do script `scripts/build_site.py` para transpilação de arquivos Markdown em `MD_to_html/pages/` para HTML estático puro, utilizando o template `MD_to_html/layout.html`.
 - **Build / Scripts:** Novo script `scripts/serve_site.py` para servidor de desenvolvimento local com suporte a URLs limpas (sem extensão `.html`) e redirecionamentos automáticos.
 - **Documentação:** Adicionada página de "Guia do Site" (`guia.md`) detalhando o novo fluxo de documentação estática e arquitetura de rotas.
+- **Documentação:** Criação do arquivo `llms.txt` para fornecer contexto estruturado sobre o projeto para assistentes de IA.
 - **GitHub / Workflow:** Novo arquivo de configuração `.github/ISSUE_TEMPLATE/config.yml` para desabilitar issues em branco e direcionar usuários para o GitHub Discussions.
+- **GitHub / Workflow:** Adicionado suporte a **GitHub Apps** nos workflows de CI/CD para automação de commits e releases com identidades personalizadas.
+- **GitHub / Workflow:** Implementação do arquivo `.github/FUNDING.yml` para habilitar o botão de patrocínio (Sponsor) no repositório.
 - **Site / Infraestrutura:** Adicionado arquivo `_redirects` para garantir compatibilidade de URLs limpas em provedores de hospedagem estática (Cloudflare Pages/Netlify).
+- **Site / Assets:** Inclusão de novos recursos visuais (`hero-prism.webp` e `studio-craft.webp`) para enriquecer a interface do site.
 
 ### Otimizado
 
 - **Site / Performance:** Migração do parser de Markdown do lado do cliente para o tempo de build, resultando em zero impacto de processamento no navegador.
 - **Site / Assets:** Centralização de ícones e imagens em um subdomínio de assets dedicado (`termprism-assets.web.app`) e atualização das políticas de Cache-Control no arquivo `_headers`.
+- **Site / Assets:** Redução de redundância de mídia através do uso de links simbólicos para arquivos de imagem.
 - **Site / UX:** Refatoração do `app.js` para melhorar a inicialização do menu móvel e do sistema de feedback visual dos botões de cópia de código.
+- **Site / Acessibilidade:** Melhoria nas tags de acessibilidade e semântica HTML em todas as páginas do site.
 
 ### Corrigido
 
 - **GitHub / Workflow:** Correção de erro de sintaxe no arquivo `.github/ISSUE_TEMPLATE/bug_report.yml` através do ajuste no formato de blocos de texto (`placeholder`).
+- **GitHub / Workflow:** Ajuste nos links simbólicos (symlinks) para apontarem corretamente para arquivos em vez de diretórios.
 - **Site / Segurança:** Atualização da política de `Content-Security-Policy` (CSP) para remover a necessidade de `'wasm-unsafe-eval'` em páginas que não utilizam o simulador e permitir carregamento de imagens via HTTPS.
-- **Site / SEO:** Correção de links internos em todas as páginas (`404.html`, `index.html`, etc.) para utilizar caminhos relativos sem a extensão `.html`, melhorando a indexação.
+- **Site / SEO:** Correção de links internos em todas as páginas (`404.html`, `index.html`, etc.) para utilizar caminhos relativos sem a extensão `.html`, melhorando a indexação e o sitemap.
 
 ### Alterado
 
 - **Site / UI:** Redesenho das seções de rodapé e cabeçalho para incluir novos links de navegação (Guia, Releases, Telegram) e padronização visual dos badges no README.md.
 - **Site / Galeria:** Simplificação do `gallery-app.js` e `galeria.html`, removendo dependências diretas do Firebase Firestore em favor de uma estrutura mais leve e estática.
-- **README:** Atualização das instruções de instalação para diferentes plataformas e alteração da cor do badge de licença de vermelho para azul.
+- **GitHub / Workflow:** Atualização dos workflows `beta-release.yml`, `release.yml` e `bot.yml` para suportar novas tags de controle como `[force bot]` e melhor gerenciamento de Pull Requests automáticos.
+- **Documentação:** Atualização do `CONTRIBUTING.md` com novas instruções sobre a configuração do Firebase e fluxos de contribuição.
+- **README:** Atualização das instruções de instalação para diferentes plataformas, alteração da cor do badge de licença de vermelho para azul e modificação do texto do badge de demonstração.
 
 ### Removido
 
