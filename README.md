@@ -37,7 +37,7 @@
 
 <br>
 
-<img src="./assets/gifs/showcase-hero.gif" alt="Termprism — Efeito waves com preset cyberpunk em ação" width="760">
+<img src="./Termprism_site/assets/gifs/showcase-hero.gif" alt="Termprism — Efeito waves com preset cyberpunk em ação" width="760">
 
 </div>
 
@@ -65,7 +65,7 @@ Reimplementações clássicas do `lolcat` em Go, Rust ou C mantiveram o gargalo 
 O Termprism trata o terminal como um **canvas 2D sincronizado** (`\033[?2026h` ... `\033[?2026l`), com `RenderPool` multithread, cache de cor por célula (`last_r/g/b`), leitura em blocos de 128 KiB e emissão via `writev()`.
 
 <div align="center">
-  <img src="./assets/gifs/showcase-presets.gif" alt="Presets Termprism — Cyberpunk, Matrix, Dracula e Fire" width="760">
+  <img src="./Termprism_site/assets/gifs/showcase-presets.gif" alt="Presets Termprism — Cyberpunk, Matrix, Dracula e Fire" width="760">
 </div>
 
 <details>
@@ -100,7 +100,7 @@ O Termprism trata o terminal como um **canvas 2D sincronizado** (`\033[?2026h` .
 Todos os 61 GIFs abaixo foram renderizados quadro a quadro diretamente pelo motor **Q16.16 em C** sem dithering artificial — veja também na **[Galeria Interativa do Site](https://termprism.web.app/galeria.html)**.
 
 <div align="center">
-  <img src="./assets/gifs/showcase-reveal.gif" alt="Efeitos de revelação Decrypt, Matrix, Burn e VHS em ação" width="760">
+  <img src="./Termprism_site/assets/gifs/showcase-reveal.gif" alt="Efeitos de revelação Decrypt, Matrix, Burn e VHS em ação" width="760">
 </div>
 
 <details>
@@ -108,57 +108,57 @@ Todos os 61 GIFs abaixo foram renderizados quadro a quadro diretamente pelo moto
 
 <table>
   <tr>
-    <td align="center" width="240"><img src="./assets/gifs/presets/cyberpunk.gif" alt="--preset cyberpunk" width="230"><br><sub><b>--preset cyberpunk</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/presets/retro.gif" alt="--preset retro" width="230"><br><sub><b>--preset retro</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/presets/matrix.gif" alt="--preset matrix" width="230"><br><sub><b>--preset matrix</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/cyberpunk.gif" alt="--preset cyberpunk" width="230"><br><sub><b>--preset cyberpunk</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/retro.gif" alt="--preset retro" width="230"><br><sub><b>--preset retro</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/matrix.gif" alt="--preset matrix" width="230"><br><sub><b>--preset matrix</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="240"><img src="./assets/gifs/presets/sunset.gif" alt="--preset sunset" width="230"><br><sub><b>--preset sunset</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/presets/vaporwave.gif" alt="--preset vaporwave" width="230"><br><sub><b>--preset vaporwave</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/presets/ocean.gif" alt="--preset ocean" width="230"><br><sub><b>--preset ocean</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/sunset.gif" alt="--preset sunset" width="230"><br><sub><b>--preset sunset</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/vaporwave.gif" alt="--preset vaporwave" width="230"><br><sub><b>--preset vaporwave</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/ocean.gif" alt="--preset ocean" width="230"><br><sub><b>--preset ocean</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="240"><img src="./assets/gifs/presets/forest.gif" alt="--preset forest" width="230"><br><sub><b>--preset forest</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/presets/blood.gif" alt="--preset blood" width="230"><br><sub><b>--preset blood</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/presets/hacker.gif" alt="--preset hacker" width="230"><br><sub><b>--preset hacker</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/forest.gif" alt="--preset forest" width="230"><br><sub><b>--preset forest</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/blood.gif" alt="--preset blood" width="230"><br><sub><b>--preset blood</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/hacker.gif" alt="--preset hacker" width="230"><br><sub><b>--preset hacker</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="240"><img src="./assets/gifs/presets/synthwave.gif" alt="--preset synthwave" width="230"><br><sub><b>--preset synthwave</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/presets/dracula.gif" alt="--preset dracula" width="230"><br><sub><b>--preset dracula</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/presets/aurora.gif" alt="--preset aurora" width="230"><br><sub><b>--preset aurora</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/synthwave.gif" alt="--preset synthwave" width="230"><br><sub><b>--preset synthwave</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/dracula.gif" alt="--preset dracula" width="230"><br><sub><b>--preset dracula</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/aurora.gif" alt="--preset aurora" width="230"><br><sub><b>--preset aurora</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="240"><img src="./assets/gifs/presets/neon_tokyo.gif" alt="--preset neon_tokyo" width="230"><br><sub><b>--preset neon_tokyo</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/presets/fire.gif" alt="--preset fire" width="230"><br><sub><b>--preset fire</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/presets/lava.gif" alt="--preset lava" width="230"><br><sub><b>--preset lava</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/neon_tokyo.gif" alt="--preset neon_tokyo" width="230"><br><sub><b>--preset neon_tokyo</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/fire.gif" alt="--preset fire" width="230"><br><sub><b>--preset fire</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/lava.gif" alt="--preset lava" width="230"><br><sub><b>--preset lava</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="240"><img src="./assets/gifs/presets/ice.gif" alt="--preset ice" width="230"><br><sub><b>--preset ice</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/presets/galaxy.gif" alt="--preset galaxy" width="230"><br><sub><b>--preset galaxy</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/presets/toxic.gif" alt="--preset toxic" width="230"><br><sub><b>--preset toxic</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/ice.gif" alt="--preset ice" width="230"><br><sub><b>--preset ice</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/galaxy.gif" alt="--preset galaxy" width="230"><br><sub><b>--preset galaxy</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/toxic.gif" alt="--preset toxic" width="230"><br><sub><b>--preset toxic</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="240"><img src="./assets/gifs/presets/midnight.gif" alt="--preset midnight" width="230"><br><sub><b>--preset midnight</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/presets/rose.gif" alt="--preset rose" width="230"><br><sub><b>--preset rose</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/presets/vapor2.gif" alt="--preset vapor2" width="230"><br><sub><b>--preset vapor2</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/midnight.gif" alt="--preset midnight" width="230"><br><sub><b>--preset midnight</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/rose.gif" alt="--preset rose" width="230"><br><sub><b>--preset rose</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/vapor2.gif" alt="--preset vapor2" width="230"><br><sub><b>--preset vapor2</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="240"><img src="./assets/gifs/presets/wormhole.gif" alt="--preset wormhole" width="230"><br><sub><b>--preset wormhole</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/presets/vortex.gif" alt="--preset vortex" width="230"><br><sub><b>--preset vortex</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/presets/diamond.gif" alt="--preset diamond" width="230"><br><sub><b>--preset diamond</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/wormhole.gif" alt="--preset wormhole" width="230"><br><sub><b>--preset wormhole</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/vortex.gif" alt="--preset vortex" width="230"><br><sub><b>--preset vortex</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/diamond.gif" alt="--preset diamond" width="230"><br><sub><b>--preset diamond</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="240"><img src="./assets/gifs/presets/prism.gif" alt="--preset prism" width="230"><br><sub><b>--preset prism</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/presets/chaos.gif" alt="--preset chaos" width="230"><br><sub><b>--preset chaos</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/presets/acid.gif" alt="--preset acid" width="230"><br><sub><b>--preset acid</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/prism.gif" alt="--preset prism" width="230"><br><sub><b>--preset prism</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/chaos.gif" alt="--preset chaos" width="230"><br><sub><b>--preset chaos</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/acid.gif" alt="--preset acid" width="230"><br><sub><b>--preset acid</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="240"><img src="./assets/gifs/presets/nebula.gif" alt="--preset nebula" width="230"><br><sub><b>--preset nebula</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/presets/radar.gif" alt="--preset radar" width="230"><br><sub><b>--preset radar</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/presets/scanner.gif" alt="--preset scanner" width="230"><br><sub><b>--preset scanner</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/nebula.gif" alt="--preset nebula" width="230"><br><sub><b>--preset nebula</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/radar.gif" alt="--preset radar" width="230"><br><sub><b>--preset radar</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/scanner.gif" alt="--preset scanner" width="230"><br><sub><b>--preset scanner</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="240"><img src="./assets/gifs/presets/crt.gif" alt="--preset crt" width="230"><br><sub><b>--preset crt</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/presets/crt.gif" alt="--preset crt" width="230"><br><sub><b>--preset crt</b></sub></td>
   </tr>
 </table>
 
@@ -169,28 +169,28 @@ Todos os 61 GIFs abaixo foram renderizados quadro a quadro diretamente pelo moto
 
 <table>
   <tr>
-    <td align="center" width="240"><img src="./assets/gifs/reveal/waves.gif" alt="-e waves" width="230"><br><sub><b>-e waves</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/reveal/beams.gif" alt="-e beams" width="230"><br><sub><b>-e beams</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/reveal/rain.gif" alt="-e rain" width="230"><br><sub><b>-e rain</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/reveal/waves.gif" alt="-e waves" width="230"><br><sub><b>-e waves</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/reveal/beams.gif" alt="-e beams" width="230"><br><sub><b>-e beams</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/reveal/rain.gif" alt="-e rain" width="230"><br><sub><b>-e rain</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="240"><img src="./assets/gifs/reveal/decrypt.gif" alt="-e decrypt" width="230"><br><sub><b>-e decrypt</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/reveal/matrix.gif" alt="-e matrix" width="230"><br><sub><b>-e matrix</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/reveal/wipe.gif" alt="-e wipe" width="230"><br><sub><b>-e wipe</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/reveal/decrypt.gif" alt="-e decrypt" width="230"><br><sub><b>-e decrypt</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/reveal/matrix.gif" alt="-e matrix" width="230"><br><sub><b>-e matrix</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/reveal/wipe.gif" alt="-e wipe" width="230"><br><sub><b>-e wipe</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="240"><img src="./assets/gifs/reveal/scattered.gif" alt="-e scattered" width="230"><br><sub><b>-e scattered</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/reveal/burn.gif" alt="-e burn" width="230"><br><sub><b>-e burn</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/reveal/expand.gif" alt="-e expand" width="230"><br><sub><b>-e expand</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/reveal/scattered.gif" alt="-e scattered" width="230"><br><sub><b>-e scattered</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/reveal/burn.gif" alt="-e burn" width="230"><br><sub><b>-e burn</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/reveal/expand.gif" alt="-e expand" width="230"><br><sub><b>-e expand</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="240"><img src="./assets/gifs/reveal/middleout.gif" alt="-e middleout" width="230"><br><sub><b>-e middleout</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/reveal/sweep.gif" alt="-e sweep" width="230"><br><sub><b>-e sweep</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/reveal/print.gif" alt="-e print" width="230"><br><sub><b>-e print</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/reveal/middleout.gif" alt="-e middleout" width="230"><br><sub><b>-e middleout</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/reveal/sweep.gif" alt="-e sweep" width="230"><br><sub><b>-e sweep</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/reveal/print.gif" alt="-e print" width="230"><br><sub><b>-e print</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="240"><img src="./assets/gifs/reveal/rings.gif" alt="-e rings" width="230"><br><sub><b>-e rings</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/reveal/vhstape.gif" alt="-e vhstape" width="230"><br><sub><b>-e vhstape</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/reveal/rings.gif" alt="-e rings" width="230"><br><sub><b>-e rings</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/reveal/vhstape.gif" alt="-e vhstape" width="230"><br><sub><b>-e vhstape</b></sub></td>
   </tr>
 </table>
 
@@ -201,32 +201,32 @@ Todos os 61 GIFs abaixo foram renderizados quadro a quadro diretamente pelo moto
 
 <table>
   <tr>
-    <td align="center" width="240"><img src="./assets/gifs/modes/mode-0.gif" alt="-m 0 · Gradiente Horizontal" width="230"><br><sub><b>-m 0 · Gradiente Horizontal</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/modes/mode-1.gif" alt="-m 1 · Sunset Vertical" width="230"><br><sub><b>-m 1 · Sunset Vertical</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/modes/mode-2.gif" alt="-m 2 · Fase Uniforme" width="230"><br><sub><b>-m 2 · Fase Uniforme</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/modes/mode-0.gif" alt="-m 0 · Gradiente Horizontal" width="230"><br><sub><b>-m 0 · Gradiente Horizontal</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/modes/mode-1.gif" alt="-m 1 · Sunset Vertical" width="230"><br><sub><b>-m 1 · Sunset Vertical</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/modes/mode-2.gif" alt="-m 2 · Fase Uniforme" width="230"><br><sub><b>-m 2 · Fase Uniforme</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="240"><img src="./assets/gifs/modes/mode-3.gif" alt="-m 3 · Gradiente Vertical" width="230"><br><sub><b>-m 3 · Gradiente Vertical</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/modes/mode-4.gif" alt="-m 4 · Ondas Senoidais" width="230"><br><sub><b>-m 4 · Ondas Senoidais</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/modes/mode-5.gif" alt="-m 5 · Radial Concêntrico" width="230"><br><sub><b>-m 5 · Radial Concêntrico</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/modes/mode-3.gif" alt="-m 3 · Gradiente Vertical" width="230"><br><sub><b>-m 3 · Gradiente Vertical</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/modes/mode-4.gif" alt="-m 4 · Ondas Senoidais" width="230"><br><sub><b>-m 4 · Ondas Senoidais</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/modes/mode-5.gif" alt="-m 5 · Radial Concêntrico" width="230"><br><sub><b>-m 5 · Radial Concêntrico</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="240"><img src="./assets/gifs/modes/mode-6.gif" alt="-m 6 · Plasma Clássico" width="230"><br><sub><b>-m 6 · Plasma Clássico</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/modes/mode-7.gif" alt="-m 7 · Plasma Dual" width="230"><br><sub><b>-m 7 · Plasma Dual</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/modes/mode-8.gif" alt="-m 8 · Vinheta Vertical" width="230"><br><sub><b>-m 8 · Vinheta Vertical</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/modes/mode-6.gif" alt="-m 6 · Plasma Clássico" width="230"><br><sub><b>-m 6 · Plasma Clássico</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/modes/mode-7.gif" alt="-m 7 · Plasma Dual" width="230"><br><sub><b>-m 7 · Plasma Dual</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/modes/mode-8.gif" alt="-m 8 · Vinheta Vertical" width="230"><br><sub><b>-m 8 · Vinheta Vertical</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="240"><img src="./assets/gifs/modes/mode-9.gif" alt="-m 9 · Espiral Trigonométrica" width="230"><br><sub><b>-m 9 · Espiral Trigonométrica</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/modes/mode-10.gif" alt="-m 10 · Matrix Digital" width="230"><br><sub><b>-m 10 · Matrix Digital</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/modes/mode-11.gif" alt="-m 11 · Pulso Radial" width="230"><br><sub><b>-m 11 · Pulso Radial</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/modes/mode-9.gif" alt="-m 9 · Espiral Trigonométrica" width="230"><br><sub><b>-m 9 · Espiral Trigonométrica</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/modes/mode-10.gif" alt="-m 10 · Matrix Digital" width="230"><br><sub><b>-m 10 · Matrix Digital</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/modes/mode-11.gif" alt="-m 11 · Pulso Radial" width="230"><br><sub><b>-m 11 · Pulso Radial</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="240"><img src="./assets/gifs/modes/mode-12.gif" alt="-m 12 · Túnel em Perspectiva" width="230"><br><sub><b>-m 12 · Túnel em Perspectiva</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/modes/mode-13.gif" alt="-m 13 · Diamante Manhattan" width="230"><br><sub><b>-m 13 · Diamante Manhattan</b></sub></td>
-    <td align="center" width="240"><img src="./assets/gifs/modes/mode-14.gif" alt="-m 14 · Turbulência Fractal" width="230"><br><sub><b>-m 14 · Turbulência Fractal</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/modes/mode-12.gif" alt="-m 12 · Túnel em Perspectiva" width="230"><br><sub><b>-m 12 · Túnel em Perspectiva</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/modes/mode-13.gif" alt="-m 13 · Diamante Manhattan" width="230"><br><sub><b>-m 13 · Diamante Manhattan</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/modes/mode-14.gif" alt="-m 14 · Turbulência Fractal" width="230"><br><sub><b>-m 14 · Turbulência Fractal</b></sub></td>
   </tr>
   <tr>
-    <td align="center" width="240"><img src="./assets/gifs/modes/mode-15.gif" alt="-m 15 · Scan Line CRT" width="230"><br><sub><b>-m 15 · Scan Line CRT</b></sub></td>
+    <td align="center" width="240"><img src="./Termprism_site/assets/gifs/modes/mode-15.gif" alt="-m 15 · Scan Line CRT" width="230"><br><sub><b>-m 15 · Scan Line CRT</b></sub></td>
   </tr>
 </table>
 
@@ -518,7 +518,7 @@ A solução não era acelerar mais um colorizador sequencial, e sim construir um
 
 ## 🔗 Links
 
-- 🌐 **Site, Simulador & Galeria:** [termprism.web.app](https://termprism.web.app) · [Simulador](https://termprism.web.app/simulador.html) · [Galeria](https://termprism.web.app/galeria.html) · [Arquitetura](https://termprism.web.app/arquitetura.html) · [Instalar](https://termprism.web.app/instalar.html)
+- 🌐 **Site, Simulador & Galeria:** [termprism.web.app](https://termprism.web.app) · [Simulador](https://termprism.web.app/simulador.html) · [Galeria](https://termprism.web.app/galeria) · [Arquitetura](https://termprism.web.app/arquitetura.html) · [Instalar](https://termprism.web.app/instalar)
 - ⭐ **Repositório GitHub:** [inrryoff/Termprism](https://github.com/inrryoff/Termprism)
 - 🤝 **Guia de Contribuição & API C:** [CONTRIBUTING.md](./CONTRIBUTING.md)
 - 📋 **Histórico de Versões:** [CHANGELOG.md](./CHANGELOG.md)
