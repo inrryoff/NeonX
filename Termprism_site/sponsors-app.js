@@ -209,7 +209,7 @@
       'sponsor-personal-avatar',
       'sponsor-personal-avatar sponsor-avatar-fallback',
       login.slice(0, 1).toUpperCase(),
-      72
+      64
     );
 
     var copy = el('div', 'sponsor-personal-copy');
@@ -270,7 +270,7 @@
       'sponsor-avatar',
       'sponsor-avatar sponsor-avatar-fallback',
       login.slice(0, 1).toUpperCase(),
-      56
+      48
     );
 
     var identity = el('div', 'sponsor-identity');
@@ -296,16 +296,150 @@
     return card;
   }
 
+  function parseSimulationOptions() {
+    try {
+      var params = new URLSearchParams(window.location.search || '');
+      var raw = params.get('simular');
+      if (raw === null || raw === '' || raw === '0' || raw === 'false') {
+        return { enabled: false, count: 0, forceBanner: false };
+      }
+      var parsed = parseInt(raw, 10);
+      var count = Number.isFinite(parsed) && parsed > 1 ? Math.min(parsed, 24) : 10;
+      var forceBanner = params.get('banner') === '1' || params.get('banner') === 'true';
+      return { enabled: true, count: count, forceBanner: forceBanner };
+    } catch (_err) {
+      return { enabled: false, count: 0, forceBanner: false };
+    }
+  }
+
+  var simOptions = parseSimulationOptions();
+  var simNoticeEl = null;
+
+  var DEMO_PROFILES = [
+    { login: 'ana_demo', name: 'Ana Souza', tierName: 'Guardião do Núcleo', amountUsd: 12, isOneTime: false },
+    { login: 'lucas_dev', name: 'Lucas Mendes', tierName: 'Impulsionador', amountUsd: 5, isOneTime: false },
+    { login: 'mari_codes', name: 'Mariana Costa', tierName: 'Apoiador', amountUsd: 2, isOneTime: false },
+    { login: 'rafael_sh', name: 'Rafael Lima', tierName: 'Café', amountUsd: 3, isOneTime: true },
+    { login: 'bia_term', name: 'Beatriz Alves', tierName: 'Patrocinador Lendário', amountUsd: 30, isOneTime: false },
+    { login: 'pedro_c99', name: 'Pedro Rocha', tierName: 'Impulsionador', amountUsd: 5, isOneTime: false },
+    { login: 'julia_nix', name: 'Júlia Ferreira', tierName: 'Apoio único', amountUsd: 10, isOneTime: true },
+    { login: 'tiago_git', name: 'Tiago Santos', tierName: 'Apoiador', amountUsd: 2, isOneTime: false },
+    { login: 'camila_ux', name: 'Camila Oliveira', tierName: 'Impulsionador', amountUsd: 5, isOneTime: false },
+    { login: 'diego_wasm', name: 'Diego Pereira', tierName: 'Apoio especial', amountUsd: 25, isOneTime: true },
+    { login: 'sofia_oss', name: 'Sofia Martins', tierName: 'Apoiador', amountUsd: 2, isOneTime: false },
+    { login: 'bruno_tty', name: 'Bruno Dias', tierName: 'Guardião do Núcleo', amountUsd: 12, isOneTime: false }
+  ];
+
+  function buildSimulatedSponsors(baseData, authUser) {
+    var total = simOptions.count;
+    var items = [];
+    var nowMs = Date.now();
+    var tiers = baseData && Array.isArray(baseData.tiers) ? baseData.tiers : [];
+    var pickTier = function (idx, fallback) {
+      if (!tiers.length) return fallback;
+      var t = tiers[idx % tiers.length];
+      if (!t || typeof t !== 'object') return fallback;
+      return {
+        tierName: typeof t.title === 'string' && t.title.trim() ? t.title.trim() : fallback.tierName,
+        amountUsd: typeof t.amountUsd === 'number' && t.amountUsd > 0 ? t.amountUsd : fallback.amountUsd,
+        isOneTime: t.isOneTime === true
+      };
+    };
+
+    var userHandle = authUser && typeof authUser.handle === 'string' ? authUser.handle.trim() : '';
+    var userName = authUser && typeof authUser.displayName === 'string' ? authUser.displayName.trim() : '';
+    var userPhoto = authUser ? safeHttpsUrl(authUser.photoURL, '') : '';
+    var activeSimUser = null;
+
+    if (userHandle) {
+      var userTier = pickTier(2, { tierName: 'Guardião do Núcleo', amountUsd: 12, isOneTime: false });
+      items.push({
+        login: userHandle,
+        name: userName || userHandle,
+        avatarUrl: userPhoto,
+        profileUrl: 'https://github.com/' + encodeURIComponent(userHandle),
+        tierName: userTier.tierName,
+        amountUsd: userTier.amountUsd,
+        isOneTime: userTier.isOneTime,
+        createdAt: new Date(nowMs - 2 * 86400000).toISOString()
+      });
+      activeSimUser = { handle: userHandle, displayName: userName || userHandle, photoURL: userPhoto };
+    } else if (simOptions.forceBanner) {
+      var demoTier = pickTier(2, { tierName: 'Guardião do Núcleo', amountUsd: 12, isOneTime: false });
+      items.push({
+        login: 'voce_demo',
+        name: 'Seu Perfil (demo)',
+        avatarUrl: '',
+        profileUrl: SPONSOR_URL,
+        tierName: demoTier.tierName,
+        amountUsd: demoTier.amountUsd,
+        isOneTime: demoTier.isOneTime,
+        createdAt: new Date(nowMs - 86400000).toISOString()
+      });
+      activeSimUser = { handle: 'voce_demo', displayName: 'Seu Perfil (demo)', photoURL: '' };
+    }
+
+    for (var i = 0; items.length < total; i++) {
+      var base = DEMO_PROFILES[i % DEMO_PROFILES.length];
+      var suffix = i >= DEMO_PROFILES.length ? '_' + (Math.floor(i / DEMO_PROFILES.length) + 1) : '';
+      var tier = pickTier(i, base);
+      var login = base.login + suffix;
+      items.push({
+        login: login,
+        name: base.name + (suffix ? ' #' + (Math.floor(i / DEMO_PROFILES.length) + 1) : ''),
+        avatarUrl: '',
+        profileUrl: SPONSOR_URL,
+        tierName: tier.tierName,
+        amountUsd: tier.amountUsd,
+        isOneTime: tier.isOneTime,
+        createdAt: new Date(nowMs - (i + 3) * 86400000).toISOString()
+      });
+    }
+
+    return {
+      list: items,
+      overrideAuthUser: activeSimUser
+    };
+  }
+
+  function ensureSimNotice() {
+    if (!simOptions.enabled || !grid || !grid.parentNode) return;
+    if (simNoticeEl) return;
+    simNoticeEl = el('div', 'sponsor-sim-notice');
+    simNoticeEl.setAttribute('role', 'status');
+    simNoticeEl.appendChild(
+      el('span', 'sponsor-sim-text', 'Modo de simulação ativo (' + simOptions.count + ' apoiadores fictícios apenas para este teste — nenhum dado real foi alterado).')
+    );
+    var exitLink = el('a', 'sponsor-sim-exit', 'Sair da simulação');
+    exitLink.href = window.location.pathname || './patrocinadores';
+    simNoticeEl.appendChild(exitLink);
+    grid.parentNode.insertBefore(simNoticeEl, grid);
+  }
+
   function renderSponsors(data) {
     lastSponsorsData = data || { sponsors: [], tiers: [] };
-    var list = data && Array.isArray(data.sponsors) ? data.sponsors : [];
-    var validList = list.filter(function (item) {
-      return item && typeof item === 'object';
-    });
+    var authUser = getAuthUser();
+    var validList;
+
+    if (simOptions.enabled) {
+      ensureSimNotice();
+      var sim = buildSimulatedSponsors(lastSponsorsData, authUser);
+      validList = sim.list;
+      if (sim.overrideAuthUser) {
+        authUser = sim.overrideAuthUser;
+      }
+    } else {
+      var list = data && Array.isArray(data.sponsors) ? data.sponsors : [];
+      validList = list.filter(function (item) {
+        return item && typeof item === 'object';
+      });
+    }
     var count = validList.length;
 
     if (statusEl) {
-      if (count === 0) {
+      if (simOptions.enabled) {
+        statusEl.textContent = count + ' patrocinadores (simulação visual)';
+      } else if (count === 0) {
         statusEl.textContent = 'Nenhum patrocinador ainda';
       } else if (count === 1) {
         statusEl.textContent = '1 patrocinador apoiando o projeto';
@@ -314,10 +448,14 @@
       }
     }
 
-    if (updatedEl && data && data.updatedAt) {
-      var formatted = formatDate(data.updatedAt);
-      if (formatted) {
-        updatedEl.textContent = 'Atualizado em ' + formatted;
+    if (updatedEl) {
+      if (simOptions.enabled) {
+        updatedEl.textContent = 'Dados fictícios · não salvos';
+      } else if (data && data.updatedAt) {
+        var formatted = formatDate(data.updatedAt);
+        if (formatted) {
+          updatedEl.textContent = 'Atualizado em ' + formatted;
+        }
       }
     }
 
@@ -327,8 +465,6 @@
       renderEmptyState();
       return;
     }
-
-    var authUser = getAuthUser();
     var authHandle = authUser && typeof authUser.handle === 'string'
       ? authUser.handle.trim().toLowerCase()
       : '';
@@ -473,4 +609,87 @@
       renderEmptyState();
       renderTiers();
     });
+
+  // ── DEV Contributors (contributors.json) ──
+  var contribGrid = document.getElementById('contributors-grid');
+  var contribCountEl = document.getElementById('contributors-count');
+
+  function renderContributorCard(item) {
+    var login = typeof item.login === 'string' && item.login.trim() ? item.login.trim() : 'dev';
+    var name = typeof item.name === 'string' && item.name.trim() ? item.name.trim() : login;
+    var role = typeof item.role === 'string' && item.role.trim() ? item.role.trim() : 'Contribuidor';
+    var profileUrl = safeHttpsUrl(item.profileUrl, 'https://github.com/' + encodeURIComponent(login));
+    var highlightUrl = safeHttpsUrl(item.highlightUrl, '');
+    var avatarUrl = safeHttpsUrl(item.avatarUrl, 'https://github.com/' + encodeURIComponent(login) + '.png?size=96');
+
+    var card = el('article', 'sponsor-card');
+    var head = el('div', 'sponsor-card-head');
+    appendAvatar(
+      head,
+      avatarUrl,
+      'Foto de perfil de @' + login,
+      'sponsor-avatar',
+      'sponsor-avatar sponsor-avatar-fallback',
+      login.slice(0, 1).toUpperCase(),
+      48
+    );
+
+    var identity = el('div', 'sponsor-identity');
+    var nameLink = el('a', 'sponsor-name', name);
+    nameLink.href = profileUrl;
+    nameLink.target = '_blank';
+    nameLink.rel = 'noopener noreferrer';
+    identity.appendChild(nameLink);
+    identity.appendChild(el('span', 'sponsor-handle', '@' + login));
+    head.appendChild(identity);
+    card.appendChild(head);
+
+    var roleBox = el('div', 'sponsor-tier-box');
+    roleBox.appendChild(el('span', 'sponsor-tier-label', role));
+    card.appendChild(roleBox);
+
+    if (highlightUrl) {
+      var commitsLink = el('a', 'sponsor-personal-link sponsor-contrib-link', 'Ver contribuições ↗');
+      commitsLink.href = highlightUrl;
+      commitsLink.target = '_blank';
+      commitsLink.rel = 'noopener noreferrer';
+      card.appendChild(commitsLink);
+    }
+
+    return card;
+  }
+
+  function renderContributors(data) {
+    if (!contribGrid) return;
+    var list = data && Array.isArray(data.contributors) ? data.contributors : [];
+    var valid = list.filter(function (x) { return x && typeof x === 'object'; });
+    if (contribCountEl) {
+      if (valid.length === 0) {
+        contribCountEl.textContent = 'Nenhum contribuidor listado ainda.';
+      } else if (valid.length === 1) {
+        contribCountEl.textContent = '1 pessoa contribuindo com o desenvolvimento do Termprism.';
+      } else {
+        contribCountEl.textContent = valid.length + ' pessoas contribuindo com o desenvolvimento do Termprism.';
+      }
+    }
+    contribGrid.replaceChildren();
+    if (!valid.length) return;
+    var frag = document.createDocumentFragment();
+    valid.forEach(function (item) {
+      frag.appendChild(renderContributorCard(item));
+    });
+    contribGrid.appendChild(frag);
+  }
+
+  if (contribGrid) {
+    fetch('./contributors.json', { cache: 'no-store' })
+      .then(function (resp) {
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        return resp.json();
+      })
+      .then(renderContributors)
+      .catch(function () {
+        renderContributors({ contributors: [] });
+      });
+  }
 })();

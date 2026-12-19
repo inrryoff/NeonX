@@ -18,6 +18,7 @@ const SHOWCASE_GIFS = [
     title: 'Grade de Presets · Cyberpunk, Matrix, Dracula & Fire',
     subtitle: 'Paletas senoidais e gradientes duplos calibrados',
     cli: 'tprism banner.txt --preset matrix',
+    simUrl: '/simulador?preset=matrix&reveal=none',
     src: assetUrl('gifs/showcase-presets.gif')
   },
   {
@@ -25,6 +26,7 @@ const SHOWCASE_GIFS = [
     title: 'Matriz de Revelação · Decrypt, Matrix, Burn & VHS',
     subtitle: 'Ciclos determinísticos em tempo virtual monotônico',
     cli: 'tprism banner.txt -wr -R -s 2.5',
+    simUrl: '/simulador?preset=cyberpunk&reveal=decrypt&wr=1&speed=2.5',
     src: assetUrl('gifs/showcase-reveal.gif')
   }
 ];
@@ -72,6 +74,7 @@ const GALLERY_GIFS = [
     name,
     sub,
     cli: `cat banner.txt | tprism --preset ${name}`,
+    simUrl: `/simulador?preset=${encodeURIComponent(name)}&reveal=none`,
     src: assetUrl(`gifs/presets/${name}.gif`)
   })),
   ...REVEALS.map(([name, sub]) => ({
@@ -80,6 +83,7 @@ const GALLERY_GIFS = [
     name,
     sub,
     cli: `cat banner.txt | tprism -e ${name} --preset cyberpunk`,
+    simUrl: `/simulador?preset=cyberpunk&reveal=${encodeURIComponent(name)}&wr=1`,
     src: assetUrl(`gifs/reveal/${name}.gif`)
   })),
   ...MODES.map(([num, label]) => ({
@@ -88,6 +92,7 @@ const GALLERY_GIFS = [
     name: `Modo ${num} · ${label}`,
     sub: `Shader procedural -m ${num}`,
     cli: `cat banner.txt | tprism -m ${num}`,
+    simUrl: `/simulador?mode=${num}&reveal=none`,
     src: assetUrl(`gifs/modes/mode-${num}.gif`)
   }))
 ];
@@ -99,7 +104,8 @@ const FEATURED_IMAGES = [
     category: 'showcase',
     description: 'Arte conceitual da engine Q16.16 e refração cromática do Termprism.',
     imageUrl: assetUrl('hero-prism.webp'),
-    cliCommand: 'cat banner.txt | tprism -e waves --preset cyberpunk'
+    cliCommand: 'cat banner.txt | tprism -e waves --preset cyberpunk',
+    simUrl: '/simulador?preset=cyberpunk&reveal=waves'
   },
   {
     id: 'official-craft',
@@ -107,7 +113,8 @@ const FEATURED_IMAGES = [
     category: 'showcase',
     description: 'Ambiente minimalista representando o núcleo sem FPU desenvolvido no Termux.',
     imageUrl: assetUrl('studio-craft.webp'),
-    cliCommand: 'tprism banner.txt --preset matrix -S'
+    cliCommand: 'tprism banner.txt --preset matrix -S',
+    simUrl: '/simulador?preset=matrix&reveal=none'
   }
 ];
 
@@ -131,14 +138,19 @@ const lbMeta = document.getElementById('lb-meta');
 const lbDesc = document.getElementById('lb-desc');
 const lbCopyBtn = document.getElementById('lb-copy-btn');
 const lbDownloadBtn = document.getElementById('lb-download-btn');
+const lbTryBtn = document.getElementById('lb-try-btn');
 
-function openLightbox({ title, meta, desc, src, cli }) {
+function openLightbox({ title, meta, desc, src, cli, simUrl }) {
   lbTitle.textContent = title || '';
   lbMeta.textContent = meta || '';
   lbDesc.textContent = desc || cli || '';
   lbImg.src = src || '';
   lbImg.alt = title || '';
   lbDownloadBtn.href = src || '#';
+  if (lbTryBtn) {
+    lbTryBtn.hidden = !simUrl;
+    lbTryBtn.href = simUrl || '/simulador';
+  }
   if (cli) {
     lbCopyBtn.hidden = false;
     lbCopyBtn.textContent = 'Copiar comando CLI';
@@ -153,6 +165,13 @@ function openLightbox({ title, meta, desc, src, cli }) {
     lbCopyBtn.hidden = true;
   }
   lbModal.hidden = false;
+}
+
+function makeTryLink(simUrl, label = 'Testar agora') {
+  const link = el('a', 'try-mini', label);
+  link.href = simUrl || '/simulador';
+  link.addEventListener('click', (e) => e.stopPropagation());
+  return link;
 }
 
 function makeCopyBtn(text, label = 'Copiar CLI') {
@@ -191,7 +210,8 @@ function renderShowcases() {
       meta: 'Destaque',
       desc: item.subtitle,
       src: item.src,
-      cli: item.cli
+      cli: item.cli,
+      simUrl: item.simUrl
     }));
 
     const body = el('div', 'gallery-card-body');
@@ -199,7 +219,10 @@ function renderShowcases() {
     body.appendChild(el('p', 'gallery-card-sub', item.subtitle));
     const cliBar = el('div', 'gallery-cli-bar');
     cliBar.appendChild(el('code', '', item.cli));
-    cliBar.appendChild(makeCopyBtn(item.cli, 'Copiar'));
+    const actions = el('div', 'gallery-card-actions');
+    if (item.simUrl) actions.appendChild(makeTryLink(item.simUrl, 'Testar'));
+    actions.appendChild(makeCopyBtn(item.cli, 'Copiar'));
+    cliBar.appendChild(actions);
     body.appendChild(cliBar);
     card.append(mediaBtn, body);
     showcaseGrid.appendChild(card);
@@ -236,13 +259,17 @@ function renderGifCatalog() {
       meta: item.tag,
       desc: item.sub,
       src: item.src,
-      cli: item.cli
+      cli: item.cli,
+      simUrl: item.simUrl
     }));
 
     const body = el('div', 'gallery-card-body');
     const topRow = el('div', 'gallery-card-top');
     topRow.appendChild(el('span', 'gallery-tag', item.tag));
-    topRow.appendChild(makeCopyBtn(item.cli, 'CLI'));
+    const topActions = el('div', 'gallery-card-actions');
+    if (item.simUrl) topActions.appendChild(makeTryLink(item.simUrl, 'Testar agora'));
+    topActions.appendChild(makeCopyBtn(item.cli, 'CLI'));
+    topRow.appendChild(topActions);
     body.appendChild(topRow);
     body.appendChild(el('h3', '', item.name));
     body.appendChild(el('p', 'gallery-card-sub', item.sub));
@@ -270,13 +297,17 @@ function renderImages() {
       meta: item.category,
       desc: item.description,
       src: item.imageUrl,
-      cli: item.cliCommand
+      cli: item.cliCommand,
+      simUrl: item.simUrl
     }));
 
     const body = el('div', 'gallery-card-body');
     const topRow = el('div', 'gallery-card-top');
     topRow.appendChild(el('span', 'gallery-tag', item.category));
-    if (item.cliCommand) topRow.appendChild(makeCopyBtn(item.cliCommand, 'CLI'));
+    const topActions = el('div', 'gallery-card-actions');
+    if (item.simUrl) topActions.appendChild(makeTryLink(item.simUrl, 'Testar agora'));
+    if (item.cliCommand) topActions.appendChild(makeCopyBtn(item.cliCommand, 'CLI'));
+    topRow.appendChild(topActions);
     body.appendChild(topRow);
     body.appendChild(el('h3', '', item.title));
     if (item.description) body.appendChild(el('p', 'gallery-card-sub', item.description));

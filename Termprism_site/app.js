@@ -349,6 +349,104 @@ sudo make install`
   const elUseGrad = document.getElementById('sim-use-grad');
   const elColor1 = document.getElementById('sim-c1');
   const elColor2 = document.getElementById('sim-c2');
+  const elHex1 = document.getElementById('sim-c1-hex');
+  const elHex2 = document.getElementById('sim-c2-hex');
+  const elGradPreview = document.getElementById('sim-grad-preview');
+  const btnSwapHex = document.getElementById('sim-swap-hex');
+  const btnRandomHex = document.getElementById('sim-random-hex');
+  const elHexSwatches = document.getElementById('sim-hex-swatches');
+
+  const HEX_PALETTES = [
+    ['Emerald → Sky', '#00e5b0', '#38bdf8'],
+    ['Cyberpunk', '#ff007f', '#00f0ff'],
+    ['Synthwave', '#f72585', '#7209b7'],
+    ['Solar Flare', '#ff6b00', '#ffd60a'],
+    ['Aurora', '#00ff87', '#60efff'],
+    ['Crimson Night', '#ff1e56', '#ffac41'],
+    ['Ultraviolet', '#9d4edd', '#4cc9f0'],
+    ['Toxic Lime', '#b5ff00', '#00c853'],
+    ['Oceanic', '#0077b6', '#00f5d4'],
+    ['Rose Gold', '#ff758f', '#ffd166'],
+    ['Ice Pulse', '#caf0f8', '#4361ee'],
+    ['Vapor Pastel', '#ff99c8', '#a9def9']
+  ];
+
+  function normalizeHex(raw) {
+    if (typeof raw !== 'string') return '';
+    const cleaned = raw.trim().replace(/^#/, '');
+    if (/^[0-9a-fA-F]{3}$/.test(cleaned)) {
+      return '#' + cleaned.split('').map((ch) => ch + ch).join('').toLowerCase();
+    }
+    if (/^[0-9a-fA-F]{6}$/.test(cleaned)) {
+      return '#' + cleaned.toLowerCase();
+    }
+    return '';
+  }
+
+  function hslToHex(h, s, l) {
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = l - c / 2;
+    let r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; }
+    else if (h < 120) { r = x; g = c; }
+    else if (h < 180) { g = c; b = x; }
+    else if (h < 240) { g = x; b = c; }
+    else if (h < 300) { r = x; b = c; }
+    else { r = c; b = x; }
+    return rgbToHex([
+      Math.round((r + m) * 255),
+      Math.round((g + m) * 255),
+      Math.round((b + m) * 255)
+    ]);
+  }
+
+  function syncHexUi() {
+    const c1 = normalizeHex(elColor1.value) || '#00e5b0';
+    const c2 = normalizeHex(elColor2.value) || '#38bdf8';
+    if (elHex1 && document.activeElement !== elHex1) elHex1.value = c1;
+    if (elHex2 && document.activeElement !== elHex2) elHex2.value = c2;
+    if (elGradPreview) {
+      elGradPreview.style.background = `linear-gradient(90deg, ${c1}, ${c2})`;
+      elGradPreview.style.opacity = elUseGrad.checked ? '1' : '0.45';
+    }
+    if (elHexSwatches) {
+      Array.from(elHexSwatches.children).forEach((btn) => {
+        const match = elUseGrad.checked && btn.dataset.c1 === c1 && btn.dataset.c2 === c2;
+        btn.classList.toggle('is-active', match);
+        btn.setAttribute('aria-pressed', match ? 'true' : 'false');
+      });
+    }
+  }
+
+  function applyHexPair(hex1, hex2) {
+    const c1 = normalizeHex(hex1);
+    const c2 = normalizeHex(hex2);
+    if (!c1 || !c2) return;
+    elColor1.value = c1;
+    elColor2.value = c2;
+    if (elHex1) elHex1.value = c1;
+    if (elHex2) elHex2.value = c2;
+    elUseGrad.checked = true;
+    readControlsToCustom();
+    syncHexUi();
+  }
+
+  if (elHexSwatches) {
+    HEX_PALETTES.forEach(([label, c1, c2]) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hex-swatch';
+      btn.dataset.c1 = c1;
+      btn.dataset.c2 = c2;
+      btn.title = `${label} (${c1} → ${c2})`;
+      btn.setAttribute('aria-label', `Aplicar paleta ${label}`);
+      btn.setAttribute('aria-pressed', 'false');
+      btn.style.background = `linear-gradient(135deg, ${c1}, ${c2})`;
+      btn.addEventListener('click', () => applyHexPair(c1, c2));
+      elHexSwatches.appendChild(btn);
+    });
+  }
   const elCmdOut = document.getElementById('sim-cli-cmd');
   const elRuntimeStatus = document.getElementById('sim-runtime-status');
   const btnToggleWasm = document.getElementById('sim-toggle-wasm');
@@ -423,6 +521,8 @@ sudo make install`
       elUseGrad.checked = true;
       elColor1.value = rgbToHex(sim.c1);
       elColor2.value = rgbToHex(sim.c2);
+      if (elHex1) elHex1.value = elColor1.value;
+      if (elHex2) elHex2.value = elColor2.value;
     } else {
       sim.useCustomGrad = false;
       sim.off = p.off ? p.off.slice() : [0, 137233, 274466];
@@ -435,6 +535,7 @@ sudo make install`
     elFreq.value = String(Math.min(10, Math.max(0.2, sim.freq)));
     elAngle.value = String(sim.angle);
     syncLabels();
+    syncHexUi();
     updateCliPreview();
   }
 
@@ -458,6 +559,7 @@ sudo make install`
     sim.c1 = hexToRgb(elColor1.value);
     sim.c2 = hexToRgb(elColor2.value);
     syncLabels();
+    syncHexUi();
     updateCliPreview();
   }
 
@@ -496,12 +598,48 @@ sudo make install`
   elUseGrad.addEventListener('change', readControlsToCustom);
   elColor1.addEventListener('input', () => {
     elUseGrad.checked = true;
+    if (elHex1) elHex1.value = elColor1.value;
     readControlsToCustom();
   });
   elColor2.addEventListener('input', () => {
     elUseGrad.checked = true;
+    if (elHex2) elHex2.value = elColor2.value;
     readControlsToCustom();
   });
+  if (elHex1) {
+    elHex1.addEventListener('input', () => {
+      const norm = normalizeHex(elHex1.value);
+      if (norm) {
+        elColor1.value = norm;
+        elUseGrad.checked = true;
+        readControlsToCustom();
+      }
+    });
+    elHex1.addEventListener('blur', () => { elHex1.value = normalizeHex(elColor1.value) || '#00e5b0'; });
+  }
+  if (elHex2) {
+    elHex2.addEventListener('input', () => {
+      const norm = normalizeHex(elHex2.value);
+      if (norm) {
+        elColor2.value = norm;
+        elUseGrad.checked = true;
+        readControlsToCustom();
+      }
+    });
+    elHex2.addEventListener('blur', () => { elHex2.value = normalizeHex(elColor2.value) || '#38bdf8'; });
+  }
+  if (btnSwapHex) {
+    btnSwapHex.addEventListener('click', () => applyHexPair(elColor2.value, elColor1.value));
+  }
+  if (btnRandomHex) {
+    btnRandomHex.addEventListener('click', () => {
+      const baseHue = Math.floor(Math.random() * 360);
+      const offset = 55 + Math.floor(Math.random() * 145);
+      const c1 = hslToHex(baseHue, 0.92, 0.62);
+      const c2 = hslToHex((baseHue + offset) % 360, 0.92, 0.60);
+      applyHexPair(c1, c2);
+    });
+  }
 
   elReveal.addEventListener('change', () => {
     sim.revealEffect = elReveal.value;
@@ -771,6 +909,49 @@ sudo make install`
 
   applyPreset('cyberpunk');
   elReveal.value = 'waves';
+  try {
+    const qp = new URLSearchParams(window.location.search || '');
+    const qPreset = qp.get('preset');
+    const qMode = qp.get('mode');
+    const qReveal = qp.get('reveal');
+    const qWr = qp.get('wr');
+    const qSpeed = parseFloat(qp.get('speed') || '');
+    const qFreq = parseFloat(qp.get('freq') || '');
+    if (qPreset && E.PRESETS && Object.prototype.hasOwnProperty.call(E.PRESETS, qPreset)) {
+      applyPreset(qPreset);
+    }
+    if (qMode !== null && /^([0-9]|1[0-5])$/.test(qMode)) {
+      elMode.value = qMode;
+      readControlsToCustom();
+    }
+    if (qReveal && Array.from(elReveal.options).some((opt) => opt.value === qReveal)) {
+      sim.revealEffect = qReveal;
+      elReveal.value = qReveal;
+      sim.revealProgress = qReveal === 'none' ? 1 : 0;
+    }
+    if (qWr === '1' || qWr === 'true') {
+      sim.alwaysReveal = true;
+      elAlwaysReveal.checked = true;
+    }
+    if (Number.isFinite(qSpeed) && qSpeed >= 0.2 && qSpeed <= 10) {
+      sim.speed = qSpeed;
+      elSpeed.value = String(qSpeed);
+      syncLabels();
+    }
+    if (Number.isFinite(qFreq) && qFreq >= 0.2 && qFreq <= 10) {
+      sim.freq = qFreq;
+      elFreq.value = String(qFreq);
+      syncLabels();
+    }
+    const qC1 = normalizeHex(qp.get('c1') || '');
+    const qC2 = normalizeHex(qp.get('c2') || '');
+    if (qC1 && qC2) {
+      applyHexPair(qC1, qC2);
+    }
+  } catch (_err) {
+    // Ignore invalid query strings
+  }
+  syncHexUi();
   updateCliPreview();
   updateRuntimeLabel();
   fitTerminal();

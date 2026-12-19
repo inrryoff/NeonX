@@ -7,6 +7,7 @@
   <title>Simulador Interativo — Termprism</title>
   <meta name="description" content="Teste shaders, presets e efeitos de revelação do Termprism direto no navegador e copie o comando pronto para o seu terminal." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="googlebot" content="index, follow, max-image-preview:large" />
   <link rel="canonical" href="https://termprism.web.app/simulador" />
   <meta property="og:site_name" content="Termprism" />
   <meta property="og:type" content="website" />
@@ -45,9 +46,9 @@
   <link rel="preconnect" href="https://avatars.githubusercontent.com" />
   <link id="gfonts-css" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
-  <link rel="stylesheet" href="styles.css?v=20261219f" />
+  <link rel="stylesheet" href="styles.css?v=20261219j" />
   <script src="auth-config.js?v=20261219c" defer></script>
-  <script src="auth.js?v=20261219f" defer></script>
+  <script src="auth.js?v=20261219i" defer></script>
 </head>
 <body id="top">
   <a class="skip-link" href="#main-content">Pular para o conteúdo</a>
@@ -115,14 +116,6 @@
               <div class="sandbox-title">Simulador Q16.16 do Terminal</div>
               <div class="sandbox-runtime" id="sim-runtime-status">Motor JS Q16.16 (verificando WebAssembly…)</div>
             </div>
-            <div class="sandbox-actions">
-              <button type="button" class="tool-btn" id="sim-toggle-wasm" hidden>WASM: Ativo</button>
-              <button type="button" class="tool-btn" data-sample="banner">Banner Termprism</button>
-              <button type="button" class="tool-btn" data-sample="logs">Stream de Logs</button>
-              <button type="button" class="tool-btn" data-sample="shield">Bloco Compacto</button>
-              <button type="button" class="tool-btn" id="sim-replay-reveal">Reproduzir Revelação</button>
-              <button type="button" class="tool-btn" id="sim-toggle-play">Pausar</button>
-            </div>
           </div>
 
           <div class="sandbox-workspace">
@@ -136,6 +129,14 @@
                   <label for="term-input">Texto de entrada (edite ao vivo, máx. 8192 caracteres)</label>
                 </div>
                 <textarea id="term-input" spellcheck="false" maxlength="8192"></textarea>
+              </div>
+              <div class="sandbox-actions sandbox-actions-below" aria-label="Ações rápidas do simulador">
+                <button type="button" class="tool-btn" id="sim-toggle-wasm" hidden>WASM: Ativo</button>
+                <button type="button" class="tool-btn" data-sample="banner">Banner Termprism</button>
+                <button type="button" class="tool-btn" data-sample="logs">Stream de Logs</button>
+                <button type="button" class="tool-btn" data-sample="shield">Bloco Compacto</button>
+                <button type="button" class="tool-btn" id="sim-replay-reveal">Reproduzir Revelação</button>
+                <button type="button" class="tool-btn" id="sim-toggle-play">Pausar</button>
               </div>
             </div>
 
@@ -193,13 +194,28 @@
                 </div>
               </div>
 
-              <div class="switch-row">
-                <span>Gradiente Hex (--c1 / --c2)</span>
-                <div class="color-pair">
+              <div class="ctrl-field hex-studio">
+                <div class="ctrl-label">
+                  <label for="sim-use-grad">Gradiente Hex (--c1 / --c2)</label>
                   <input type="checkbox" id="sim-use-grad" class="switch-input" aria-label="Usar gradiente hex customizado" />
-                  <input type="color" id="sim-c1" value="#00e5b0" aria-label="Cor inicial" />
-                  <input type="color" id="sim-c2" value="#38bdf8" aria-label="Cor final" />
                 </div>
+                <div id="sim-grad-preview" class="hex-preview-bar" aria-hidden="true"></div>
+                <div class="hex-inputs-row">
+                  <label class="hex-input-group" for="sim-c1-hex">
+                    <input type="color" id="sim-c1" value="#00e5b0" aria-label="Cor inicial (seletor)" />
+                    <input type="text" id="sim-c1-hex" value="#00e5b0" maxlength="7" spellcheck="false" autocomplete="off" class="hex-text-input" aria-label="Código hex inicial" />
+                  </label>
+                  <button type="button" id="sim-swap-hex" class="hex-action-btn" title="Inverter cores" aria-label="Inverter cores inicial e final">⇄</button>
+                  <label class="hex-input-group" for="sim-c2-hex">
+                    <input type="color" id="sim-c2" value="#38bdf8" aria-label="Cor final (seletor)" />
+                    <input type="text" id="sim-c2-hex" value="#38bdf8" maxlength="7" spellcheck="false" autocomplete="off" class="hex-text-input" aria-label="Código hex final" />
+                  </label>
+                </div>
+                <div class="hex-palette-head">
+                  <span class="hex-palette-label">Paletas rápidas</span>
+                  <button type="button" id="sim-random-hex" class="hex-rand-btn">Aleatório</button>
+                </div>
+                <div id="sim-hex-swatches" class="hex-swatches" role="group" aria-label="Paletas de gradiente hex prontas"></div>
               </div>
             </aside>
           </div>
@@ -280,7 +296,6 @@
     <div class="container footer-inner">
       <div>Termprism · Binário CLI <code>tprism</code> · Licença GPLv3 · © 2026 <a href="https://github.com/inrryoff" target="_blank" rel="noopener noreferrer">inrryoff</a></div>
       <div class="footer-links">
-        <a href="https://github.com/inrryoff/Termprism" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://github.com/inrryoff/Termprism/releases" target="_blank" rel="noopener noreferrer">Releases</a>
         <a href="https://github.com/inrryoff/Termprism/issues" target="_blank" rel="noopener noreferrer">Issues</a>
         <a href="https://t.me/inrryoff" target="_blank" rel="noopener noreferrer">Telegram</a>
@@ -292,6 +307,6 @@
 
   <script src="engine.js" defer></script>
   <script src="consent.js?v=20261219c" defer></script>
-  <script src="app.js?v=20261219c" defer></script>
+  <script src="app.js?v=20261219j" defer></script>
 </body>
 </html>

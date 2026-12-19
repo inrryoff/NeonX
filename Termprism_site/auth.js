@@ -369,6 +369,13 @@
     sponsorLink.setAttribute('role', 'menuitem');
     dropdownEl.appendChild(sponsorLink);
 
+    if (handle && handle.toLowerCase() === 'inrryoff') {
+      var adminLink = el('a', 'auth-dropdown-item', 'Painel Admin');
+      adminLink.href = '/admin';
+      adminLink.setAttribute('role', 'menuitem');
+      dropdownEl.appendChild(adminLink);
+    }
+
     var cookieBtn = el('button', 'auth-dropdown-item', 'Preferências de cookies');
     cookieBtn.type = 'button';
     cookieBtn.setAttribute('role', 'menuitem');

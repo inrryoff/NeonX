@@ -6,7 +6,9 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://apis.google.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebase.googleapis.com; frame-src https://github.com https://termprism.firebaseapp.com https://termprism.web.app; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <title>Patrocinadores — Termprism</title>
   <meta name="description" content="Página dedicada aos patrocinadores do Termprism: agradecimentos, mural dinâmico de apoiadores e como apoiar o projeto no GitHub Sponsors." />
+  <meta name="google-site-verification" content="c_YaLHnmaq_he17Y6skIlv4CSQCmn8T9V1JfJE3p-NM" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="googlebot" content="index, follow, max-image-preview:large" />
   <link rel="canonical" href="https://termprism.web.app/patrocinadores" />
   <meta property="og:site_name" content="Termprism" />
   <meta property="og:type" content="website" />
@@ -60,9 +62,9 @@
   <link rel="preconnect" href="https://avatars.githubusercontent.com" />
   <link id="gfonts-css" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
-  <link rel="stylesheet" href="styles.css?v=20261219f" />
+  <link rel="stylesheet" href="styles.css?v=20261219j" />
   <script src="auth-config.js?v=20261219c" defer></script>
-  <script src="auth.js?v=20261219f" defer></script>
+  <script src="auth.js?v=20261219i" defer></script>
 </head>
 <body id="top">
   <a class="skip-link" href="#main-content">Pular para o conteúdo</a>
@@ -133,9 +135,6 @@
             </svg>
           </button>
 
-          <a href="https://github.com/inrryoff/Termprism" target="_blank" rel="noopener noreferrer" class="btn-secondary">
-            Ver repositório
-          </a>
         </div>
 
         <div id="sponsor-embed-panel" class="sponsor-embed-panel" hidden>
@@ -242,6 +241,19 @@
         </div>
       </div>
     </section>
+    <section id="contribuidores" class="section section-tight" aria-labelledby="contributors-title">
+      <div class="container">
+        <div class="sponsors-wall-head">
+          <div>
+            <h2 id="contributors-title" class="section-heading">DEV Contributors</h2>
+            <p id="contributors-count" class="sponsors-wall-sub" aria-live="polite">Quem ajuda a construir o código, shaders e documentação do Termprism.</p>
+          </div>
+          <a href="/guia" class="btn-secondary sponsor-tiers-cta">Como contribuir</a>
+        </div>
+        <div id="contributors-grid" class="sponsors-grid"></div>
+      </div>
+    </section>
+
   </main>
 
   <footer class="site-footer">
@@ -252,7 +264,6 @@
         <a href="/arquitetura">Arquitetura</a>
         <a href="/guia">Guia</a>
         <a href="/patrocinadores" aria-current="page">Patrocinadores</a>
-        <a href="https://github.com/inrryoff/Termprism" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://github.com/inrryoff/Termprism/releases" target="_blank" rel="noopener noreferrer">Releases</a>
         <a href="https://github.com/inrryoff/Termprism/issues" target="_blank" rel="noopener noreferrer">Issues</a>
         <a href="https://t.me/inrryoff" target="_blank" rel="noopener noreferrer">Telegram</a>
@@ -263,7 +274,7 @@
   </footer>
 
   <script src="consent.js?v=20261219c" defer></script>
-  <script src="app.js?v=20261219c" defer></script>
-  <script src="sponsors-app.js?v=20261219f" defer></script>
+  <script src="app.js?v=20261219j" defer></script>
+  <script src="sponsors-app.js?v=20261219j" defer></script>
 </body>
 </html>
