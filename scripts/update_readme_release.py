@@ -835,6 +835,41 @@ def _generate_changelog_section(
     return (existing_cl_section or build_changelog_fallback(cl_version, raw_context)), "fallback-local"
 
 
+def _extract_version_headers(changelog_text: str) -> list[str]:
+    headers: list[str] = []
+    for line in changelog_text.splitlines():
+        m = re.match(r"^#\s+(\[[^\]]+\])", line.strip())
+        if m:
+            headers.append(m.group(1))
+    return headers
+
+
+def _validate_changelog_integrity(
+    cl_orig: str,
+    cl_new: str,
+    cl_version: str,
+    tag: str,
+    section_content: str,
+    replace_existing: bool,
+) -> tuple[bool, str]:
+    body = (section_content or "").strip()
+    if not body or not any(line.lstrip().startswith("- ") for line in body.splitlines()):
+        return False, "seção gerada vazia ou sem itens em lista ('- ')"
+
+    if f"[{cl_version}]" not in cl_new:
+        return False, f"cabeçalho '# [{cl_version}]' ausente no resultado"
+
+    target_tokens = {f"[{cl_version}]", f"[{tag.lstrip('v')}]", f"[{tag}]"}
+    new_headers = set(_extract_version_headers(cl_new))
+    for hdr in _extract_version_headers(cl_orig):
+        if replace_existing and hdr in target_tokens:
+            continue
+        if hdr not in new_headers:
+            return False, f"seção histórica '{hdr}' desapareceu"
+
+    return True, "ok"
+
+
 def _write_changelog_if_needed(
     changelog_path: Path,
     cl_version: str,
@@ -850,6 +885,12 @@ def _write_changelog_if_needed(
         cl_orig, cl_version, tag, changelog_section, diff_label, replace_existing=replace_existing
     )
     if cl_new != cl_orig:
+        ok, reason = _validate_changelog_integrity(
+            cl_orig, cl_new, cl_version, tag, changelog_section, replace_existing
+        )
+        if not ok:
+            print(f"[changelog-bot] Bloqueado por integridade estrutural: {reason}", file=sys.stderr)
+            return
         changelog_path.write_text(cl_new, encoding="utf-8")
         print(f"[changelog-bot] {changelog_path} atualizado para {cl_version}")
 
@@ -893,11 +934,19 @@ def _write_final_outputs(
     bullets: list[str],
 ) -> None:
     if args.mode != "beta":
-        orig_readme = readme_path.read_text(encoding="utf-8")
-        new_readme = update_readme_content(orig_readme, cl_version, bullets)
-        if new_readme != orig_readme:
-            readme_path.write_text(new_readme, encoding="utf-8")
-            print(f"[readme-bot] {readme_path} atualizado para {cl_version}")
+        if not bullets or not all(b.strip().startswith("- ") for b in bullets):
+            print("[readme-bot] Bloqueado: lista de novidades vazia ou inválida.", file=sys.stderr)
+        else:
+            orig_readme = readme_path.read_text(encoding="utf-8")
+            new_readme = update_readme_content(orig_readme, cl_version, bullets)
+            had_novidades = bool(re.search(r"^##\s+🆕\s+Novidades da v", orig_readme, re.MULTILINE))
+            has_novidades = f"## 🆕 Novidades da v{cl_version}" in new_readme
+            has_heading = "# " in new_readme or "<h1>" in new_readme
+            if not has_heading or (had_novidades and not has_novidades) or "---" not in new_readme:
+                print("[readme-bot] Bloqueado: estrutura essencial do README ausente.", file=sys.stderr)
+            elif new_readme != orig_readme:
+                readme_path.write_text(new_readme, encoding="utf-8")
+                print(f"[readme-bot] {readme_path} atualizado para {cl_version}")
 
     if args.write_notes:
         kind_label = f" (Beta — {args.version})" if args.mode == "beta" else f" ({args.version})"

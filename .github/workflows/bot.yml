@@ -59,11 +59,15 @@ on:
         description: 'Nome do artefato com release_notes.md'
         value: ${{ jobs.run-bot.outputs.notes_artifact }}
       changed:
-        description: 'Se houve alterações commitadas pelo bot'
+        description: 'Se o bot gerou ou atualizou um Pull Request'
         value: ${{ jobs.run-bot.outputs.changed }}
+      pull_request_url:
+        description: 'URL do Pull Request criado ou atualizado pelo bot'
+        value: ${{ jobs.run-bot.outputs.pull_request_url }}
 
 permissions:
   contents: write
+  pull-requests: write
   models: read
 
 concurrency:
@@ -87,16 +91,29 @@ jobs:
          !contains(github.event.head_commit.message, '[skip bot]') &&
          !contains(github.event.head_commit.message, '[skip ci]'))))
     runs-on: ubuntu-latest
+    env:
+      BOT_APP_ID: ${{ vars.BOT_APP_ID }}
+      HAS_BOT_APP_KEY: ${{ secrets.BOT_APP_PRIVATE_KEY != '' }}
     outputs:
       version: ${{ steps.meta.outputs.version }}
       tag: ${{ steps.meta.outputs.tag }}
       notes_artifact: ${{ steps.meta.outputs.notes_artifact }}
-      changed: ${{ steps.commit.outputs.changed }}
+      changed: ${{ (steps.cpr.outputs.pull-request-operation == 'created' || steps.cpr.outputs.pull-request-operation == 'updated') && 'true' || 'false' }}
+      pull_request_url: ${{ steps.cpr.outputs.pull-request-url }}
 
     steps:
+      - name: 🔑 Gerar Token do GitHub App (opcional)
+        id: app_token
+        if: env.BOT_APP_ID != '' && env.HAS_BOT_APP_KEY == 'true'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+
       - name: 📥 Checkout do Repositório
         uses: actions/checkout@v4
         with:
+          token: ${{ steps.app_token.outputs.token || secrets.GITHUB_TOKEN }}
           fetch-depth: 0
           ref: ${{ github.ref_name }}
 
@@ -195,36 +212,83 @@ jobs:
           path: release_notes.md
           retention-days: 5
 
-      - name: 💾 Commitar e Enviar Atualizações do Bot
-        id: commit
+      - name: 🧹 Limpar Arquivo Temporário de Notas
+        if: always()
+        run: rm -f release_notes.md
+
+      - name: 🏷️ Preparar Metadados do Pull Request
+        id: pr_meta
         if: ${{ !inputs.is_workflow_call || inputs.commit_changes }}
         env:
           BOT_MODE: ${{ steps.meta.outputs.mode }}
           BOT_VER: ${{ steps.meta.outputs.version }}
           BOT_TAG: ${{ steps.meta.outputs.tag }}
-          BOT_NAME: ${{ vars.BOT_NAME || 'Termprism Bot' }}
-          BOT_EMAIL: ${{ vars.BOT_EMAIL || '41898282+github-actions[bot]@users.noreply.github.com' }}
+          DIFF_RANGE: ${{ steps.meta.outputs.diff_range }}
+          APP_TOKEN: ${{ steps.app_token.outputs.token }}
+          APP_SLUG_IN: ${{ steps.app_token.outputs.app-slug }}
+          VAR_BOT_NAME: ${{ vars.BOT_NAME }}
+          VAR_BOT_EMAIL: ${{ vars.BOT_EMAIL }}
         run: |
-          git config user.name "$BOT_NAME"
-          git config user.email "$BOT_EMAIL"
+          APP_SLUG="$APP_SLUG_IN"
+          if [ -n "$APP_TOKEN" ] && [ -n "$APP_SLUG" ]; then
+            APP_UID="$(curl -fsSL -H "Authorization: Bearer ${APP_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/users/${APP_SLUG}%5Bbot%5D" 2>/dev/null | python3 -c 'import sys,json; print(json.load(sys.stdin).get("id",""))' 2>/dev/null || echo "")"
+            DEFAULT_NAME="${APP_SLUG}[bot]"
+            if [ -n "$APP_UID" ]; then
+              DEFAULT_EMAIL="${APP_UID}+${APP_SLUG}[bot]@users.noreply.github.com"
+            else
+              DEFAULT_EMAIL="${APP_SLUG}[bot]@users.noreply.github.com"
+            fi
+          else
+            DEFAULT_NAME="Termprism Bot"
+            DEFAULT_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
+          fi
+          FINAL_NAME="${VAR_BOT_NAME:-$DEFAULT_NAME}"
+          FINAL_EMAIL="${VAR_BOT_EMAIL:-$DEFAULT_EMAIL}"
 
           if [ "$BOT_MODE" = "release" ]; then
-            git add -f README.md CHANGELOG.md
+            PR_BRANCH="bot/release-${BOT_TAG}"
             COMMIT_MSG="chore(release): ${BOT_TAG} [skip ci]"
+            PR_TITLE="🤖 Release ${BOT_TAG}: atualizar README e CHANGELOG"
           elif [ "$BOT_MODE" = "beta" ]; then
-            git add -f CHANGELOG.md
+            PR_BRANCH="bot/changelog-beta"
             COMMIT_MSG="chore(bot): changelog beta ${BOT_TAG} [skip ci]"
+            PR_TITLE="🤖 Bot: atualizar CHANGELOG beta (${BOT_TAG})"
           else
-            git add -f README.md CHANGELOG.md
+            PR_BRANCH="bot/docs-update"
             COMMIT_MSG="chore(bot): atualizar docs v${BOT_VER} [skip ci]"
+            PR_TITLE="🤖 Bot: atualizar README e CHANGELOG (v${BOT_VER})"
           fi
 
-          if ! git diff --cached --quiet; then
-            git commit -m "$COMMIT_MSG"
-            git pull --rebase origin "${GITHUB_REF_NAME:-main}"
-            git push origin "HEAD:${GITHUB_REF_NAME:-main}"
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "Nenhuma alteração pendente para commit."
-          fi
+          {
+            echo "author_identity=${FINAL_NAME} <${FINAL_EMAIL}>"
+            echo "branch=${PR_BRANCH}"
+            echo "commit_msg=${COMMIT_MSG}"
+            echo "title=${PR_TITLE}"
+            echo "body<<EOF_PR_BODY"
+            echo "## Atualização automática do Termprism Bot"
+            echo ""
+            echo "- **Modo:** \`${BOT_MODE}\`"
+            echo "- **Versão / Tag:** \`${BOT_VER}\` (\`${BOT_TAG}\`)"
+            echo "- **Comparação:** \`${DIFF_RANGE:-auto}\`"
+            echo ""
+            echo "Revise ou edite \`README.md\` e \`CHANGELOG.md\` diretamente neste PR antes de fazer o merge para \`${GITHUB_REF_NAME:-main}\`."
+            echo "EOF_PR_BODY"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: 🔀 Abrir ou Atualizar Pull Request do Bot
+        id: cpr
+        if: ${{ !inputs.is_workflow_call || inputs.commit_changes }}
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ steps.app_token.outputs.token || secrets.GITHUB_TOKEN }}
+          commit-message: ${{ steps.pr_meta.outputs.commit_msg }}
+          committer: ${{ steps.pr_meta.outputs.author_identity }}
+          author: ${{ steps.pr_meta.outputs.author_identity }}
+          branch: ${{ steps.pr_meta.outputs.branch }}
+          base: ${{ github.ref_name || 'main' }}
+          delete-branch: true
+          add-paths: |
+            README.md
+            CHANGELOG.md
+          title: ${{ steps.pr_meta.outputs.title }}
+          body: ${{ steps.pr_meta.outputs.body }}
