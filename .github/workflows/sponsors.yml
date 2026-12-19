@@ -1,0 +1,75 @@
+name: Sync GitHub Sponsors
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: termprism-sponsors
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Atualizar Mural e Badge de Patrocinadores
+    runs-on: ubuntu-latest
+    env:
+      BOT_APP_ID: ${{ vars.BOT_APP_ID }}
+      HAS_BOT_APP_KEY: ${{ secrets.BOT_APP_PRIVATE_KEY != '' }}
+
+    steps:
+      - name: 🔑 Gerar Token do GitHub App (opcional)
+        id: app_token
+        if: env.BOT_APP_ID != '' && env.HAS_BOT_APP_KEY == 'true'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+
+      - name: 📥 Checkout do Repositório
+        uses: actions/checkout@v4
+        with:
+          token: ${{ steps.app_token.outputs.token || secrets.GITHUB_TOKEN }}
+          ref: ${{ github.ref_name || 'main' }}
+
+      - name: ❤️ Consultar Patrocinadores (GraphQL)
+        env:
+          SPONSORS_TOKEN: ${{ secrets.SPONSORS_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SPONSORS_LOGIN: inrryoff
+        run: python3 scripts/update_sponsors.py
+
+      - name: 💾 Commitar e Publicar Alterações
+        env:
+          APP_TOKEN: ${{ steps.app_token.outputs.token }}
+          APP_SLUG_IN: ${{ steps.app_token.outputs.app-slug }}
+          VAR_BOT_NAME: ${{ vars.BOT_NAME }}
+          VAR_BOT_EMAIL: ${{ vars.BOT_EMAIL }}
+        run: |
+          git add Termprism_site/sponsors.json Termprism_site/sponsors-badge.json
+          if git diff --cached --quiet; then
+            echo "Nenhuma mudança nos patrocinadores."
+            exit 0
+          fi
+
+          APP_SLUG="$APP_SLUG_IN"
+          if [ -n "$APP_TOKEN" ] && [ -n "$APP_SLUG" ]; then
+            APP_UID="$(curl -fsSL -H "Authorization: Bearer ${APP_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/users/${APP_SLUG}%5Bbot%5D" 2>/dev/null | python3 -c 'import sys,json; print(json.load(sys.stdin).get("id",""))' 2>/dev/null || echo "")"
+            DEFAULT_NAME="${APP_SLUG}[bot]"
+            if [ -n "$APP_UID" ]; then
+              DEFAULT_EMAIL="${APP_UID}+${APP_SLUG}[bot]@users.noreply.github.com"
+            else
+              DEFAULT_EMAIL="${APP_SLUG}[bot]@users.noreply.github.com"
+            fi
+          else
+            DEFAULT_NAME="Termprism Bot"
+            DEFAULT_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
+          fi
+
+          git config user.name "${VAR_BOT_NAME:-$DEFAULT_NAME}"
+          git config user.email "${VAR_BOT_EMAIL:-$DEFAULT_EMAIL}"
+          git commit -m "chore(bot): atualizar patrocinadores [skip tests] [skip beta] [deploy]"
+          git push origin "HEAD:${GITHUB_REF_NAME:-main}"

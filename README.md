@@ -20,6 +20,7 @@
 [![Testes CI](https://img.shields.io/github/actions/workflow/status/inrryoff/Termprism/tests.yml?branch=main&label=CI%20tests&style=flat-square)](https://github.com/inrryoff/Termprism/actions/workflows/tests.yml)
 [![Deploy Firebase](https://img.shields.io/github/actions/workflow/status/inrryoff/Termprism/firebase-hosting.yml?branch=main&label=firebase%20hosting&style=flat-square)](https://github.com/inrryoff/Termprism/actions/workflows/firebase-hosting.yml)
 [![Licença](https://img.shields.io/badge/license-GPL%20v3-blue?style=flat-square)](./LICENSE)
+[![Patrocinadores](https://img.shields.io/endpoint?url=https%3A%2F%2Ftermprism.web.app%2Fsponsors-badge.json&style=flat-square&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/inrryoff)
 
 <sub>&nbsp;</sub>
 [![Escrito em C11](https://img.shields.io/badge/C11-Puro_%E2%80%A2_Zero_FPU-00599C?style=for-the-badge&logo=c&logoColor=white)](#-por-que-c-puro-e-ponto-fixo-q1616)
@@ -516,9 +517,15 @@ A solução não era acelerar mais um colorizador sequencial, e sim construir um
 
 ---
 
+## ❤️ Patrocinadores
+
+Ainda não há patrocinadores por aqui — [patrocine o Termprism](https://github.com/sponsors/inrryoff) e apareça na [página de patrocinadores](https://termprism.web.app/patrocinadores).
+
+---
+
 ## 🔗 Links
 
-- 🌐 **Site, Simulador & Galeria:** [termprism.web.app](https://termprism.web.app) · [Simulador](https://termprism.web.app/simulador.html) · [Galeria](https://termprism.web.app/galeria) · [Arquitetura](https://termprism.web.app/arquitetura.html) · [Instalar](https://termprism.web.app/instalar)
+- 🌐 **Site, Simulador & Galeria:** [termprism.web.app](https://termprism.web.app) · [Simulador](https://termprism.web.app/simulador.html) · [Galeria](https://termprism.web.app/galeria) · [Arquitetura](https://termprism.web.app/arquitetura.html) · [Instalar](https://termprism.web.app/instalar) · [Patrocinadores](https://termprism.web.app/patrocinadores)
 - ⭐ **Repositório GitHub:** [inrryoff/Termprism](https://github.com/inrryoff/Termprism)
 - 🤝 **Guia de Contribuição & API C:** [CONTRIBUTING.md](./CONTRIBUTING.md)
 - 📋 **Histórico de Versões:** [CHANGELOG.md](./CHANGELOG.md)

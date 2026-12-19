@@ -64,3 +64,8 @@ Cabeçalho guarda-chuva com `extern "C"` para C/C++: `math_fixed.h`, `style.h`, 
 - `make calc` — Utilitário `tools/calc` (Q16.16)
 - `make wasm` — Build WebAssembly
 - `lizard .` — Complexidade ciclomática (`CCN <= 15`)
+
+## Patrocinadores
+
+- Página dedicada (mural dinâmico): https://termprism.web.app/patrocinadores
+- GitHub Sponsors: https://github.com/sponsors/inrryoff
