@@ -2,11 +2,70 @@
   'use strict';
 
   var SPONSOR_URL = 'https://github.com/sponsors/inrryoff';
+  var toggleBtn = document.getElementById('sponsor-toggle-btn');
+  var closeBtn = document.getElementById('sponsor-close-btn');
+  var embedPanel = document.getElementById('sponsor-embed-panel');
   var grid = document.getElementById('sponsors-grid');
   var statusEl = document.getElementById('sponsors-count');
   var updatedEl = document.getElementById('sponsors-updated');
+  var tiersGrid = document.getElementById('sponsor-tiers-grid');
+  var tiersSubEl = document.getElementById('sponsors-tiers-sub');
+  var tierFilterButtons = document.querySelectorAll('[data-tier-filter]');
 
-  if (!grid) return;
+  var allTiers = [];
+  var activeTierFilter = 'all';
+
+  function prefersReducedMotion() {
+    try {
+      return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function setSponsorPanelOpen(open, shouldScroll) {
+    if (!toggleBtn || !embedPanel) return;
+    toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    embedPanel.hidden = !open;
+    if (open && shouldScroll) {
+      embedPanel.scrollIntoView({
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+        block: 'nearest'
+      });
+    }
+  }
+
+  if (toggleBtn && embedPanel) {
+    toggleBtn.addEventListener('click', function () {
+      var isOpen = toggleBtn.getAttribute('aria-expanded') === 'true';
+      setSponsorPanelOpen(!isOpen, !isOpen);
+    });
+
+    if (closeBtn) {
+      closeBtn.addEventListener('click', function () {
+        setSponsorPanelOpen(false, false);
+        toggleBtn.focus();
+      });
+    }
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && !embedPanel.hidden) {
+        setSponsorPanelOpen(false, false);
+        toggleBtn.focus();
+      }
+    });
+
+    document.addEventListener('click', function (event) {
+      var trigger = event.target && event.target.closest ? event.target.closest('[data-open-sponsor-card]') : null;
+      if (!trigger) return;
+      event.preventDefault();
+      setSponsorPanelOpen(true, true);
+    });
+
+    if (window.location.hash === '#patrocinar') {
+      setSponsorPanelOpen(true, true);
+    }
+  }
 
   function safeHttpsUrl(url, fallback) {
     if (typeof url !== 'string' || !url.trim()) return fallback;
@@ -42,6 +101,7 @@
   }
 
   function renderEmptyState() {
+    if (!grid) return;
     grid.replaceChildren();
     var card = el('div', 'sponsor-empty');
     card.appendChild(el('h3', 'sponsor-empty-title', 'Ainda não há patrocinadores por aqui'));
@@ -52,10 +112,11 @@
         'Seja o primeiro a apoiar o Termprism. Assim que a contribuição for confirmada, sua foto de perfil e o apoio escolhido aparecem automaticamente aqui.'
       )
     );
-    var cta = el('a', 'btn-primary', 'Patrocinar no GitHub');
+    var cta = el('a', 'btn-primary', 'Patrocinar o projeto');
     cta.href = SPONSOR_URL;
     cta.target = '_blank';
     cta.rel = 'noopener noreferrer';
+    cta.setAttribute('data-open-sponsor-card', '');
     card.appendChild(cta);
     grid.appendChild(card);
   }
@@ -132,6 +193,8 @@
       }
     }
 
+    if (!grid) return;
+
     if (count === 0) {
       renderEmptyState();
       return;
@@ -147,14 +210,118 @@
     grid.appendChild(frag);
   }
 
+  function renderTiersEmpty() {
+    if (!tiersGrid) return;
+    tiersGrid.replaceChildren();
+    var box = el('div', 'sponsor-empty');
+    box.appendChild(el('h3', 'sponsor-empty-title', 'Nenhum plano encontrado nesta categoria'));
+    box.appendChild(
+      el(
+        'p',
+        'sponsor-empty-desc',
+        'Os planos são sincronizados automaticamente do GitHub Sponsors. Você também pode conferir todas as opções diretamente lá.'
+      )
+    );
+    var cta = el('a', 'btn-primary', 'Abrir no GitHub Sponsors');
+    cta.href = SPONSOR_URL;
+    cta.target = '_blank';
+    cta.rel = 'noopener noreferrer';
+    box.appendChild(cta);
+    tiersGrid.appendChild(box);
+  }
+
+  function renderTierCard(item) {
+    var amount = typeof item.amountUsd === 'number' && Number.isFinite(item.amountUsd) && item.amountUsd > 0
+      ? '$' + item.amountUsd
+      : '';
+    var isOneTime = item.isOneTime === true;
+    var kindLabel = isOneTime ? 'Único' : 'Mensal';
+    var priceLabel = isOneTime ? amount : (amount ? amount + '/mês' : '');
+    var title = typeof item.title === 'string' && item.title.trim() ? item.title.trim() : 'Apoio ao Termprism';
+    var description = typeof item.description === 'string' ? item.description.trim() : '';
+    var fallbackUrl = SPONSOR_URL + '?frequency=' + (isOneTime ? 'one-time' : 'recurring');
+    var href = safeHttpsUrl(item.url, fallbackUrl);
+
+    var card = el('a', 'sponsor-tier-card');
+    card.href = href;
+    card.target = '_blank';
+    card.rel = 'noopener noreferrer';
+
+    var top = el('div', 'sponsor-tier-top');
+    top.appendChild(el('span', 'sponsor-tier-price', priceLabel || 'Apoiar'));
+    top.appendChild(el('span', 'sponsor-tier-kind', kindLabel));
+    card.appendChild(top);
+
+    card.appendChild(el('h3', '', title));
+    if (description) {
+      card.appendChild(el('p', '', description));
+    }
+
+    return card;
+  }
+
+  function renderTiers() {
+    if (!tiersGrid) return;
+    var filtered = allTiers.filter(function (item) {
+      if (!item || typeof item !== 'object') return false;
+      if (activeTierFilter === 'recurring') return item.isOneTime !== true;
+      if (activeTierFilter === 'one-time') return item.isOneTime === true;
+      return true;
+    });
+
+    if (tiersSubEl) {
+      if (allTiers.length === 0) {
+        tiersSubEl.textContent = 'Planos gerenciados diretamente no GitHub Sponsors.';
+      } else {
+        var recurringCount = allTiers.filter(function (t) { return t && t.isOneTime !== true; }).length;
+        var oneTimeCount = allTiers.length - recurringCount;
+        tiersSubEl.textContent =
+          'Sincronizados automaticamente do GitHub Sponsors (' +
+          recurringCount + ' mensais · ' + oneTimeCount + ' únicos).';
+      }
+    }
+
+    if (filtered.length === 0) {
+      renderTiersEmpty();
+      return;
+    }
+
+    tiersGrid.replaceChildren();
+    var frag = document.createDocumentFragment();
+    filtered.forEach(function (item) {
+      frag.appendChild(renderTierCard(item));
+    });
+    tiersGrid.appendChild(frag);
+  }
+
+  Array.prototype.forEach.call(tierFilterButtons, function (btn) {
+    btn.addEventListener('click', function () {
+      var mode = btn.getAttribute('data-tier-filter') || 'all';
+      activeTierFilter = mode;
+      Array.prototype.forEach.call(tierFilterButtons, function (other) {
+        var selected = other === btn;
+        other.classList.toggle('is-active', selected);
+        other.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      });
+      renderTiers();
+    });
+  });
+
+  if (!grid && !tiersGrid) return;
+
   fetch('./sponsors.json', { cache: 'no-store' })
     .then(function (resp) {
       if (!resp.ok) throw new Error('HTTP ' + resp.status);
       return resp.json();
     })
-    .then(renderSponsors)
+    .then(function (data) {
+      renderSponsors(data);
+      allTiers = data && Array.isArray(data.tiers) ? data.tiers : [];
+      renderTiers();
+    })
     .catch(function () {
       if (statusEl) statusEl.textContent = 'Nenhum patrocinador ainda';
       renderEmptyState();
+      renderTiers();
     });
 })();

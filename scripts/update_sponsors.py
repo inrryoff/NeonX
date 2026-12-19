@@ -1,60 +1,53 @@
 #!/usr/bin/env python3
-"""Sync public GitHub Sponsors into Termprism_site/sponsors.json and sponsors-badge.json.
+"""Sincroniza patrocinadores, planos (tiers) e badge JSON a partir do GitHub Sponsors.
 
-Token priority:
-1. SPONSORS_TOKEN (recommended PAT with read:user): fetches active AND one-time
-   sponsorships including exact tier name, price, and avatar via sponsorshipsAsMaintainer.
-2. GITHUB_TOKEN (fallback): fetches active public sponsors (avatar, login, name).
+Estratégia:
+- Apoiadores (mural):
+  1. Se SPONSORS_TOKEN (PAT com read:user) estiver definido, usa GraphQL
+     viewer.sponsorshipsAsMaintainer (inclui ativos e pagamentos únicos).
+  2. Fallback: GITHUB_TOKEN via GraphQL user.sponsors (ativos públicos).
+- Planos / Tiers (seção "Formas de apoiar"):
+  1. Tenta GraphQL user.sponsorsListing.tiers (requer token).
+  2. Fallback: lê diretamente as páginas públicas /sponsors/<login>?frequency=...
+     para manter títulos, valores, descrições e links sincronizados mesmo sem PAT.
+- Preserva os dados existentes em sponsors.json se alguma consulta falhar.
 """
 
 from __future__ import annotations
 
+import html as html_lib
 import json
 import os
+import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
 OWNER_LOGIN = os.environ.get("SPONSORS_LOGIN", "inrryoff").strip() or "inrryoff"
-SITE_DIR = Path(__file__).resolve().parent.parent / "Termprism_site"
+SITE_DIR = Path("Termprism_site")
 SPONSORS_JSON = SITE_DIR / "sponsors.json"
 BADGE_JSON = SITE_DIR / "sponsors-badge.json"
 GRAPHQL_URL = "https://api.github.com/graphql"
+USER_AGENT = "termprism-sponsors-sync"
 
 QUERY_MAINTAINER = """
 query($after: String) {
   viewer {
-    sponsorshipsAsMaintainer(
-      includePrivate: false
-      activeOnly: false
-      first: 100
-      after: $after
-      orderBy: { field: CREATED_AT, direction: DESC }
-    ) {
+    sponsorshipsAsMaintainer(first: 100, after: $after, activeOnly: false, includePrivate: false) {
       pageInfo {
         hasNextPage
         endCursor
       }
       nodes {
         createdAt
-        isActive
         isOneTimePayment
         sponsorEntity {
           __typename
-          ... on User {
-            login
-            name
-            avatarUrl(size: 160)
-            url
-          }
-          ... on Organization {
-            login
-            name
-            avatarUrl(size: 160)
-            url
-          }
+          ... on User { login name avatarUrl url }
+          ... on Organization { login name avatarUrl url }
         }
         tier {
           name
@@ -77,17 +70,26 @@ query($login: String!, $after: String) {
       }
       nodes {
         __typename
-        ... on User {
-          login
+        ... on User { login name avatarUrl url }
+        ... on Organization { login name avatarUrl url }
+      }
+    }
+  }
+}
+"""
+
+QUERY_TIERS = """
+query($login: String!) {
+  user(login: $login) {
+    sponsorsListing {
+      tiers(first: 50, orderBy: { field: MONTHLY_PRICE_IN_CENTS, direction: ASC }) {
+        nodes {
+          id
           name
-          avatarUrl(size: 160)
-          url
-        }
-        ... on Organization {
-          login
-          name
-          avatarUrl(size: 160)
-          url
+          description
+          monthlyPriceInDollars
+          isOneTime
+          isCustomAmount
         }
       }
     }
@@ -96,10 +98,36 @@ query($login: String!, $after: String) {
 """
 
 
-def _safe_https(url: object) -> str:
-    if isinstance(url, str) and url.startswith("https://"):
-        return url
-    return ""
+def _safe_https(url: str | None) -> str:
+    if not url or not isinstance(url, str):
+        return ""
+    value = url.strip()
+    return value if value.startswith("https://") else ""
+
+
+def _strip_tags(fragment: str) -> str:
+    text = re.sub(r"<br\s*/?>", " ", fragment, flags=re.I)
+    text = re.sub(r"<[^>]+>", " ", text)
+    return " ".join(html_lib.unescape(text).split())
+
+
+def _split_markdown_tier(raw_desc: str, fallback_title: str) -> tuple[str, str]:
+    lines = [ln.strip() for ln in (raw_desc or "").splitlines() if ln.strip()]
+    title = ""
+    body_lines: list[str] = []
+    for ln in lines:
+        if not title and ln.startswith("#"):
+            title = re.sub(r"^#+\s*", "", ln).strip()
+        else:
+            cleaned = re.sub(r"^[-*]\s+", "", ln)
+            cleaned = re.sub(r"\*\*(.+?)\*\*", r"\1", cleaned)
+            cleaned = re.sub(r"\*(.+?)\*", r"\1", cleaned)
+            cleaned = re.sub(r"`(.+?)`", r"\1", cleaned)
+            cleaned = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", cleaned)
+            cleaned = " ".join(cleaned.split())
+            if cleaned:
+                body_lines.append(cleaned)
+    return (title or fallback_title), " ".join(body_lines)
 
 
 def _graphql(token: str, query: str, variables: dict[str, object]) -> dict[str, object]:
@@ -110,15 +138,15 @@ def _graphql(token: str, query: str, variables: dict[str, object]) -> dict[str, 
         headers={
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json",
-            "Accept": "application/json",
-            "User-Agent": "Termprism-Sponsors-Sync",
+            "User-Agent": USER_AGENT,
         },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=20) as resp:
+    with urllib.request.urlopen(req, timeout=25) as resp:
         data = json.loads(resp.read().decode("utf-8"))
     if data.get("errors"):
-        raise RuntimeError(str(data["errors"][0].get("message", "GraphQL error")))
+        messages = "; ".join(str(err.get("message", err)) for err in data["errors"])
+        raise RuntimeError(f"GraphQL error: {messages}")
     return data.get("data") or {}
 
 
@@ -142,12 +170,10 @@ def _fetch_maintainer_sponsors(token: str) -> list[dict[str, object]]:
             amount = tier.get("monthlyPriceInDollars")
             created_at = str(node.get("createdAt") or "").strip()
             is_one_time = bool(node.get("isOneTimePayment") or tier.get("isOneTime"))
-
             dedup_key = (login.lower(), tier_name.lower(), created_at)
             if dedup_key in seen:
                 continue
             seen.add(dedup_key)
-
             items.append(
                 {
                     "login": login,
@@ -160,7 +186,6 @@ def _fetch_maintainer_sponsors(token: str) -> list[dict[str, object]]:
                     "createdAt": created_at or None,
                 }
             )
-
         page_info = conn.get("pageInfo") or {}
         if not page_info.get("hasNextPage"):
             break
@@ -199,7 +224,6 @@ def _fetch_public_sponsors(token: str) -> list[dict[str, object]]:
                     "createdAt": None,
                 }
             )
-
         page_info = conn.get("pageInfo") or {}
         if not page_info.get("hasNextPage"):
             break
@@ -210,28 +234,109 @@ def _fetch_public_sponsors(token: str) -> list[dict[str, object]]:
     return items
 
 
-def _write_outputs(sponsors: list[dict[str, object]]) -> None:
+def _fetch_tiers_graphql(token: str) -> list[dict[str, object]]:
+    data = _graphql(token, QUERY_TIERS, {"login": OWNER_LOGIN})
+    listing = (data.get("user") or {}).get("sponsorsListing") or {}
+    nodes = (listing.get("tiers") or {}).get("nodes") or []
+    tiers: list[dict[str, object]] = []
+    for node in nodes:
+        if not isinstance(node, dict) or node.get("isCustomAmount"):
+            continue
+        amount = node.get("monthlyPriceInDollars")
+        if not isinstance(amount, (int, float)) or amount <= 0:
+            continue
+        is_one_time = bool(node.get("isOneTime"))
+        fallback_title = str(node.get("name") or f"${int(amount)}").strip()
+        title, description = _split_markdown_tier(str(node.get("description") or ""), fallback_title)
+        freq = "one-time" if is_one_time else "recurring"
+        tiers.append(
+            {
+                "id": str(node.get("id") or f"{freq}-{int(amount)}"),
+                "title": title,
+                "description": description,
+                "amountUsd": int(amount),
+                "isOneTime": is_one_time,
+                "url": f"https://github.com/sponsors/{OWNER_LOGIN}?frequency={freq}",
+            }
+        )
+    tiers.sort(key=lambda t: (bool(t.get("isOneTime")), int(t.get("amountUsd") or 0)))
+    return tiers
+
+
+def _parse_tiers_html(raw: str, is_one_time: bool) -> list[dict[str, object]]:
+    freq = "one-time" if is_one_time else "recurring"
+    chunks = re.split(r'(?=<h[34][^>]*>[^<]*\$\d+)', raw)
+    tiers: list[dict[str, object]] = []
+    for chunk in chunks[1:]:
+        m_price = re.search(r'<h[34][^>]*>[^<]*\$(\d+)[^<]*</h[34]>', chunk)
+        if not m_price:
+            continue
+        amount = int(m_price.group(1))
+        m_tid = re.search(r'tier_id(?:=|%3D)(\d+)', chunk)
+        tier_id = m_tid.group(1) if m_tid else f"{freq}-{amount}"
+        m_body = re.search(r'<div class="markdown-body[^"]*"[^>]*>(.*?)</div>', chunk, flags=re.S)
+        body_html = m_body.group(1) if m_body else ""
+        m_title = re.search(r'<h[1-6][^>]*>(.*?)</h[1-6]>', body_html, flags=re.S)
+        title = _strip_tags(m_title.group(1)) if m_title else f"${amount}"
+        if m_title:
+            body_html = body_html.replace(m_title.group(0), "", 1)
+        desc = _strip_tags(body_html)
+        url = f"https://github.com/sponsors/{OWNER_LOGIN}?frequency={freq}"
+        tiers.append(
+            {
+                "id": str(tier_id),
+                "title": title,
+                "description": desc,
+                "amountUsd": amount,
+                "isOneTime": is_one_time,
+                "url": url,
+            }
+        )
+    tiers.sort(key=lambda t: int(t.get("amountUsd") or 0))
+    return tiers
+
+
+def _fetch_tiers_public_html() -> list[dict[str, object]]:
+    tiers: list[dict[str, object]] = []
+    for freq, is_one_time in (("recurring", False), ("one-time", True)):
+        url = f"https://github.com/sponsors/{urllib.parse.quote(OWNER_LOGIN)}?frequency={freq}"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            raw = resp.read().decode("utf-8", errors="ignore")
+        tiers.extend(_parse_tiers_html(raw, is_one_time))
+    return tiers
+
+
+def _read_existing() -> dict[str, object]:
+    if not SPONSORS_JSON.is_file():
+        return {}
+    try:
+        data = json.loads(SPONSORS_JSON.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (ValueError, OSError):
+        return {}
+
+
+def _write_outputs(sponsors: list[dict[str, object]], tiers: list[dict[str, object]]) -> None:
     count = len(sponsors)
     now_iso = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-
     SITE_DIR.mkdir(parents=True, exist_ok=True)
-    existing_sponsors: list[object] = []
-    if SPONSORS_JSON.is_file():
-        try:
-            existing_sponsors = json.loads(SPONSORS_JSON.read_text(encoding="utf-8")).get("sponsors") or []
-        except (ValueError, OSError):
-            existing_sponsors = []
 
-    if existing_sponsors != sponsors or not SPONSORS_JSON.is_file():
+    existing = _read_existing()
+    existing_sponsors = existing.get("sponsors") if isinstance(existing.get("sponsors"), list) else []
+    existing_tiers = existing.get("tiers") if isinstance(existing.get("tiers"), list) else []
+
+    if existing_sponsors != sponsors or existing_tiers != tiers or not SPONSORS_JSON.is_file():
         payload = {
             "updatedAt": now_iso,
             "count": count,
             "sponsors": sponsors,
+            "tiers": tiers,
         }
         SPONSORS_JSON.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        print(f"[sponsors-sync] {SPONSORS_JSON} atualizado ({count} patrocinador(es)).")
+        print(f"[sponsors-sync] {SPONSORS_JSON} atualizado ({count} patrocinador(es), {len(tiers)} plano(s)).")
     else:
-        print(f"[sponsors-sync] Sem mudanças nos patrocinadores ({count}).")
+        print(f"[sponsors-sync] Sem mudanças ({count} patrocinador(es), {len(tiers)} plano(s)).")
 
     badge = {
         "schemaVersion": 1,
@@ -248,24 +353,47 @@ def _write_outputs(sponsors: list[dict[str, object]]) -> None:
 def main() -> int:
     sponsors_token = os.environ.get("SPONSORS_TOKEN", "").strip()
     gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
+    existing = _read_existing()
 
+    sponsors: list[dict[str, object]] | None = None
     if sponsors_token:
         try:
             sponsors = _fetch_maintainer_sponsors(sponsors_token)
-            _write_outputs(sponsors)
-            return 0
         except (urllib.error.URLError, RuntimeError, ValueError) as exc:
             print(f"[sponsors-sync] Aviso: falha com SPONSORS_TOKEN ({exc}).", file=sys.stderr)
-
-    if gh_token:
+    if sponsors is None and gh_token:
         try:
             sponsors = _fetch_public_sponsors(gh_token)
-            _write_outputs(sponsors)
-            return 0
         except (urllib.error.URLError, RuntimeError, ValueError) as exc:
             print(f"[sponsors-sync] Aviso: falha com GITHUB_TOKEN ({exc}).", file=sys.stderr)
+    if sponsors is None:
+        sponsors = list(existing.get("sponsors") or []) if isinstance(existing.get("sponsors"), list) else []
 
-    print("[sponsors-sync] Nenhum token disponível ou API indisponível; mantendo arquivos atuais.")
+    tiers: list[dict[str, object]] | None = None
+    # Tenta primeiro a página pública (inclui tier_id exato e ambos mensais/únicos sem depender de escopo).
+    try:
+        public_tiers = _fetch_tiers_public_html()
+        if public_tiers:
+            tiers = public_tiers
+    except (urllib.error.URLError, ValueError, OSError) as exc:
+        print(f"[sponsors-sync] Aviso: falha ao ler planos públicos ({exc}).", file=sys.stderr)
+
+    if tiers is None:
+        for tok in (sponsors_token, gh_token):
+            if not tok:
+                continue
+            try:
+                gql_tiers = _fetch_tiers_graphql(tok)
+                if gql_tiers:
+                    tiers = gql_tiers
+                    break
+            except (urllib.error.URLError, RuntimeError, ValueError) as exc:
+                print(f"[sponsors-sync] Aviso: falha ao ler tiers GraphQL ({exc}).", file=sys.stderr)
+
+    if tiers is None:
+        tiers = list(existing.get("tiers") or []) if isinstance(existing.get("tiers"), list) else []
+
+    _write_outputs(sponsors, tiers)
     return 0
 
 

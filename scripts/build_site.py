@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import datetime
 import html
 import re
 from pathlib import Path
@@ -21,6 +22,7 @@ NAV_ITEMS = [
     ('galeria', '/galeria', 'Galeria'),
     ('arquitetura', '/arquitetura', 'Arquitetura'),
     ('guia', '/guia', 'Guia'),
+    ('patrocinadores', '/patrocinadores', 'Patrocinadores'),
     ('instalar', '/instalar', 'Instalar'),
 ]
 
@@ -190,6 +192,7 @@ def write_sitemap(extra_slugs: list[str]) -> None:
         ('/galeria', 'weekly', '0.9'),
         ('/arquitetura', 'monthly', '0.8'),
         ('/instalar', 'weekly', '0.9'),
+        ('/patrocinadores', 'weekly', '0.7'),
     ]
     seen = {r[0] for r in base_routes}
     for slug in sorted(extra_slugs):
@@ -202,10 +205,12 @@ def write_sitemap(extra_slugs: list[str]) -> None:
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     ]
+    lastmod = datetime.date.today().isoformat()
     for route, freq, prio in base_routes:
         lines.extend([
             '  <url>',
             f'    <loc>{SITE_BASE}{route}</loc>',
+            f'    <lastmod>{lastmod}</lastmod>',
             f'    <changefreq>{freq}</changefreq>',
             f'    <priority>{prio}</priority>',
             '  </url>',

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; frame-src https://github.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <title>Patrocinadores — Termprism</title>
   <meta name="description" content="Página dedicada aos patrocinadores do Termprism: agradecimentos, mural dinâmico de apoiadores e como apoiar o projeto no GitHub Sponsors." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
@@ -53,6 +53,7 @@
         <a href="/galeria">Galeria</a>
         <a href="/arquitetura">Arquitetura</a>
         <a href="/guia">Guia</a>
+        <a href="/patrocinadores" aria-current="page">Patrocinadores</a>
         <a href="/instalar">Instalar</a>
       </nav>
 
@@ -74,6 +75,7 @@
         <a href="/galeria">Galeria</a>
         <a href="/arquitetura">Arquitetura</a>
         <a href="/guia">Guia</a>
+        <a href="/patrocinadores" aria-current="page">Patrocinadores</a>
         <a href="/instalar">Instalar</a>
       </div>
     </nav>
@@ -89,12 +91,61 @@
           Cada contribuição ajuda a manter a engine em C11 puro, os testes multiplataforma e o simulador evoluindo diretamente no Termux.
         </p>
         <div class="sponsor-hero-actions">
-          <a href="https://github.com/sponsors/inrryoff" target="_blank" rel="noopener noreferrer" class="btn-primary">
-            Patrocinar no GitHub
-          </a>
+          <button
+            type="button"
+            id="sponsor-toggle-btn"
+            class="btn-primary sponsor-toggle-btn"
+            aria-expanded="false"
+            aria-controls="sponsor-embed-panel"
+          >
+            <svg class="sponsor-heart-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35Z"/>
+            </svg>
+            <span>Patrocinar o projeto</span>
+            <svg class="sponsor-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
+
           <a href="https://github.com/inrryoff/Termprism" target="_blank" rel="noopener noreferrer" class="btn-secondary">
             Ver repositório
           </a>
+        </div>
+
+        <div id="sponsor-embed-panel" class="sponsor-embed-panel" hidden>
+          <div class="sponsor-embed-card">
+            <div class="sponsor-embed-head">
+              <div class="sponsor-embed-meta">
+                <span class="sponsor-embed-kicker">GitHub Sponsors · @inrryoff</span>
+                <h2 class="sponsor-embed-title">Apoie o desenvolvimento do Termprism</h2>
+                <p class="sponsor-embed-sub">
+                  Escolha um apoio único ou mensal direto pelo card oficial do GitHub. Assim que confirmado, sua foto e o apoio aparecem automaticamente no mural abaixo.
+                </p>
+              </div>
+              <div class="sponsor-embed-head-actions">
+                <a href="https://github.com/sponsors/inrryoff" target="_blank" rel="noopener noreferrer" class="btn-secondary sponsor-embed-ext">
+                  Abrir no GitHub ↗
+                </a>
+                <button type="button" id="sponsor-close-btn" class="sponsor-embed-close" aria-label="Fechar card de patrocínio">
+                  Fechar
+                </button>
+              </div>
+            </div>
+            <div class="sponsor-embed-frame-wrap">
+              <div class="sponsor-embed-frame">
+                <iframe
+                  src="https://github.com/sponsors/inrryoff/card"
+                  title="Sponsor inrryoff"
+                  height="225"
+                  width="600"
+                  class="sponsor-iframe-card"
+                ></iframe>
+              </div>
+            </div>
+            <p class="sponsor-embed-note">
+              Se o card não carregar no seu navegador, clique em &ldquo;Abrir no GitHub ↗&rdquo; acima.
+            </p>
+          </div>
         </div>
       </div>
     </section>
@@ -115,8 +166,8 @@
             <p class="sponsor-empty-desc">
               Seja o primeiro a apoiar o Termprism no GitHub Sponsors. Quando sua contribuição é confirmada, sua foto de perfil e o apoio escolhido aparecem automaticamente aqui.
             </p>
-            <a href="https://github.com/sponsors/inrryoff" target="_blank" rel="noopener noreferrer" class="btn-primary">
-              Patrocinar no GitHub
+            <a href="https://github.com/sponsors/inrryoff" target="_blank" rel="noopener noreferrer" class="btn-primary" data-open-sponsor-card>
+              Patrocinar o projeto
             </a>
           </div>
         </div>
@@ -125,55 +176,29 @@
 
     <section class="section section-tight" aria-labelledby="tiers-title">
       <div class="container">
-        <h2 id="tiers-title" class="section-heading">Formas de apoiar</h2>
-        <p class="sponsors-wall-sub sponsors-tiers-intro">
-          Contribuições únicas ou mensais direto pelo GitHub Sponsors.
-        </p>
-        <div class="sponsor-tiers-grid">
-          <a href="https://github.com/sponsors/inrryoff" target="_blank" rel="noopener noreferrer" class="sponsor-tier-card">
-            <div class="sponsor-tier-top">
-              <span class="sponsor-tier-price">$3</span>
-              <span class="sponsor-tier-kind">Único</span>
-            </div>
-            <h3>Café do Termux</h3>
-            <p>Um café rápido para manter os commits rolando sem dormir no meio do make.</p>
-          </a>
-
-          <a href="https://github.com/sponsors/inrryoff" target="_blank" rel="noopener noreferrer" class="sponsor-tier-card">
-            <div class="sponsor-tier-top">
-              <span class="sponsor-tier-price">$10</span>
-              <span class="sponsor-tier-kind">Único</span>
-            </div>
-            <h3>Sem Bugs Hoje</h3>
-            <p>Combustível de uma maratona de correções, testes e sanitizers no Termprism.</p>
-          </a>
-
-          <a href="https://github.com/sponsors/inrryoff" target="_blank" rel="noopener noreferrer" class="sponsor-tier-card">
-            <div class="sponsor-tier-top">
-              <span class="sponsor-tier-price">$25</span>
-              <span class="sponsor-tier-kind">Único</span>
-            </div>
-            <h3>Shader Novo na Conta</h3>
-            <p>Apoio direto para criar e calibrar novos efeitos, presets ou melhorias na biblioteca C.</p>
-          </a>
-
-          <a href="https://github.com/sponsors/inrryoff" target="_blank" rel="noopener noreferrer" class="sponsor-tier-card">
-            <div class="sponsor-tier-top">
-              <span class="sponsor-tier-price">$50</span>
-              <span class="sponsor-tier-kind">Único</span>
-            </div>
-            <h3>Folga: Mês de descanso</h3>
-            <p>Sem terminal, sem CI quebrando e sem rebase. Obrigado por patrocinar minha paz de espírito!</p>
-          </a>
-
-          <a href="https://github.com/sponsors/inrryoff" target="_blank" rel="noopener noreferrer" class="sponsor-tier-card">
-            <div class="sponsor-tier-top">
-              <span class="sponsor-tier-price">$100</span>
-              <span class="sponsor-tier-kind">Único</span>
-            </div>
-            <h3>Patrocinador Lendário</h3>
-            <p>Você banca o projeto e ganha destaque especial nos agradecimentos do README e das releases.</p>
-          </a>
+        <div class="sponsors-tiers-head">
+          <div>
+            <h2 id="tiers-title" class="section-heading">Formas de apoiar</h2>
+            <p id="sponsors-tiers-sub" class="sponsors-wall-sub sponsors-tiers-intro">
+              Carregando planos direto do GitHub Sponsors…
+            </p>
+          </div>
+          <div class="segmented-bar sponsor-tiers-filter" role="group" aria-label="Filtrar planos por tipo">
+            <button type="button" class="seg-btn is-active" data-tier-filter="all" aria-pressed="true">Todos</button>
+            <button type="button" class="seg-btn" data-tier-filter="recurring" aria-pressed="false">Mensal</button>
+            <button type="button" class="seg-btn" data-tier-filter="one-time" aria-pressed="false">Único</button>
+          </div>
+        </div>
+        <div id="sponsor-tiers-grid" class="sponsor-tiers-grid">
+          <div class="sponsor-empty">
+            <h3 class="sponsor-empty-title">Planos sincronizados do GitHub Sponsors</h3>
+            <p class="sponsor-empty-desc">
+              Confira os planos mensais e únicos atualizados diretamente na página do projeto no GitHub.
+            </p>
+            <a href="https://github.com/sponsors/inrryoff" target="_blank" rel="noopener noreferrer" class="btn-primary">
+              Ver planos no GitHub
+            </a>
+          </div>
         </div>
       </div>
     </section>

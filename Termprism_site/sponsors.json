@@ -1,5 +1,63 @@
 {
-  "updatedAt": null,
+  "updatedAt": "2026-12-19T17:13:31Z",
   "count": 0,
-  "sponsors": []
+  "sponsors": [],
+  "tiers": [
+    {
+      "id": "699125",
+      "title": "☕ Apoiador",
+      "description": "Obrigado por apoiar o projeto! Sua contribuição mensal ajuda a manter os repositórios ativos, atualizados e 100% open-source.",
+      "amountUsd": 2,
+      "isOneTime": false,
+      "url": "https://github.com/sponsors/inrryoff?frequency=recurring"
+    },
+    {
+      "id": "699126",
+      "title": "🚀 Impulsionador",
+      "description": "Acelerando o desenvolvimento! Seu apoio recorrente ajuda a financiar novas funcionalidades, correções de bugs e melhorias de desempenho.",
+      "amountUsd": 5,
+      "isOneTime": false,
+      "url": "https://github.com/sponsors/inrryoff?frequency=recurring"
+    },
+    {
+      "id": "699212",
+      "title": "🛡️ Guardião do Núcleo",
+      "description": "Protegendo o futuro do projeto. Voltado para apoiadores dedicados que sustentam a arquitetura principal e a evolução contínua das ferramentas.",
+      "amountUsd": 12,
+      "isOneTime": false,
+      "url": "https://github.com/sponsors/inrryoff?frequency=recurring"
+    },
+    {
+      "id": "699213",
+      "title": "🎖️ Patrocinador Legado",
+      "description": "Nível de honra para patrocinadores veteranos e pilares fundadores. Seu compromisso de longo prazo garante o legado e a estabilidade do projeto.",
+      "amountUsd": 30,
+      "isOneTime": false,
+      "url": "https://github.com/sponsors/inrryoff?frequency=recurring"
+    },
+    {
+      "id": "699214",
+      "title": "⚡ Apoio Rápido",
+      "description": "Um agradecimento pontual para manter o ritmo e apoiar a manutenção contínua do código.",
+      "amountUsd": 3,
+      "isOneTime": true,
+      "url": "https://github.com/sponsors/inrryoff?frequency=one-time"
+    },
+    {
+      "id": "699215",
+      "title": "🛠️ Construtor de Recursos",
+      "description": "Contribuição única para ajudar a financiar tempo de desenvolvimento, testes e novas integrações.",
+      "amountUsd": 10,
+      "isOneTime": true,
+      "url": "https://github.com/sponsors/inrryoff?frequency=one-time"
+    },
+    {
+      "id": "699216",
+      "title": "🏛️ Patrono Fundador",
+      "description": "Um patrocínio único generoso que deixa uma marca permanente na história e nos marcos de desenvolvimento do projeto.",
+      "amountUsd": 25,
+      "isOneTime": true,
+      "url": "https://github.com/sponsors/inrryoff?frequency=one-time"
+    }
+  ]
 }
