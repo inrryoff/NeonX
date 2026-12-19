@@ -2,6 +2,41 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [3.0.7-STABLE] – 2026
+
+> Comparação base: `v3.0.6..v3.0.7`
+
+### Adicionado
+
+- **Site / Autenticação:** Implementação de sistema de login via GitHub OAuth utilizando Firebase Auth, incluindo os novos arquivos `auth.js`, `auth-config.js` e `consent.js` para gestão de sessão e consentimento do usuário.
+- **Site / Patrocinadores:** Criação de uma página dedicada (`patrocinadores.html`) e integração dinâmica via `sponsors-app.js` para exibir o mural de apoiadores.
+- **Documentação / LLMs:** Adicionado arquivo `llms.txt` no diretório do site para fornecer contexto estruturado a modelos de linguagem e assistentes de IA.
+- **CI/CD / Workflows:** Novo workflow `sponsors.yml` para sincronização automática de patrocinadores via GitHub GraphQL API e geração de badges dinâmicos.
+- **CI/CD / Bot:** Implementação de um bot personalizado para o Termprism, com suporte a tokens de GitHub App, identidades customizáveis e criação automática de Pull Requests para atualizações de documentação.
+- **Scripts / Automação:** Adicionado `scripts/update_sponsors.py` para processamento de dados de financiamento e atualização do mural de patrocinadores.
+- **Financiamento:** Configuração oficial de suporte através do arquivo `.github/FUNDING.yml`.
+
+### Otimizado
+
+- **Site / Performance:** Melhoria na política de cache no arquivo `_headers`, diferenciando arquivos estáticos pesados de partes dinâmicas que mudam a cada deploy.
+- **Site / SEO:** Ajustes em metatags e acessibilidade no `layout.html` e `index.html`, além da inclusão de um `sitemap.xml` atualizado e `robots.txt`.
+- **Build / Site:** Refatoração do script `build_site.py` para suportar a nova estrutura de páginas e integração de patrocinadores.
+- **Mídia:** Redução de redundância de arquivos através da substituição de imagens duplicadas por links simbólicos (symlinks).
+
+### Corrigido
+
+- **Site / Segurança:** Ajuste na política de Content Security Policy (CSP) que apresentava conflito com o fluxo de autenticação do Firebase/OAuth.
+- **CI/CD / Workflows:** Correção na lógica de gatilhos dos workflows `beta-release.yml`, `release.yml` e `firebase-hosting.yml` para respeitar tags de skip como `[skip bot]`, `[skip deploy]` e `[skip ci]`.
+- **Site / Links:** Correção de referências HTML e links quebrados no guia de instalação e na arquitetura do projeto.
+- **Build / Scripts:** Ajuste no `update_readme_release.py` para garantir a formatação correta das notas de release no README e CHANGELOG.
+
+### Alterado
+
+- **CI/CD / Deploy:** O workflow de deploy para o Firebase agora utiliza um sistema de "gate" que verifica se houve alterações reais nos arquivos do site antes de iniciar o processo de publicação.
+- **Documentação / CONTRIBUTING:** Atualização das instruções de configuração do Firebase e scripts de contribuição no `CONTRIBUTING.md`.
+- **CLI / Feedback:** Alteração da mensagem de saída em funções de teste de `Hello` para `Goodbye` no componente de log.
+- **Estrutura de Arquivos:** Migração de diretórios de documentação e ajuste de layouts base para suportar o novo design responsivo do site.
+
 # [3.0.7-beta.34] – 2026
 
 > Comparação base: `v3.0.6..v3.0.7-beta.34`
