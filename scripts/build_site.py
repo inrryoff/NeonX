@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Transpila páginas Markdown em site_src/pages/*.md para HTML estático em Termprism_site/."""
+"""Transpila páginas Markdown em MD_to_html/pages/*.md para HTML estático em Termprism_site/."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC_DIR = ROOT / 'site_src'
+SRC_DIR = ROOT / 'MD_to_html'
 PAGES_DIR = SRC_DIR / 'pages'
 LAYOUT_PATH = SRC_DIR / 'layout.html'
 OUT_DIR = ROOT / 'Termprism_site'

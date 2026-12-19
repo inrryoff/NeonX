@@ -4,22 +4,37 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
-  <title>Arquitetura &amp; Esteira — Termprism</title>
-  <meta name="description" content="Esteira de build e deploy, diagrama de execução do código C99/WASM, camadas de módulos e estrutura atual do repositório Termprism." />
-  <meta property="og:title" content="Arquitetura &amp; Esteira — Termprism" />
-  <meta property="og:description" content="Diagramas da esteira, execução em modo Buffered/Stream/WASM e estrutura do repositório Termprism." />
-  <meta name="google-site-verification" content="c_YaLHnmaq_he17Y6skIlv4CSQCmn8T9V1JfJE3p-NM" />
-  <meta name="author" content="inrryoff" />
+  <title>Arquitetura — Termprism</title>
+  <meta name="description" content="Veja a esteira de build e testes, os fluxos de execução Buffered, Stream e WebAssembly e a estrutura atual de pastas do Termprism." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
-  <meta name="theme-color" content="#08090d" />
   <link rel="canonical" href="https://termprism.web.app/arquitetura" />
   <meta property="og:site_name" content="Termprism" />
-  <meta property="og:type" content="website" />
+  <meta property="og:type" content="article" />
   <meta property="og:locale" content="pt_BR" />
+  <meta property="og:title" content="Arquitetura — Termprism" />
+  <meta property="og:description" content="Veja a esteira de build e testes, os fluxos de execução Buffered, Stream e WebAssembly e a estrutura atual de pastas do Termprism." />
   <meta property="og:url" content="https://termprism.web.app/arquitetura" />
   <meta property="og:image" content="https://termprism-assets.web.app/hero-prism.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Arquitetura — Termprism" />
+  <meta name="twitter:description" content="Veja a esteira de build e testes, os fluxos de execução Buffered, Stream e WebAssembly e a estrutura atual de pastas do Termprism." />
   <meta name="twitter:image" content="https://termprism-assets.web.app/hero-prism.jpg" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Arquitetura do Termprism",
+  "url": "https://termprism.web.app/arquitetura",
+  "description": "Diagramas da esteira de CI/CD, execução em C99/WASM e árvore de diretórios do Termprism.",
+  "author": {
+    "@type": "Person",
+    "name": "inrryoff"
+  }
+}
+  </script>
+  <meta name="google-site-verification" content="c_YaLHnmaq_he17Y6skIlv4CSQCmn8T9V1JfJE3p-NM" />
+  <meta name="author" content="inrryoff" />
+  <meta name="theme-color" content="#08090d" />
   <link rel="icon" type="image/png" href="https://termprism-assets.web.app/termprism-ico.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -74,7 +89,7 @@
             Visão visual direta da esteira de CI/CD, dos caminhos de execução do binário <code>tprism</code> e do site estático com URLs limpas.
           </p>
         </div>
-        <a href="/guia" class="btn-secondary">Ver Guia Markdown</a>
+        <a href="/guia" class="btn-secondary">Guia de Contribuição</a>
       </div>
     </section>
 
@@ -99,7 +114,7 @@
               <rect x="20" y="34" width="160" height="148" rx="10" fill="#0f172a" stroke="#334155" />
               <text x="100" y="64" text-anchor="middle" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">1. FONTE</text>
               <text x="100" y="94" text-anchor="middle" fill="#f8fafc" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="600">src/ (C99)</text>
-              <text x="100" y="116" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11">site_src/*.md</text>
+              <text x="100" y="116" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11">MD_to_html/*.md</text>
               <text x="100" y="138" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11">tests/ + tools/</text>
               <text x="100" y="160" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11">assets/ (externo)</text>
 
@@ -264,7 +279,7 @@
 │   ├── fuzz/                 # Fuzzing do parser
 │   └── integration_test.sh   # Testes de integração CLI
 ├── tools/calc.c              # Utilitário auxiliar
-├── site_src/
+├── MD_to_html/
 │   ├── layout.html           # Molde HTML compartilhado
 │   └── pages/*.md            # Páginas em Markdown
 ├── scripts/
@@ -286,7 +301,7 @@
 ├── simulador.html            # /simulador
 ├── galeria.html              # /galeria (sem Firebase)
 ├── arquitetura.html          # /arquitetura (esteira &amp; fluxo)
-├── guia.html                 # /guia (gerada de Markdown)
+├── guia.html                 # /guia (contribuição)
 ├── instalar.html             # /instalar
 ├── 404.html                  # Fallback de rota inexistente
 ├── app.js                    # Menu mobile, abas e simulador

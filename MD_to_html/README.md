@@ -1,6 +1,6 @@
-# Conteúdo em Markdown (`site_src/`)
+# Conteúdo em Markdown (`MD_to_html/`)
 
-Qualquer arquivo `.md` em `site_src/pages/` é transpilado para HTML estático puro em `Termprism_site/<slug>.html` usando `site_src/layout.html`.
+Qualquer arquivo `.md` em `MD_to_html/pages/` é transpilado para HTML estático puro em `Termprism_site/<slug>.html` usando `MD_to_html/layout.html`.
 
 ```bash
 # Compilar páginas Markdown → HTML estático e atualizar sitemap.xml

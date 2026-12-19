@@ -1,0 +1,66 @@
+# Termprism
+
+> Motor procedural de shaders ANSI e efeitos de revelação em C99 puro (ponto fixo Q16.16, sem dependências externas) para terminal e WebAssembly. Binário CLI: `tprism`. Licença: GPLv3.
+
+- Site oficial: https://termprism.web.app/
+- Repositório: https://github.com/inrryoff/Termprism
+- Releases: https://github.com/inrryoff/Termprism/releases
+- Guia de contribuição: https://termprism.web.app/guia
+
+## Páginas do Site (URLs limpas)
+
+- [Início](https://termprism.web.app/): Visão geral do projeto e acesso às seções.
+- [Simulador](https://termprism.web.app/simulador): Laboratório interativo de shaders, presets e revelações no navegador.
+- [Galeria](https://termprism.web.app/galeria): Catálogo visual pré-renderizado com comandos CLI copiáveis.
+- [Arquitetura](https://termprism.web.app/arquitetura): Esteira de CI/CD, diagrama de execução (Buffered, Stream `-L`, WebAssembly), camadas e árvore de arquivos.
+- [Guia](https://termprism.web.app/guia): Guia de contribuição, build, testes e regras em C.
+- [Instalar](https://termprism.web.app/instalar): Instalação em Linux, Android (Termux), macOS, Windows e compilação da fonte.
+
+## Principais Flags da CLI (`tprism`)
+
+```text
+cat banner.txt | tprism -e waves --preset cyberpunk
+tprism banner.txt --preset matrix -S
+```
+
+- `-m [0-15]`: Modo de shader procedural.
+- `-e, --effect [nome]`: Efeito de revelação (`waves`, `beams`, `rain`, `decrypt`, `matrix`, `wipe`, `scattered`, `burn`, `expand`, `middleout`, `sweep`, `print`, `rings`, `vhstape`).
+- `-R, --random-effect`: Escolhe um efeito de revelação aleatoriamente.
+- `-wr, --always-reveal`: Executa a animação de revelação em loop contínuo.
+- `-s [valor]`: Velocidade da transição (`0.001-10.0`, padrão `2.0`).
+- `-f [valor]`: Frequência da onda (`0.001-10.0`, padrão `3.0`).
+- `-d [valor]`: Duração em segundos (`0` = infinito).
+- `-max-lines, -mxl [val]`: Limite máximo de linhas (padrão `10.000`).
+- `-A [graus]`: Ângulo do gradiente (`0-360`).
+- `-p, -P [valor]`: Seed fixa determinística.
+- `-S`: Quadro estático (sem animação).
+- `-c [largura]`: Largura estática para o gradiente.
+- `-o [0-1]` / `-O [0-1]`: Suavidade horizontal e opacidade vertical.
+- `-F [valor]`: Trava a taxa de quadros.
+- `-j [threads]`: Força número de threads (`1-64`).
+- `-L`: Modo Stream (linha por linha).
+- `--fo [0-1]`: Modo Fosco.
+- `--preset, -pre [nome]`: Carrega paleta pré-definida.
+- `--color1, -c1 [hex]` / `--color2, -c2 [hex]`: Cores do gradiente.
+- `--quantized, -q [1-5]`: Quantização de cores (padrão: 24-bit TrueColor).
+- `-2, --256` / `-b, --basic` / `--no-ansi`: 256 cores, 16 cores ANSI ou sem ANSI.
+- `--spin`: Emite códigos ANSI puros (scripts).
+- `--lang [pt|en]`: Idioma da CLI.
+- `-v, --version` / `-h, --help`: Versão e ajuda.
+
+## Presets Disponíveis
+
+`cyberpunk`, `retro`, `matrix`, `sunset`, `vaporwave`, `ocean`, `forest`, `blood`, `hacker`, `synthwave`, `dracula`, `aurora`, `neon_tokyo`, `fire`, `lava`, `ice`, `galaxy`, `toxic`, `midnight`, `rose`, `vapor2`, `wormhole`, `vortex`, `diamond`, `prism`, `chaos`, `acid`, `nebula`, `radar`, `scanner`, `crt`.
+
+## API Pública em C (`src/headers/termprism.h`)
+
+Cabeçalho guarda-chuva com `extern "C"` para C/C++: `math_fixed.h`, `style.h`, `shader_effects.h`, `shaders.h`, `reveal.h`, `render_driver.h`, `render_core.h`, `render.h`, `terminal.h`, `cli.h`, `msgs.h`.
+
+## Build e Testes
+
+- `make` — Build nativa (`clang` ou `gcc`)
+- `make test WERROR=1` — Unitários, matemática, fuzz smoke e integração CLI
+- `make sanitize` — ASan e UBSan
+- `make calc` — Utilitário `tools/calc` (Q16.16)
+- `make wasm` — Build WebAssembly
+- `lizard .` — Complexidade ciclomática (`CCN <= 15`)

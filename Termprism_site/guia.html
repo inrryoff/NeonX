@@ -4,19 +4,36 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
-  <title>Guia do Site e Markdown — Termprism</title>
-  <meta name="description" content="Como editar páginas em Markdown, gerar HTML estático sem custo de desempenho e testar URLs limpas localmente." />
-  <meta property="og:title" content="Guia do Site e Markdown — Termprism" />
-  <meta property="og:description" content="Como editar páginas em Markdown, gerar HTML estático sem custo de desempenho e testar URLs limpas localmente." />
-  <meta name="author" content="inrryoff" />
+  <title>Guia de Contribuição — Termprism</title>
+  <meta name="description" content="Passo a passo prático para compilar, testar e contribuir com código, shaders, presets e documentação no projeto Termprism." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
-  <meta name="theme-color" content="#08090d" />
   <link rel="canonical" href="https://termprism.web.app/guia" />
   <meta property="og:site_name" content="Termprism" />
   <meta property="og:type" content="article" />
   <meta property="og:locale" content="pt_BR" />
+  <meta property="og:title" content="Guia de Contribuição — Termprism" />
+  <meta property="og:description" content="Passo a passo prático para compilar, testar e contribuir com código, shaders, presets e documentação no projeto Termprism." />
   <meta property="og:url" content="https://termprism.web.app/guia" />
   <meta property="og:image" content="https://termprism-assets.web.app/hero-prism.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Guia de Contribuição — Termprism" />
+  <meta name="twitter:description" content="Passo a passo prático para compilar, testar e contribuir com código, shaders, presets e documentação no projeto Termprism." />
+  <meta name="twitter:image" content="https://termprism-assets.web.app/hero-prism.jpg" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Guia de Contribuição do Termprism",
+  "url": "https://termprism.web.app/guia",
+  "description": "Comandos, regras Q16.16 e fluxo de Pull Request para desenvolvedores do Termprism.",
+  "author": {
+    "@type": "Person",
+    "name": "inrryoff"
+  }
+}
+  </script>
+  <meta name="author" content="inrryoff" />
+  <meta name="theme-color" content="#08090d" />
   <link rel="icon" type="image/png" href="https://termprism-assets.web.app/termprism-ico.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -64,26 +81,35 @@
   <main>
     <section class="page-hero">
       <div class="container">
-        <div class="kicker">Documentação Estática</div>
-        <h1 class="page-title">Guia do Site e Markdown</h1>
-        <p class="page-desc">Como editar páginas em Markdown, gerar HTML estático sem custo de desempenho e testar URLs limpas localmente.</p>
+        <div class="kicker">Para Desenvolvedores</div>
+        <h1 class="page-title">Guia de Contribuição</h1>
+        <p class="page-desc">Passo a passo prático para compilar, testar e contribuir com código, shaders, presets e documentação no Termprism.</p>
       </div>
     </section>
 
     <section class="section section-tight">
       <div class="container">
         <article class="md-article">
-          <p>Esta página foi escrita em <strong>Markdown</strong> (<code>site_src/pages/guia.md</code>) e convertida em HTML estático puro durante o build. O navegador recebe apenas HTML e CSS prontos — <strong>zero parser Markdown em runtime e zero impacto no desempenho</strong>.</p>
-          <h2>Como adicionar ou editar páginas</h2>
-          <ol><li>Crie ou edite um arquivo <code>.md</code> dentro de <code>site_src/pages/</code>.</li><li>Preencha o cabeçalho (<code>title</code>, <code>description</code>, <code>kicker</code>, <code>slug</code>).</li><li>Gere o HTML estático e atualize o <code>sitemap.xml</code>:</li></ol>
-          <pre><code class="language-bash">python3 scripts/build_site.py</code></pre>
-          <h2>Preview local com URLs limpas (sem <code>.html</code>)</h2>
-          <p>O servidor embutido do Python (<code>http.server</code>) não remove <code>.html</code> sozinho. Use o servidor local do projeto:</p>
-          <pre><code class="language-bash">python3 scripts/serve_site.py</code></pre>
-          <p>Abra <code>http://127.0.0.1:8080/galeria</code>, <code>/arquitetura</code> ou <code>/guia</code>. Acessos com <code>.html</code> no final são redirecionados automaticamente com status <code>301</code> para a rota limpa.</p>
-          <h2>Rotas principais</h2>
-          <div class="table-wrap"><table><thead><tr><th>Rota</th><th>Origem</th><th>Função</th></tr></thead><tbody><tr><td><code>/</code></td><td><code>index.html</code></td><td>Página inicial</td></tr><tr><td><code>/simulador</code></td><td><code>simulador.html</code></td><td>Laboratório interativo</td></tr><tr><td><code>/galeria</code></td><td><code>galeria.html</code></td><td>Galeria estática (sem Firebase)</td></tr><tr><td><code>/arquitetura</code></td><td><code>arquitetura.html</code></td><td>Esteira, execução e estrutura</td></tr><tr><td><code>/guia</code></td><td><code>site_src/pages/guia.md</code></td><td>Página gerada de Markdown</td></tr><tr><td><code>/instalar</code></td><td><code>instalar.html</code></td><td>Instalação do <code>tprism</code></td></tr></tbody></table></div>
-          <blockquote><p>Em produção, <code>firebase.json</code> usa <code>&quot;cleanUrls&quot;: true</code> e <code>_redirects</code> cobre Cloudflare Pages / Netlify com redirecionamento 301 automático.</p></blockquote>
+          <p>Quer abrir seu primeiro Pull Request no Termprism? Este guia reúne o fluxo real do repositório — da primeira compilação até a validação usada no CI.</p>
+          <h2>1. Primeiros passos</h2>
+          <p>Faça um fork, clone o repositório e crie uma branch a partir da <code>main</code>:</p>
+          <pre><code class="language-bash">git checkout -b feat/meu-ajuste
+make
+make test WERROR=1</code></pre>
+          <h2>2. Comandos do dia a dia</h2>
+          <div class="table-wrap"><table><thead><tr><th>Comando</th><th>O que faz</th></tr></thead><tbody><tr><td><code>make</code></td><td>Build nativa de desenvolvimento (<code>clang</code> ou <code>gcc</code>)</td></tr><tr><td><code>make release</code></td><td>Build otimizada de release</td></tr><tr><td><code>make test WERROR=1</code></td><td>Testes unitários, matemática, fuzz smoke e integração CLI</td></tr><tr><td><code>make sanitize</code></td><td>Executa testes com ASan e UBSan</td></tr><tr><td><code>make fuzz</code></td><td>Fuzzing contínuo do parser (Linux + <code>clang</code>)</td></tr><tr><td><code>make calc</code></td><td>Compila a ferramenta auxiliar <code>tools/calc</code> (Q16.16)</td></tr><tr><td><code>make wasm</code></td><td>Gera a build WebAssembly em <code>Termprism_site/wasm/</code></td></tr><tr><td><code>./build.sh --all</code></td><td>Cross-compile para todas as plataformas suportadas</td></tr><tr><td><code>lizard .</code></td><td>Verifica complexidade ciclomática (<code>CCN &lt;= 15</code>)</td></tr><tr><td><code>make clean</code></td><td>Remove artefatos de build</td></tr></tbody></table></div>
+          <h2>3. Regras do núcleo em C</h2>
+          <ul><li><strong>Sem ponto flutuante em <code>src/</code>:</strong> toda lógica de produção usa inteiros e ponto fixo <strong>Q16.16</strong> (<code>FIXED_ONE = 65536</code>).</li><li><strong>Proteja multiplicações:</strong> promova para <code>int64_t</code> ou use <code>FIXED_MUL(a, b)</code> para evitar overflow em <code>int32_t</code>.</li><li><strong>Sem shift em negativos:</strong> evite <code>valor_negativo &lt;&lt; k</code> (comportamento indefinido em C). Use <code>uint32_t</code> ou multiplicação em <code>int64_t</code>.</li><li><strong>Valide divisões e limites:</strong> cheque <code>divisor == 0</code> e mantenha canais RGB em <code>[0, 255]</code>.</li><li><strong>Reutilize os parsers seguros:</strong> prefira <code>termprism_str_to_fixed</code>, <code>termprism_parse_scaled_rate</code>, <code>termprism_str_to_int</code> e <code>termprism_parse_hex_color</code>.</li><li><strong>Preserve o loop quente:</strong> em <code>render*.c</code> e <code>reveal.c</code>, evite <code>malloc</code>, <code>wcslen</code> ou <code>snprintf</code> por pixel ou por frame.</li><li><strong>Baixa complexidade:</strong> mantenha cada função com <code>CCN &lt;= 15</code> e compilação limpa com <code>-Werror</code>.</li></ul>
+          <h2>4. Adicionando um novo modo de shader (<code>-m</code>)</h2>
+          <ol><li>Declare a função pura em <code>src/headers/shader_effects.h</code> recebendo <code>int32_t</code> (Q16.16).</li><li>Implemente em <code>src/core/shader_effects.c</code> usando apenas inteiros e helpers (<code>termprism_fast_sin_fixed</code>, <code>termprism_fast_dist_fixed</code>).</li><li>Conecte o novo <code>case</code> em <code>src/core/render_core.c</code>.</li><li>Atualize <code>MAX_ANIM_MODE</code> em <code>src/headers/shaders.h</code>.</li><li>Atualize o texto de ajuda (<code>pt</code> e <code>en</code>) em <code>src/core/msgs.c</code>.</li><li>Espelhe a fórmula em <code>Termprism_site/engine.js</code> e a opção em <code>Termprism_site/simulador.html</code>.</li><li>Cubra o novo modo em <code>tests/unit/test_comprehensive.c</code> e <code>tests/integration_test.sh</code>.</li></ol>
+          <h2>5. Criando um novo preset</h2>
+          <ol><li>Compile e rode o conversor Q16.16:</li></ol>
+          <pre><code class="language-bash">make calc
+./tools/calc</code></pre>
+          <ol><li>Adicione a entrada na tabela <code>presets[]</code> em <code>src/core/shaders.c</code> (gradiente de duas cores ou paleta senoidal; modos geométricos costumam usar <code>angle = -65536</code>).</li><li>Espelhe o preset em <code>Termprism_site/app.js</code> e valide com <code>make test WERROR=1</code>.</li></ol>
+          <h2>6. Fluxo de Pull Request</h2>
+          <ul><li>Use mensagens claras (<code>feat:</code>, <code>fix:</code>, <code>docs:</code>, <code>refactor:</code>).</li><li>Antes de abrir o PR, rode <code>make test WERROR=1</code>, <code>make sanitize</code> e <code>lizard .</code>.</li><li>Para detalhes da API C (<code>termprism.h</code>), consulte o <a href="https://github.com/inrryoff/Termprism/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.</li></ul>
+          <blockquote><p>Quer criar ou editar páginas extras do site usando Markdown? Consulte <code>MD_to_html/README.md</code> e rode <code>python3 scripts/build_site.py</code>.</p></blockquote>
         </article>
       </div>
     </section>

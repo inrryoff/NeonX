@@ -5,25 +5,44 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <title>Termprism — Motor de Shaders e Revelação para Terminal</title>
-  <meta name="description" content="Termprism (binário tprism): a evolução do NeonX em C puro com aritmética Q16.16, 16 modos de shader, 31 presets, 14 efeitos de revelação e suporte nativo multiplataforma." />
-  <meta property="og:title" content="Termprism — Motor de Shaders e Revelação para Terminal" />
-  <meta property="og:description" content="Termprism (binário tprism): a evolução do NeonX em C puro com aritmética Q16.16, 16 modos de shader, 31 presets, 14 efeitos de revelação e suporte nativo multiplataforma." />
-  <meta name="google-site-verification" content="c_YaLHnmaq_he17Y6skIlv4CSQCmn8T9V1JfJE3p-NM" />
-  <meta name="keywords" content="termprism, tprism, neonx, colorizador de terminal, shader engine terminal, lolcat alternative, terminal em C, WebAssembly terminal, Q16.16, efeitos de terminal, ANSI colors, CLI shader" />
-  <meta name="author" content="inrryoff" />
-  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
-  <meta name="theme-color" content="#08090d" />
+  <meta name="description" content="Conheça o Termprism (tprism): motor em C99 com shaders procedurais, presets e efeitos de revelação para terminal e WebAssembly." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
   <link rel="canonical" href="https://termprism.web.app/" />
   <meta property="og:site_name" content="Termprism" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="pt_BR" />
+  <meta property="og:title" content="Termprism — Motor de Shaders e Revelação para Terminal" />
+  <meta property="og:description" content="Conheça o Termprism (tprism): motor em C99 com shaders procedurais, presets e efeitos de revelação para terminal e WebAssembly." />
   <meta property="og:url" content="https://termprism.web.app/" />
   <meta property="og:image" content="https://termprism-assets.web.app/hero-prism.jpg" />
-  <meta property="og:image:alt" content="Termprism — Motor de Shaders e Revelação para Terminal" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Termprism — Motor de Shaders e Revelação para Terminal" />
-  <meta name="twitter:description" content="Motor de shaders procedurais para terminal em C puro com aritmética Q16.16, 16 shaders, 31 presets, 14 efeitos de revelação e WebAssembly." />
+  <meta name="twitter:description" content="Conheça o Termprism (tprism): motor em C99 com shaders procedurais, presets e efeitos de revelação para terminal e WebAssembly." />
   <meta name="twitter:image" content="https://termprism-assets.web.app/hero-prism.jpg" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Termprism",
+  "alternateName": "tprism",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Linux, Android Termux, macOS, Windows, WebAssembly",
+  "url": "https://termprism.web.app/",
+  "codeRepository": "https://github.com/inrryoff/Termprism",
+  "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+  "description": "Motor de shaders ANSI e efeitos de revelação em C99 puro para terminal e navegador.",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "BRL"
+  }
+}
+  </script>
+  <meta name="google-site-verification" content="c_YaLHnmaq_he17Y6skIlv4CSQCmn8T9V1JfJE3p-NM" />
+  <meta name="keywords" content="termprism, tprism, neonx, colorizador de terminal, shader engine terminal, lolcat alternative, terminal em C, WebAssembly terminal, Q16.16, efeitos de terminal, ANSI colors, CLI shader" />
+  <meta name="author" content="inrryoff" />
+  <meta name="theme-color" content="#08090d" />
+  <meta property="og:image:alt" content="Termprism — Motor de Shaders e Revelação para Terminal" />
   <link rel="icon" type="image/png" href="https://termprism-assets.web.app/termprism-ico.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -74,10 +93,10 @@
       <div class="container">
         <div class="hero-grid">
           <div class="hero-copy">
-            <div class="kicker">Termprism · O Renascimento em C puro</div>
+            <div class="kicker">Termprism · Motor em C puro</div>
             <h1 class="hero-title">De colorizador em linha a motor procedural para terminal.</h1>
             <p class="hero-desc">
-              Nascido no Termux como NeonX e reconstruído como <strong>Termprism</strong>, o projeto une matemática de ponto fixo Q16.16, renderização multithread por quadro completo e o binário direto <code>tprism</code> em uma engine sem dependências externas.
+              Motor em C puro com matemática inteira, renderização multithread por quadro e o binário <code>tprism</code> — sem dependências externas.
             </p>
 
             <div class="hero-actions">
@@ -272,7 +291,7 @@
             <div>
               <div class="bento-index">01 · Laboratório</div>
               <h3>Simulador</h3>
-              <p>Experimente os 16 shaders, 31 presets, 14 efeitos de revelação e copie o comando pronto para o terminal.</p>
+              <p>Teste shaders, presets e efeitos de revelação no navegador e copie o comando pronto para o terminal.</p>
             </div>
             <span class="route-link">Abrir Simulador →</span>
           </a>
@@ -288,7 +307,7 @@
           <a href="/arquitetura" class="route-card">
             <div>
               <div class="bento-index">03 · Engenharia C</div>
-              <h3>Arquitetura &amp; API</h3>
+              <h3>Arquitetura</h3>
               <p>Aritmética Q16.16, pool de threads, lista completa de shaders/revelações e integração com termprism.h e WASM.</p>
             </div>
             <span class="route-link">Ver Arquitetura →</span>
@@ -298,9 +317,17 @@
             <div>
               <div class="bento-index">04 · Distribuição</div>
               <h3>Instalar</h3>
-              <p>Comandos prontos para Linux, Android Termux, macOS, Windows PowerShell e compilação a partir da fonte.</p>
+              <p>Comandos de instalação para Linux, Android, macOS, Windows ou compilação local.</p>
             </div>
             <span class="route-link">Ir para Downloads →</span>
+          </a>
+          <a href="/guia" class="route-card">
+            <div>
+              <div class="bento-index">05 · Contribuição</div>
+              <h3>Guia</h3>
+              <p>Fluxo prático para compilar, rodar testes, criar novos shaders ou presets e abrir Pull Requests.</p>
+            </div>
+            <span class="route-link">Abrir Guia →</span>
           </a>
         </div>
       </div>
