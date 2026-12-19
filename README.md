@@ -236,12 +236,12 @@ Todos os 61 GIFs abaixo foram renderizados quadro a quadro diretamente pelo moto
 
 ## 🆕 Novidades da v3.0.6-STABLE
 
-- **Infraestrutura de Site Estático** — Implementação de sistema de build em Python para transpilação de Markdown e servidor de desenvolvimento com suporte a URLs limpas.
-- **Otimização de Performance e SEO** — Migração do processamento de Markdown para o tempo de build e padronização de links internos para melhor indexação e carregamento instantâneo.
-- **Segurança e Governança** — Atualização das políticas de Content-Security-Policy (CSP) e novos templates de Issues para direcionar o suporte técnico ao GitHub Discussions.
-- **Desacoplamento de Backend** — Remoção de dependências do Firebase Firestore em favor de uma arquitetura estática mais leve, segura e independente de serviços externos.
-- **Experiência do Usuário (UX)** — Refatoração da interface móvel, centralização de assets em subdomínio dedicado e inclusão de um novo guia de documentação.
-- **Ajustes de Workflow e UI** — Correção de sintaxe em fluxos de automação do GitHub e redesenho dos componentes de navegação para incluir novos canais da comunidade.
+- **Site estático e URLs limpas** — Novo pipeline de build em Python (`build_site.py` e `serve_site.py`) que transpila Markdown em HTML estático, com suporte a rotas sem `.html`.
+- **Performance, assets e segurança** — Centralização de mídia em subdomínio dedicado, novos visuais em WebP, políticas de cache otimizadas e `Content-Security-Policy` refinada.
+- **Galeria mais leve sem Firebase** — Remoção das dependências e regras do Firestore/Storage, tornando a galeria totalmente estática e desacoplada de backend.
+- **UI, UX e acessibilidade** — Redesenho de cabeçalho e rodapé, melhorias no menu móvel e botões de cópia de código, além de ajustes semânticos em todo o site.
+- **Documentação e suporte a IA** — Adição do Guia do Site, criação do `llms.txt` para assistentes de IA e atualização do `CONTRIBUTING.md` e `README.md`.
+- **Automação e fluxos no GitHub** — Suporte a GitHub Apps nos workflows de CI/CD, novas tags de controle de release, patrocínio (`FUNDING.yml`) e ajustes nos templates de issues.
 
 ---
 
