@@ -2,6 +2,40 @@
 
 Todas as funcionalidades e melhorias do **NeonX** (versão C, multiplataforma) estão documentadas abaixo.
 
+# [3.0.6-STABLE] – 2026
+
+> Comparação base: `v3.0.5..v3.0.6`
+
+### Adicionado
+
+- **Build / Scripts:** Introdução do script `scripts/build_site.py` para transpilação de arquivos Markdown em `MD_to_html/pages/` para HTML estático puro, utilizando o template `MD_to_html/layout.html`.
+- **Build / Scripts:** Novo script `scripts/serve_site.py` para servidor de desenvolvimento local com suporte a URLs limpas (sem extensão `.html`) e redirecionamentos automáticos.
+- **Documentação:** Adicionada página de "Guia do Site" (`guia.md`) detalhando o novo fluxo de documentação estática e arquitetura de rotas.
+- **GitHub / Workflow:** Novo arquivo de configuração `.github/ISSUE_TEMPLATE/config.yml` para desabilitar issues em branco e direcionar usuários para o GitHub Discussions.
+- **Site / Infraestrutura:** Adicionado arquivo `_redirects` para garantir compatibilidade de URLs limpas em provedores de hospedagem estática (Cloudflare Pages/Netlify).
+
+### Otimizado
+
+- **Site / Performance:** Migração do parser de Markdown do lado do cliente para o tempo de build, resultando em zero impacto de processamento no navegador.
+- **Site / Assets:** Centralização de ícones e imagens em um subdomínio de assets dedicado (`termprism-assets.web.app`) e atualização das políticas de Cache-Control no arquivo `_headers`.
+- **Site / UX:** Refatoração do `app.js` para melhorar a inicialização do menu móvel e do sistema de feedback visual dos botões de cópia de código.
+
+### Corrigido
+
+- **GitHub / Workflow:** Correção de erro de sintaxe no arquivo `.github/ISSUE_TEMPLATE/bug_report.yml` através do ajuste no formato de blocos de texto (`placeholder`).
+- **Site / Segurança:** Atualização da política de `Content-Security-Policy` (CSP) para remover a necessidade de `'wasm-unsafe-eval'` em páginas que não utilizam o simulador e permitir carregamento de imagens via HTTPS.
+- **Site / SEO:** Correção de links internos em todas as páginas (`404.html`, `index.html`, etc.) para utilizar caminhos relativos sem a extensão `.html`, melhorando a indexação.
+
+### Alterado
+
+- **Site / UI:** Redesenho das seções de rodapé e cabeçalho para incluir novos links de navegação (Guia, Releases, Telegram) e padronização visual dos badges no README.md.
+- **Site / Galeria:** Simplificação do `gallery-app.js` e `galeria.html`, removendo dependências diretas do Firebase Firestore em favor de uma estrutura mais leve e estática.
+- **README:** Atualização das instruções de instalação para diferentes plataformas e alteração da cor do badge de licença de vermelho para azul.
+
+### Removido
+
+- **Site / Firebase:** Exclusão dos arquivos de regras de segurança `firestore.rules` e `storage.rules`, além da remoção do script de configuração `firebase-config.js`, reduzindo o acoplamento com serviços de backend.
+
 # [3.0.5-STABLE] – 2026
 
 > Comparação base: `v3.0.4..v3.0.5`

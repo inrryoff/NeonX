@@ -2,7 +2,7 @@
      NeonX — Colorizador de Terminal Profissional
      Termprism — Colorizador de Terminal Profissional
      Termprism — Terminal Shader Engine
-     README v3.0.5-STABLE
+     README v3.0.6-STABLE
      ──────────────────────────────────────────────── -->
 
 <div align="center">
@@ -13,7 +13,7 @@
 
 **Engine procedural de shaders para terminal em C puro — 60–360 FPS, Zero FPU (Q16.16), Multithread e WebAssembly.**
 
-[![Versão](https://img.shields.io/badge/version-3.0.5--STABLE-blue?style=flat-square)](https://github.com/inrryoff/Termprism/releases)
+[![Versão](https://img.shields.io/badge/version-3.0.6--STABLE-blue?style=flat-square)](https://github.com/inrryoff/Termprism/releases)
 [![Galeria de GIFs](https://img.shields.io/badge/Galeria-GIFs_%26_M%C3%ADdia-00e5b0?style=flat-square&logo=firebase&logoColor=04120e)](https://termprism.web.app/galeria.html)
 [![Demonstração Web](https://img.shields.io/badge/Termprism_Web-Demo%20%7C%20Wiki%20%7C%20Web%20%7C%20Simulador-0a0a0f?style=flat-square&logo=webassembly&logoColor=00ffcc)](https://termprism.web.app/simulador.html)
 [![Plataformas](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Android%20%7C%20Windows%20%7C%20WASM-brightgreen?style=flat-square)](#-instalação-oficial-pré-compilada)
@@ -234,14 +234,14 @@ Todos os 61 GIFs abaixo foram renderizados quadro a quadro diretamente pelo moto
 
 ---
 
-## 🆕 Novidades da v3.0.5-STABLE
+## 🆕 Novidades da v3.0.6-STABLE
 
-- **Galeria Web Oficial** — lançamento da página de galeria com integração ao Firebase para exibição e armazenamento de shaders.
-- **Documentação da API C** — nova seção técnica detalhando o uso da `termprism.h`, instruções de linkagem e exemplos de implementação.
-- **Refatoração do Núcleo** — atualizações estruturais nos módulos de renderização, CLI e processamento de entrada para maior estabilidade.
-- **Navegação Unificada** — atualização completa dos links internos e do simulador web para integração com os novos recursos do site.
-- **Otimização de Testes e Ativos** — aprimoramento da suíte de testes unitários e limpeza de recursos obsoletos no repositório.
-- **Melhorias no Simulador** — ajustes nos scripts da engine JavaScript e na aplicação web para melhor performance no navegador.
+- **Infraestrutura de Site Estático** — Implementação de sistema de build em Python para transpilação de Markdown e servidor de desenvolvimento com suporte a URLs limpas.
+- **Otimização de Performance e SEO** — Migração do processamento de Markdown para o tempo de build e padronização de links internos para melhor indexação e carregamento instantâneo.
+- **Segurança e Governança** — Atualização das políticas de Content-Security-Policy (CSP) e novos templates de Issues para direcionar o suporte técnico ao GitHub Discussions.
+- **Desacoplamento de Backend** — Remoção de dependências do Firebase Firestore em favor de uma arquitetura estática mais leve, segura e independente de serviços externos.
+- **Experiência do Usuário (UX)** — Refatoração da interface móvel, centralização de assets em subdomínio dedicado e inclusão de um novo guia de documentação.
+- **Ajustes de Workflow e UI** — Correção de sintaxe em fluxos de automação do GitHub e redesenho dos componentes de navegação para incluir novos canais da comunidade.
 
 ---
 
