@@ -104,7 +104,11 @@ jobs:
           git fetch --tags --force
 
           SKIP_BOT="false"
-          if [ "$INPUT_SKIP_BOT" = "true" ] || printf '%s' "$HEAD_MSG" | grep -qiF '[skip bot]'; then
+          if [ "$INPUT_SKIP_BOT" = "true" ]; then
+            SKIP_BOT="true"
+          elif printf '%s' "$HEAD_MSG" | grep -qiF '[force bot]'; then
+            SKIP_BOT="false"
+          elif printf '%s' "$HEAD_MSG" | grep -qiF '[skip bot]'; then
             SKIP_BOT="true"
           fi
 
@@ -271,9 +275,11 @@ jobs:
         env:
           TAG: ${{ needs.build.outputs.tag }}
           BETA_VER: ${{ needs.build.outputs.version }}
+          BOT_NAME: ${{ vars.BOT_NAME || 'Termprism Bot' }}
+          BOT_EMAIL: ${{ vars.BOT_EMAIL || '41898282+github-actions[bot]@users.noreply.github.com' }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "$BOT_NAME"
+          git config user.email "$BOT_EMAIL"
 
           git fetch origin "${GITHUB_REF_NAME:-main}" --tags --force
           git checkout -B "${GITHUB_REF_NAME:-main}" "origin/${GITHUB_REF_NAME:-main}"

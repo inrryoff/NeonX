@@ -77,13 +77,15 @@ jobs:
       inputs.is_workflow_call == true ||
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' &&
-       contains(github.event.head_commit.message, '[skip beta]') &&
-       !contains(github.event.head_commit.message, '[release]') &&
-       !contains(github.event.head_commit.message, '[release ') &&
-       !contains(github.event.head_commit.message, '[skip bot]') &&
-       !contains(github.event.head_commit.message, '[skip ci]') &&
        !startsWith(github.event.head_commit.message, 'chore(release):') &&
-       !startsWith(github.event.head_commit.message, 'chore(bot):'))
+       !startsWith(github.event.head_commit.message, 'chore(bot):') &&
+       (contains(github.event.head_commit.message, '[force bot]') ||
+        ((contains(github.event.head_commit.message, '[bot]') ||
+          contains(github.event.head_commit.message, '[skip beta]')) &&
+         !contains(github.event.head_commit.message, '[release]') &&
+         !contains(github.event.head_commit.message, '[release ') &&
+         !contains(github.event.head_commit.message, '[skip bot]') &&
+         !contains(github.event.head_commit.message, '[skip ci]'))))
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.meta.outputs.version }}
@@ -200,9 +202,11 @@ jobs:
           BOT_MODE: ${{ steps.meta.outputs.mode }}
           BOT_VER: ${{ steps.meta.outputs.version }}
           BOT_TAG: ${{ steps.meta.outputs.tag }}
+          BOT_NAME: ${{ vars.BOT_NAME || 'Termprism Bot' }}
+          BOT_EMAIL: ${{ vars.BOT_EMAIL || '41898282+github-actions[bot]@users.noreply.github.com' }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "$BOT_NAME"
+          git config user.email "$BOT_EMAIL"
 
           if [ "$BOT_MODE" = "release" ]; then
             git add -f README.md CHANGELOG.md

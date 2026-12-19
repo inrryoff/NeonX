@@ -4,11 +4,6 @@ on:
   push:
     branches:
       - main
-    paths:
-      - 'Termprism_site/**'
-      - 'firebase.json'
-      - '.firebaserc'
-      - '.github/workflows/firebase-hosting.yml'
   workflow_dispatch:
 
 concurrency:
@@ -18,12 +13,43 @@ concurrency:
 jobs:
   deploy_live:
     name: Deploy to Firebase Hosting
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      contains(github.event.head_commit.message, '[force deploy]') ||
+      !contains(github.event.head_commit.message, '[skip deploy]')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Verificar necessidade de deploy
+        id: gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          SHOULD_DEPLOY="false"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            SHOULD_DEPLOY="true"
+          elif printf '%s' "$HEAD_MSG" | grep -qiE '\[(force )?deploy\]'; then
+            SHOULD_DEPLOY="true"
+          else
+            if git rev-parse -q --verify HEAD^ >/dev/null 2>&1; then
+              CHANGED="$(git diff --name-only HEAD^ HEAD)"
+            else
+              CHANGED="$(git show --name-only --pretty="" HEAD)"
+            fi
+            if printf '%s\n' "$CHANGED" | grep -qE '^(Termprism_site/|firebase\.json$|\.firebaserc$|\.github/workflows/firebase-hosting\.yml$)'; then
+              SHOULD_DEPLOY="true"
+            fi
+          fi
+          echo "deploy=${SHOULD_DEPLOY}" >> "$GITHUB_OUTPUT"
+          echo "Deploy necessário: ${SHOULD_DEPLOY}"
 
       - name: Deploy Termprism_site to Firebase Hosting
+        if: steps.gate.outputs.deploy == 'true'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           firebaseServiceAccount: '${{ secrets.FIREBASE_SERVICE_ACCOUNT_TERMPRISM }}'

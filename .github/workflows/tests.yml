@@ -9,6 +9,10 @@ on:
 jobs:
   build-and-validate:
     name: Build & Test (${{ matrix.os }})
+    if: >-
+      github.event_name == 'pull_request' ||
+      (!contains(github.event.head_commit.message, '[skip tests]') &&
+       !contains(github.event.head_commit.message, '[skip ci]'))
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
