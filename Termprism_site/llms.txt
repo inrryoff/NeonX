@@ -15,6 +15,7 @@
 - [Arquitetura](https://termprism.web.app/arquitetura): Esteira de CI/CD, diagrama de execução (Buffered, Stream `-L`, WebAssembly), camadas e árvore de arquivos.
 - [Guia](https://termprism.web.app/guia): Guia de contribuição, build, testes e regras em C.
 - [Instalar](https://termprism.web.app/instalar): Instalação em Linux, Android (Termux), macOS, Windows e compilação da fonte.
+- [Patrocinadores](https://termprism.web.app/patrocinadores): Mural dinâmico de apoiadores, banner de agradecimento para patrocinadores logados e planos sincronizados do GitHub Sponsors.
 
 ## Principais Flags da CLI (`tprism`)
 

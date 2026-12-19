@@ -11,9 +11,9 @@
   var tiersGrid = document.getElementById('sponsor-tiers-grid');
   var tiersSubEl = document.getElementById('sponsors-tiers-sub');
   var tierFilterButtons = document.querySelectorAll('[data-tier-filter]');
-
   var allTiers = [];
   var activeTierFilter = 'all';
+  var lastSponsorsData = null;
 
   function prefersReducedMotion() {
     try {
@@ -77,28 +77,24 @@
       var isOpen = toggleBtn.getAttribute('aria-expanded') === 'true';
       setSponsorPanelOpen(!isOpen, !isOpen);
     });
-
     if (closeBtn) {
       closeBtn.addEventListener('click', function () {
         setSponsorPanelOpen(false, false);
         toggleBtn.focus();
       });
     }
-
     document.addEventListener('keydown', function (event) {
       if (event.key === 'Escape' && !embedPanel.hidden) {
         setSponsorPanelOpen(false, false);
         toggleBtn.focus();
       }
     });
-
     document.addEventListener('click', function (event) {
       var trigger = event.target && event.target.closest ? event.target.closest('[data-open-sponsor-card]') : null;
       if (!trigger) return;
       event.preventDefault();
       setSponsorPanelOpen(true, true);
     });
-
     if (window.location.hash === '#patrocinar') {
       setSponsorPanelOpen(true, true);
     }
@@ -137,6 +133,34 @@
     return node;
   }
 
+  function getAuthUser() {
+    if (window.tpAuth && typeof window.tpAuth.getUser === 'function') {
+      return window.tpAuth.getUser();
+    }
+    return null;
+  }
+
+  function appendAvatar(container, avatarUrl, altText, imgClass, fallbackClass, initial, size) {
+    if (!avatarUrl) {
+      container.appendChild(el('div', fallbackClass, initial));
+      return;
+    }
+    var img = el('img', imgClass);
+    img.src = avatarUrl;
+    img.alt = altText;
+    img.width = size;
+    img.height = size;
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.referrerPolicy = 'no-referrer';
+    img.addEventListener('error', function () {
+      if (img.parentNode === container) {
+        container.replaceChild(el('div', fallbackClass, initial), img);
+      }
+    });
+    container.appendChild(img);
+  }
+
   function renderEmptyState() {
     if (!grid) return;
     grid.replaceChildren();
@@ -158,6 +182,72 @@
     grid.appendChild(card);
   }
 
+  function renderPersonalBanner(item, authUser) {
+    var login = typeof item.login === 'string' && item.login.trim()
+      ? item.login.trim()
+      : (authUser && authUser.handle ? authUser.handle : 'apoiador');
+    var name = typeof item.name === 'string' && item.name.trim()
+      ? item.name.trim()
+      : (authUser && authUser.displayName ? authUser.displayName : login);
+    var profileUrl = safeHttpsUrl(item.profileUrl, 'https://github.com/' + encodeURIComponent(login));
+    var avatarUrl = safeHttpsUrl(item.avatarUrl, safeHttpsUrl(authUser && authUser.photoURL, ''));
+    var tierName = typeof item.tierName === 'string' && item.tierName.trim() ? item.tierName.trim() : 'Apoio ao Termprism';
+    var amount = typeof item.amountUsd === 'number' && Number.isFinite(item.amountUsd) && item.amountUsd > 0
+      ? '$' + item.amountUsd
+      : '';
+    var kindLabel = item.isOneTime === true ? 'Pagamento único' : 'Apoio mensal';
+    var dateStr = formatDate(item.createdAt);
+
+    var banner = el('article', 'sponsor-personal-banner');
+    banner.setAttribute('aria-label', 'Destaque pessoal do patrocinador ' + name);
+
+    var left = el('div', 'sponsor-personal-main');
+    appendAvatar(
+      left,
+      avatarUrl,
+      'Foto de perfil de @' + login,
+      'sponsor-personal-avatar',
+      'sponsor-personal-avatar sponsor-avatar-fallback',
+      login.slice(0, 1).toUpperCase(),
+      72
+    );
+
+    var copy = el('div', 'sponsor-personal-copy');
+    copy.appendChild(el('span', 'sponsor-personal-kicker', 'Você é patrocinador · em destaque para sua conta'));
+    copy.appendChild(el('h3', 'sponsor-personal-title', 'Obrigado, ' + name + ' (@' + login + ')!'));
+    copy.appendChild(
+      el(
+        'p',
+        'sponsor-personal-desc',
+        'Seu apoio ajuda a manter o Termprism aberto, rápido e evoluindo. Este banner exclusivo aparece no topo só para você.'
+      )
+    );
+
+    var metaRow = el('div', 'sponsor-personal-meta');
+    metaRow.appendChild(el('span', '', dateStr ? kindLabel + ' · ' + dateStr : kindLabel));
+    var sep = el('span', 'sponsor-personal-sep', '·');
+    sep.setAttribute('aria-hidden', 'true');
+    metaRow.appendChild(sep);
+    var link = el('a', 'sponsor-personal-link', 'Ver perfil no GitHub ↗');
+    link.href = profileUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    metaRow.appendChild(link);
+    copy.appendChild(metaRow);
+    left.appendChild(copy);
+    banner.appendChild(left);
+
+    var side = el('div', 'sponsor-personal-tier');
+    side.appendChild(el('span', 'sponsor-personal-tier-tag', 'Seu plano'));
+    side.appendChild(el('strong', 'sponsor-tier-label', tierName));
+    if (amount) {
+      side.appendChild(el('span', 'sponsor-personal-amount', item.isOneTime === true ? amount : amount + '/mês'));
+    }
+    banner.appendChild(side);
+
+    return banner;
+  }
+
   function renderSponsorCard(item) {
     var login = typeof item.login === 'string' && item.login.trim() ? item.login.trim() : 'apoiador';
     var name = typeof item.name === 'string' && item.name.trim() ? item.name.trim() : login;
@@ -173,18 +263,15 @@
     var card = el('article', 'sponsor-card');
 
     var head = el('div', 'sponsor-card-head');
-    if (avatarUrl) {
-      var img = el('img', 'sponsor-avatar');
-      img.src = avatarUrl;
-      img.alt = 'Foto de perfil de @' + login;
-      img.width = 56;
-      img.height = 56;
-      img.loading = 'lazy';
-      img.decoding = 'async';
-      head.appendChild(img);
-    } else {
-      head.appendChild(el('div', 'sponsor-avatar sponsor-avatar-fallback', login.slice(0, 1).toUpperCase()));
-    }
+    appendAvatar(
+      head,
+      avatarUrl,
+      'Foto de perfil de @' + login,
+      'sponsor-avatar',
+      'sponsor-avatar sponsor-avatar-fallback',
+      login.slice(0, 1).toUpperCase(),
+      56
+    );
 
     var identity = el('div', 'sponsor-identity');
     var nameLink = el('a', 'sponsor-name', name);
@@ -210,8 +297,12 @@
   }
 
   function renderSponsors(data) {
+    lastSponsorsData = data || { sponsors: [], tiers: [] };
     var list = data && Array.isArray(data.sponsors) ? data.sponsors : [];
-    var count = list.length;
+    var validList = list.filter(function (item) {
+      return item && typeof item === 'object';
+    });
+    var count = validList.length;
 
     if (statusEl) {
       if (count === 0) {
@@ -237,12 +328,29 @@
       return;
     }
 
+    var authUser = getAuthUser();
+    var authHandle = authUser && typeof authUser.handle === 'string'
+      ? authUser.handle.trim().toLowerCase()
+      : '';
+
+    var personalMatch = null;
+    var others = [];
+    validList.forEach(function (item) {
+      var login = typeof item.login === 'string' ? item.login.trim().toLowerCase() : '';
+      if (!personalMatch && authHandle && login && login === authHandle) {
+        personalMatch = item;
+      } else {
+        others.push(item);
+      }
+    });
+
     grid.replaceChildren();
     var frag = document.createDocumentFragment();
-    list.forEach(function (item) {
-      if (item && typeof item === 'object') {
-        frag.appendChild(renderSponsorCard(item));
-      }
+    if (personalMatch) {
+      frag.appendChild(renderPersonalBanner(personalMatch, authUser));
+    }
+    others.forEach(function (item) {
+      frag.appendChild(renderSponsorCard(item));
     });
     grid.appendChild(frag);
   }
@@ -342,6 +450,10 @@
       });
       renderTiers();
     });
+  });
+
+  document.addEventListener('tp:authchange', function () {
+    if (lastSponsorsData) renderSponsors(lastSponsorsData);
   });
 
   if (!grid && !tiersGrid) return;
