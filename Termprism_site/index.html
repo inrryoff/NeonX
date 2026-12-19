@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <title>Termprism — Motor de Shaders e Revelação para Terminal</title>
   <meta name="description" content="Termprism (binário tprism): a evolução do NeonX em C puro com aritmética Q16.16, 16 modos de shader, 31 presets, 14 efeitos de revelação e suporte nativo multiplataforma." />
   <meta property="og:title" content="Termprism — Motor de Shaders e Revelação para Terminal" />
@@ -18,13 +18,13 @@
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="pt_BR" />
   <meta property="og:url" content="https://termprism.web.app/" />
-  <meta property="og:image" content="https://termprism.web.app/assets/hero-prism.jpg" />
+  <meta property="og:image" content="https://termprism-assets.web.app/hero-prism.jpg" />
   <meta property="og:image:alt" content="Termprism — Motor de Shaders e Revelação para Terminal" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Termprism — Motor de Shaders e Revelação para Terminal" />
   <meta name="twitter:description" content="Motor de shaders procedurais para terminal em C puro com aritmética Q16.16, 16 shaders, 31 presets, 14 efeitos de revelação e WebAssembly." />
-  <meta name="twitter:image" content="https://termprism.web.app/assets/hero-prism.jpg" />
-  <link rel="icon" type="image/png" href="assets/termprism-ico.png" />
+  <meta name="twitter:image" content="https://termprism-assets.web.app/hero-prism.jpg" />
+  <link rel="icon" type="image/png" href="https://termprism-assets.web.app/termprism-ico.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link id="gfonts-css" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" />
@@ -35,14 +35,15 @@
 
   <header class="site-header">
     <div class="container header-inner">
-      <a href="index.html" class="brand-wordmark">Termprism</a>
+      <a href="/" class="brand-wordmark">Termprism</a>
 
       <nav class="header-nav" aria-label="Navegação principal">
-        <a href="index.html" aria-current="page">Início</a>
-        <a href="simulador.html">Simulador</a>
-        <a href="galeria.html">Galeria</a>
-        <a href="arquitetura.html">Arquitetura</a>
-        <a href="instalar.html">Instalar</a>
+        <a href="/" aria-current="page">Início</a>
+        <a href="/simulador">Simulador</a>
+        <a href="/galeria">Galeria</a>
+        <a href="/arquitetura">Arquitetura</a>
+        <a href="/guia">Guia</a>
+        <a href="/instalar">Instalar</a>
       </nav>
 
       <div class="header-actions">
@@ -58,11 +59,12 @@
 
     <nav id="mobile-nav" class="mobile-nav" data-open="false" aria-label="Menu móvel">
       <div class="mobile-nav-inner">
-        <a href="index.html" aria-current="page">Início</a>
-        <a href="simulador.html">Simulador Interativo</a>
-        <a href="galeria.html">Galeria de GIFs &amp; Mídia</a>
-        <a href="arquitetura.html">Arquitetura &amp; API C</a>
-        <a href="instalar.html">Instalar tprism</a>
+        <a href="/" aria-current="page">Início</a>
+        <a href="/simulador">Simulador</a>
+        <a href="/galeria">Galeria</a>
+        <a href="/arquitetura">Arquitetura</a>
+        <a href="/guia">Guia</a>
+        <a href="/instalar">Instalar</a>
       </div>
     </nav>
   </header>
@@ -79,8 +81,9 @@
             </p>
 
             <div class="hero-actions">
-              <a href="simulador.html" class="btn-primary">Abrir Simulador Interativo</a>
-              <a href="instalar.html" class="btn-secondary">Instalar tprism</a>
+              <a href="/simulador" class="btn-primary">Abrir Simulador</a>
+              <a href="/galeria" class="btn-secondary">Abrir Galeria</a>
+              <a href="/instalar" class="btn-secondary">Instalar</a>
               <a href="https://github.com/inrryoff/Termprism" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-github">
                 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.17c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a10.96 10.96 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.14v3.18c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
                 <span>Ver no GitHub</span>
@@ -95,9 +98,9 @@
 
           <div class="hero-media">
             <picture>
-              <source srcset="assets/hero-prism.webp" type="image/webp" />
+              <source srcset="https://termprism-assets.web.app/hero-prism.webp" type="image/webp" />
               <img
-                src="assets/hero-prism.jpg"
+                src="https://termprism-assets.web.app/hero-prism.jpg"
                 width="960"
                 height="536"
                 fetchpriority="high"
@@ -173,9 +176,9 @@
 
           <div class="story-photo">
             <picture>
-              <source srcset="assets/studio-craft.webp" type="image/webp" />
+              <source srcset="https://termprism-assets.web.app/studio-craft.webp" type="image/webp" />
               <img
-                src="assets/studio-craft.jpg"
+                src="https://termprism-assets.web.app/studio-craft.jpg"
                 width="760"
                 height="568"
                 loading="lazy"
@@ -265,28 +268,36 @@
         </div>
 
         <div class="route-grid">
-          <a href="simulador.html" class="route-card">
+          <a href="/simulador" class="route-card">
             <div>
               <div class="bento-index">01 · Laboratório</div>
-              <h3>Simulador Interativo</h3>
+              <h3>Simulador</h3>
               <p>Experimente os 16 shaders, 31 presets, 14 efeitos de revelação e copie o comando pronto para o terminal.</p>
             </div>
             <span class="route-link">Abrir Simulador →</span>
           </a>
 
-          <a href="arquitetura.html" class="route-card">
+          <a href="/galeria" class="route-card">
             <div>
-              <div class="bento-index">02 · Engenharia C</div>
+              <div class="bento-index">02 · Galeria</div>
+              <h3>Galeria</h3>
+              <p>Explore GIFs e imagens dos presets, efeitos de revelação e modos com filtro, busca, Lightbox e cópia de comando CLI.</p>
+            </div>
+            <span class="route-link">Abrir Galeria →</span>
+          </a>
+          <a href="/arquitetura" class="route-card">
+            <div>
+              <div class="bento-index">03 · Engenharia C</div>
               <h3>Arquitetura &amp; API</h3>
               <p>Aritmética Q16.16, pool de threads, lista completa de shaders/revelações e integração com termprism.h e WASM.</p>
             </div>
             <span class="route-link">Ver Arquitetura →</span>
           </a>
 
-          <a href="instalar.html" class="route-card">
+          <a href="/instalar" class="route-card">
             <div>
-              <div class="bento-index">03 · Distribuição</div>
-              <h3>Instalar tprism</h3>
+              <div class="bento-index">04 · Distribuição</div>
+              <h3>Instalar</h3>
               <p>Comandos prontos para Linux, Android Termux, macOS, Windows PowerShell e compilação a partir da fonte.</p>
             </div>
             <span class="route-link">Ir para Downloads →</span>

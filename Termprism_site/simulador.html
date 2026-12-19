@@ -3,27 +3,27 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
-  <title>Simulador Interativo Q16.16 — Termprism</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <title>Simulador Q16.16 — Termprism</title>
   <meta name="description" content="Teste em tempo real os 16 modos de shader, 31 presets e 14 efeitos de revelação do Termprism diretamente no navegador com WASM ou fallback Q16.16." />
-  <meta property="og:title" content="Simulador Interativo Q16.16 — Termprism" />
+  <meta property="og:title" content="Simulador Q16.16 — Termprism" />
   <meta property="og:description" content="Teste em tempo real os 16 modos de shader, 31 presets e 14 efeitos de revelação do Termprism diretamente no navegador." />
   <meta name="google-site-verification" content="c_YaLHnmaq_he17Y6skIlv4CSQCmn8T9V1JfJE3p-NM" />
   <meta name="keywords" content="termprism simulador, tprism online, webassembly shader terminal, testar presets cli, efeitos de revelação terminal" />
   <meta name="author" content="inrryoff" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="theme-color" content="#08090d" />
-  <link rel="canonical" href="https://termprism.web.app/simulador.html" />
+  <link rel="canonical" href="https://termprism.web.app/simulador" />
   <meta property="og:site_name" content="Termprism" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="pt_BR" />
-  <meta property="og:url" content="https://termprism.web.app/simulador.html" />
-  <meta property="og:image" content="https://termprism.web.app/assets/hero-prism.jpg" />
+  <meta property="og:url" content="https://termprism.web.app/simulador" />
+  <meta property="og:image" content="https://termprism-assets.web.app/hero-prism.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Simulador Interativo — Termprism" />
+  <meta name="twitter:title" content="Simulador — Termprism" />
   <meta name="twitter:description" content="Teste os 16 shaders, 31 presets e 14 efeitos de revelação do Termprism diretamente no navegador." />
-  <meta name="twitter:image" content="https://termprism.web.app/assets/hero-prism.jpg" />
-  <link rel="icon" type="image/png" href="assets/termprism-ico.png" />
+  <meta name="twitter:image" content="https://termprism-assets.web.app/hero-prism.jpg" />
+  <link rel="icon" type="image/png" href="https://termprism-assets.web.app/termprism-ico.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link id="gfonts-css" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" />
@@ -34,14 +34,15 @@
 
   <header class="site-header">
     <div class="container header-inner">
-      <a href="index.html" class="brand-wordmark">Termprism</a>
+      <a href="/" class="brand-wordmark">Termprism</a>
 
       <nav class="header-nav" aria-label="Navegação principal">
-        <a href="index.html">Início</a>
-        <a href="simulador.html" aria-current="page">Simulador</a>
-        <a href="galeria.html">Galeria</a>
-        <a href="arquitetura.html">Arquitetura</a>
-        <a href="instalar.html">Instalar</a>
+        <a href="/">Início</a>
+        <a href="/simulador" aria-current="page">Simulador</a>
+        <a href="/galeria">Galeria</a>
+        <a href="/arquitetura">Arquitetura</a>
+        <a href="/guia">Guia</a>
+        <a href="/instalar">Instalar</a>
       </nav>
 
       <div class="header-actions">
@@ -57,11 +58,12 @@
 
     <nav id="mobile-nav" class="mobile-nav" data-open="false" aria-label="Menu móvel">
       <div class="mobile-nav-inner">
-        <a href="index.html">Início</a>
-        <a href="simulador.html" aria-current="page">Simulador Interativo</a>
-        <a href="galeria.html">Galeria de GIFs &amp; Mídia</a>
-        <a href="arquitetura.html">Arquitetura &amp; API C</a>
-        <a href="instalar.html">Instalar tprism</a>
+        <a href="/">Início</a>
+        <a href="/simulador" aria-current="page">Simulador</a>
+        <a href="/galeria">Galeria</a>
+        <a href="/arquitetura">Arquitetura</a>
+        <a href="/guia">Guia</a>
+        <a href="/instalar">Instalar</a>
       </div>
     </nav>
   </header>
@@ -187,7 +189,10 @@
           <p>
             <strong>Dica para Termux e sessões remotas:</strong> quando usar gradientes densos em dispositivos móveis (como <code>--preset fire -A 120</code>), adicione <code>-q 3</code> ou <code>--256</code> para reduzir escapes TrueColor repetidos e manter a rolagem fluida.
           </p>
-          <a href="instalar.html" class="btn-secondary">Instalar no Terminal →</a>
+          <div class="hero-actions">
+            <a href="/galeria" class="btn-secondary">Ver Galeria →</a>
+            <a href="/instalar" class="btn-secondary">Instalar no Terminal →</a>
+          </div>
         </div>
       </div>
     </section>

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <title>Guia do Site e Markdown — Termprism</title>
+  <meta name="description" content="Como editar páginas em Markdown, gerar HTML estático sem custo de desempenho e testar URLs limpas localmente." />
+  <meta property="og:title" content="Guia do Site e Markdown — Termprism" />
+  <meta property="og:description" content="Como editar páginas em Markdown, gerar HTML estático sem custo de desempenho e testar URLs limpas localmente." />
+  <meta name="author" content="inrryoff" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="theme-color" content="#08090d" />
+  <link rel="canonical" href="https://termprism.web.app/guia" />
+  <meta property="og:site_name" content="Termprism" />
+  <meta property="og:type" content="article" />
+  <meta property="og:locale" content="pt_BR" />
+  <meta property="og:url" content="https://termprism.web.app/guia" />
+  <meta property="og:image" content="https://termprism-assets.web.app/hero-prism.jpg" />
+  <link rel="icon" type="image/png" href="https://termprism-assets.web.app/termprism-ico.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link id="gfonts-css" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body id="top">
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand-wordmark">Termprism</a>
+
+      <nav class="header-nav" aria-label="Navegação principal">
+        <a href="/">Início</a>
+        <a href="/simulador">Simulador</a>
+        <a href="/galeria">Galeria</a>
+        <a href="/arquitetura">Arquitetura</a>
+        <a href="/guia" aria-current="page">Guia</a>
+        <a href="/instalar">Instalar</a>
+      </nav>
+
+      <div class="header-actions">
+        <a href="https://github.com/inrryoff/Termprism" target="_blank" rel="noopener noreferrer" class="header-cta">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.17c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a10.96 10.96 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.14v3.18c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          <span>GitHub</span>
+        </a>
+        <button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="mobile-nav" aria-label="Abrir menu de navegação">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <nav id="mobile-nav" class="mobile-nav" data-open="false" aria-label="Menu móvel">
+      <div class="mobile-nav-inner">
+        <a href="/">Início</a>
+        <a href="/simulador">Simulador</a>
+        <a href="/galeria">Galeria</a>
+        <a href="/arquitetura">Arquitetura</a>
+        <a href="/guia" aria-current="page">Guia</a>
+        <a href="/instalar">Instalar</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <div class="kicker">Documentação Estática</div>
+        <h1 class="page-title">Guia do Site e Markdown</h1>
+        <p class="page-desc">Como editar páginas em Markdown, gerar HTML estático sem custo de desempenho e testar URLs limpas localmente.</p>
+      </div>
+    </section>
+
+    <section class="section section-tight">
+      <div class="container">
+        <article class="md-article">
+          <p>Esta página foi escrita em <strong>Markdown</strong> (<code>site_src/pages/guia.md</code>) e convertida em HTML estático puro durante o build. O navegador recebe apenas HTML e CSS prontos — <strong>zero parser Markdown em runtime e zero impacto no desempenho</strong>.</p>
+          <h2>Como adicionar ou editar páginas</h2>
+          <ol><li>Crie ou edite um arquivo <code>.md</code> dentro de <code>site_src/pages/</code>.</li><li>Preencha o cabeçalho (<code>title</code>, <code>description</code>, <code>kicker</code>, <code>slug</code>).</li><li>Gere o HTML estático e atualize o <code>sitemap.xml</code>:</li></ol>
+          <pre><code class="language-bash">python3 scripts/build_site.py</code></pre>
+          <h2>Preview local com URLs limpas (sem <code>.html</code>)</h2>
+          <p>O servidor embutido do Python (<code>http.server</code>) não remove <code>.html</code> sozinho. Use o servidor local do projeto:</p>
+          <pre><code class="language-bash">python3 scripts/serve_site.py</code></pre>
+          <p>Abra <code>http://127.0.0.1:8080/galeria</code>, <code>/arquitetura</code> ou <code>/guia</code>. Acessos com <code>.html</code> no final são redirecionados automaticamente com status <code>301</code> para a rota limpa.</p>
+          <h2>Rotas principais</h2>
+          <div class="table-wrap"><table><thead><tr><th>Rota</th><th>Origem</th><th>Função</th></tr></thead><tbody><tr><td><code>/</code></td><td><code>index.html</code></td><td>Página inicial</td></tr><tr><td><code>/simulador</code></td><td><code>simulador.html</code></td><td>Laboratório interativo</td></tr><tr><td><code>/galeria</code></td><td><code>galeria.html</code></td><td>Galeria estática (sem Firebase)</td></tr><tr><td><code>/arquitetura</code></td><td><code>arquitetura.html</code></td><td>Esteira, execução e estrutura</td></tr><tr><td><code>/guia</code></td><td><code>site_src/pages/guia.md</code></td><td>Página gerada de Markdown</td></tr><tr><td><code>/instalar</code></td><td><code>instalar.html</code></td><td>Instalação do <code>tprism</code></td></tr></tbody></table></div>
+          <blockquote><p>Em produção, <code>firebase.json</code> usa <code>&quot;cleanUrls&quot;: true</code> e <code>_redirects</code> cobre Cloudflare Pages / Netlify com redirecionamento 301 automático.</p></blockquote>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>Termprism · Binário CLI <code>tprism</code> · Licença GPLv3 · © 2026 <a href="https://github.com/inrryoff" target="_blank" rel="noopener noreferrer">inrryoff</a></div>
+      <div class="footer-links">
+        <a href="/galeria">Galeria</a>
+        <a href="/arquitetura">Arquitetura</a>
+        <a href="/guia">Guia</a>
+        <a href="https://github.com/inrryoff/Termprism" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/inrryoff/Termprism/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/inrryoff/Termprism/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+        <a href="https://t.me/inrryoff" target="_blank" rel="noopener noreferrer">Telegram</a>
+        <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener noreferrer">GPL v3</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

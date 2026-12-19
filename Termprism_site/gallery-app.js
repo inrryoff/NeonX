@@ -1,51 +1,9 @@
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
-import {
-  getAuth,
-  onAuthStateChanged,
-  sendEmailVerification,
-  signInWithEmailAndPassword,
-  signOut
-} from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js';
-import {
-  collection,
-  deleteDoc,
-  doc,
-  getDocs,
-  initializeFirestore,
-  limit,
-  orderBy,
-  query,
-  serverTimestamp,
-  setDoc
-} from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
-import {
-  deleteObject,
-  getDownloadURL,
-  getStorage,
-  ref as storageRef,
-  uploadBytesResumable
-} from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-storage.js';
-import { ADMIN_EMAIL, firebaseConfig } from './firebase-config.js';
+import { assetUrl } from './assets-config.js';
 
 const gfontsLink = document.getElementById('gfonts-css');
 if (gfontsLink && gfontsLink.media !== 'all') {
   gfontsLink.media = 'all';
 }
-
-const navToggle = document.querySelector('[data-nav-toggle]');
-const mobileNav = document.getElementById('mobile-nav');
-if (navToggle && mobileNav) {
-  navToggle.addEventListener('click', () => {
-    const open = mobileNav.getAttribute('data-open') === 'true';
-    mobileNav.setAttribute('data-open', open ? 'false' : 'true');
-    navToggle.setAttribute('aria-expanded', open ? 'false' : 'true');
-  });
-}
-
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
-const storage = getStorage(app);
 
 const SHOWCASE_GIFS = [
   {
@@ -53,21 +11,21 @@ const SHOWCASE_GIFS = [
     title: 'Termprism Principal · Waves + Cyberpunk',
     subtitle: 'Entrada procedural caractere a caractere em ponto fixo Q16.16',
     cli: 'cat banner.txt | tprism -e waves --preset cyberpunk',
-    src: 'assets/gifs/showcase-hero.gif'
+    src: assetUrl('gifs/showcase-hero.gif')
   },
   {
     id: 'showcase-presets',
     title: 'Grade de Presets · Cyberpunk, Matrix, Dracula & Fire',
     subtitle: 'Paletas senoidais e gradientes duplos calibrados',
     cli: 'tprism banner.txt --preset matrix',
-    src: 'assets/gifs/showcase-presets.gif'
+    src: assetUrl('gifs/showcase-presets.gif')
   },
   {
     id: 'showcase-reveal',
     title: 'Matriz de Revelação · Decrypt, Matrix, Burn & VHS',
     subtitle: 'Ciclos determinísticos em tempo virtual monotônico',
     cli: 'tprism banner.txt -wr -R -s 2.5',
-    src: 'assets/gifs/showcase-reveal.gif'
+    src: assetUrl('gifs/showcase-reveal.gif')
   }
 ];
 
@@ -107,14 +65,14 @@ const MODES = [
   [12, 'Túnel em Perspectiva'], [13, 'Diamante Manhattan'], [14, 'Turbulência Fractal'], [15, 'Scan Line CRT']
 ];
 
-const ALL_GIFS = [
+const GALLERY_GIFS = [
   ...PRESETS.map(([name, sub]) => ({
     cat: 'preset',
     tag: 'Preset',
     name,
     sub,
     cli: `cat banner.txt | tprism --preset ${name}`,
-    src: `assets/gifs/presets/${name}.gif`
+    src: assetUrl(`gifs/presets/${name}.gif`)
   })),
   ...REVEALS.map(([name, sub]) => ({
     cat: 'reveal',
@@ -122,7 +80,7 @@ const ALL_GIFS = [
     name,
     sub,
     cli: `cat banner.txt | tprism -e ${name} --preset cyberpunk`,
-    src: `assets/gifs/reveal/${name}.gif`
+    src: assetUrl(`gifs/reveal/${name}.gif`)
   })),
   ...MODES.map(([num, label]) => ({
     cat: 'mode',
@@ -130,30 +88,26 @@ const ALL_GIFS = [
     name: `Modo ${num} · ${label}`,
     sub: `Shader procedural -m ${num}`,
     cli: `cat banner.txt | tprism -m ${num}`,
-    src: `assets/gifs/modes/mode-${num}.gif`
+    src: assetUrl(`gifs/modes/mode-${num}.gif`)
   }))
 ];
 
-const OFFICIAL_IMAGES = [
+const FEATURED_IMAGES = [
   {
     id: 'official-prism',
     title: 'Prisma Óptico Espectral',
     category: 'showcase',
-    mediaType: 'image',
-    description: 'Arte conceitual oficial da engine Q16.16 e refração cromática do Termprism.',
-    imageUrl: 'assets/hero-prism.webp',
-    cliCommand: 'cat banner.txt | tprism -e waves --preset cyberpunk',
-    staticItem: true
+    description: 'Arte conceitual da engine Q16.16 e refração cromática do Termprism.',
+    imageUrl: assetUrl('hero-prism.webp'),
+    cliCommand: 'cat banner.txt | tprism -e waves --preset cyberpunk'
   },
   {
     id: 'official-craft',
     title: 'Engenharia em C Puro',
     category: 'showcase',
-    mediaType: 'image',
     description: 'Ambiente minimalista representando o núcleo sem FPU desenvolvido no Termux.',
-    imageUrl: 'assets/studio-craft.webp',
-    cliCommand: 'tprism banner.txt --preset matrix -S',
-    staticItem: true
+    imageUrl: assetUrl('studio-craft.webp'),
+    cliCommand: 'tprism banner.txt --preset matrix -S'
   }
 ];
 
@@ -166,45 +120,57 @@ function el(tag, className, text) {
 
 let activeFilter = 'all';
 let searchTerm = '';
-let currentUser = null;
-let dynamicItems = [];
 
 const showcaseGrid = document.getElementById('showcase-grid');
 const catalogGrid = document.getElementById('gif-catalog-grid');
 const imageGrid = document.getElementById('image-suite-grid');
-const authBtn = document.getElementById('adm-auth-btn');
-const admPanel = document.getElementById('adm-panel');
-const admEmailEl = document.getElementById('adm-user-email');
-const verifyBanner = document.getElementById('adm-verify-banner');
-const verifyMsg = document.getElementById('verify-status-msg');
-const authModal = document.getElementById('adm-auth-modal');
 const lbModal = document.getElementById('lightbox-modal');
-const syncNote = document.getElementById('gallery-sync-note');
+const lbImg = document.getElementById('lb-img');
+const lbTitle = document.getElementById('lb-title');
+const lbMeta = document.getElementById('lb-meta');
+const lbDesc = document.getElementById('lb-desc');
+const lbCopyBtn = document.getElementById('lb-copy-btn');
+const lbDownloadBtn = document.getElementById('lb-download-btn');
 
 function openLightbox({ title, meta, desc, src, cli }) {
-  document.getElementById('lb-meta').textContent = meta || '';
-  document.getElementById('lb-title').textContent = title || '';
-  document.getElementById('lb-desc').textContent = desc || '';
-  const img = document.getElementById('lb-img');
-  img.src = src;
-  img.alt = title || '';
-  const dl = document.getElementById('lb-download-btn');
-  dl.href = src;
-  const copyBtn = document.getElementById('lb-copy-btn');
+  lbTitle.textContent = title || '';
+  lbMeta.textContent = meta || '';
+  lbDesc.textContent = desc || cli || '';
+  lbImg.src = src || '';
+  lbImg.alt = title || '';
+  lbDownloadBtn.href = src || '#';
   if (cli) {
-    copyBtn.hidden = false;
-    copyBtn.textContent = cli;
-    copyBtn.onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(cli);
-        copyBtn.textContent = 'Comando copiado';
-        setTimeout(() => { copyBtn.textContent = cli; }, 1400);
-      } catch {}
+    lbCopyBtn.hidden = false;
+    lbCopyBtn.textContent = 'Copiar comando CLI';
+    lbCopyBtn.onclick = () => {
+      if (!navigator.clipboard) return;
+      navigator.clipboard.writeText(cli).then(() => {
+        lbCopyBtn.textContent = 'Copiado!';
+        window.setTimeout(() => { lbCopyBtn.textContent = 'Copiar comando CLI'; }, 1500);
+      }).catch(() => {});
     };
   } else {
-    copyBtn.hidden = true;
+    lbCopyBtn.hidden = true;
   }
   lbModal.hidden = false;
+}
+
+function makeCopyBtn(text, label = 'Copiar CLI') {
+  const btn = el('button', 'copy-mini', label);
+  btn.type = 'button';
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!navigator.clipboard) return;
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = 'Copiado';
+      btn.classList.add('copied');
+      window.setTimeout(() => {
+        btn.textContent = label;
+        btn.classList.remove('copied');
+      }, 1500);
+    }).catch(() => {});
+  });
+  return btn;
 }
 
 function renderShowcases() {
@@ -213,20 +179,28 @@ function renderShowcases() {
     const card = el('article', 'gallery-card');
     const mediaBtn = el('button', 'gallery-media-btn');
     mediaBtn.type = 'button';
-    const img = el('img');
+    mediaBtn.setAttribute('aria-label', `Ampliar ${item.title}`);
+    const img = el('img', '');
     img.src = item.src;
     img.alt = item.title;
     img.loading = 'lazy';
-    img.referrerPolicy = 'no-referrer';
+    img.decoding = 'async';
     mediaBtn.appendChild(img);
-    mediaBtn.addEventListener('click', () =>
-      openLightbox({ title: item.title, meta: 'Showcase oficial', desc: item.subtitle, src: item.src, cli: item.cli })
-    );
+    mediaBtn.addEventListener('click', () => openLightbox({
+      title: item.title,
+      meta: 'Destaque',
+      desc: item.subtitle,
+      src: item.src,
+      cli: item.cli
+    }));
 
     const body = el('div', 'gallery-card-body');
     body.appendChild(el('h3', '', item.title));
     body.appendChild(el('p', 'gallery-card-sub', item.subtitle));
-    body.appendChild(el('code', 'gallery-cli', item.cli));
+    const cliBar = el('div', 'gallery-cli-bar');
+    cliBar.appendChild(el('code', '', item.cli));
+    cliBar.appendChild(makeCopyBtn(item.cli, 'Copiar'));
+    body.appendChild(cliBar);
     card.append(mediaBtn, body);
     showcaseGrid.appendChild(card);
   }
@@ -234,93 +208,75 @@ function renderShowcases() {
 
 function renderGifCatalog() {
   catalogGrid.textContent = '';
-  const q = searchTerm.trim().toLowerCase();
-  const list = ALL_GIFS.filter((item) => {
+  const term = searchTerm.trim().toLowerCase();
+  const filtered = GALLERY_GIFS.filter((item) => {
     if (activeFilter !== 'all' && item.cat !== activeFilter) return false;
-    if (!q) return true;
-    return item.name.toLowerCase().includes(q) || item.sub.toLowerCase().includes(q) || item.cli.toLowerCase().includes(q);
+    if (!term) return true;
+    return `${item.name} ${item.sub} ${item.cli} ${item.tag}`.toLowerCase().includes(term);
   });
 
-  if (!list.length) {
-    catalogGrid.appendChild(el('p', 'gallery-note', 'Nenhum GIF encontrado para este filtro.'));
+  if (!filtered.length) {
+    catalogGrid.appendChild(el('p', 'gallery-empty', 'Nenhum item corresponde ao filtro atual.'));
     return;
   }
 
-  for (const item of list) {
-    const card = el('article', 'gallery-card');
+  for (const item of filtered) {
+    const card = el('article', 'gallery-card gallery-card-compact');
     const mediaBtn = el('button', 'gallery-media-btn');
     mediaBtn.type = 'button';
-    const img = el('img');
+    mediaBtn.setAttribute('aria-label', `Ampliar ${item.name}`);
+    const img = el('img', '');
     img.src = item.src;
-    img.alt = `${item.name} — ${item.sub}`;
+    img.alt = item.name;
     img.loading = 'lazy';
-    img.referrerPolicy = 'no-referrer';
+    img.decoding = 'async';
     mediaBtn.appendChild(img);
-    mediaBtn.addEventListener('click', () =>
-      openLightbox({ title: item.name, meta: `${item.tag} · ${item.sub}`, src: item.src, cli: item.cli })
-    );
+    mediaBtn.addEventListener('click', () => openLightbox({
+      title: item.name,
+      meta: item.tag,
+      desc: item.sub,
+      src: item.src,
+      cli: item.cli
+    }));
 
     const body = el('div', 'gallery-card-body');
-    body.appendChild(el('span', 'gallery-kicker', item.tag));
+    const topRow = el('div', 'gallery-card-top');
+    topRow.appendChild(el('span', 'gallery-tag', item.tag));
+    topRow.appendChild(makeCopyBtn(item.cli, 'CLI'));
+    body.appendChild(topRow);
     body.appendChild(el('h3', '', item.name));
     body.appendChild(el('p', 'gallery-card-sub', item.sub));
-    body.appendChild(el('code', 'gallery-cli', item.cli));
     card.append(mediaBtn, body);
     catalogGrid.appendChild(card);
   }
 }
 
-function isAdminUser(u) {
-  return Boolean(u && u.email && u.email.toLowerCase() === ADMIN_EMAIL.toLowerCase());
-}
-
 function renderImages() {
   imageGrid.textContent = '';
-  const admin = isAdminUser(currentUser);
-  const all = [...dynamicItems, ...OFFICIAL_IMAGES];
-
-  for (const item of all) {
+  for (const item of FEATURED_IMAGES) {
     const card = el('article', 'gallery-card');
     const mediaBtn = el('button', 'gallery-media-btn gallery-media-cover');
     mediaBtn.type = 'button';
-    const img = el('img');
+    mediaBtn.setAttribute('aria-label', `Ampliar ${item.title}`);
+    const img = el('img', '');
     img.src = item.imageUrl;
     img.alt = item.title;
     img.loading = 'lazy';
+    img.decoding = 'async';
     img.referrerPolicy = 'no-referrer';
     mediaBtn.appendChild(img);
-    mediaBtn.addEventListener('click', () =>
-      openLightbox({
-        title: item.title,
-        meta: item.staticItem ? 'Acervo oficial' : `Galeria ADM · ${item.category}`,
-        desc: item.description,
-        src: item.imageUrl,
-        cli: item.cliCommand || ''
-      })
-    );
+    mediaBtn.addEventListener('click', () => openLightbox({
+      title: item.title,
+      meta: item.category,
+      desc: item.description,
+      src: item.imageUrl,
+      cli: item.cliCommand
+    }));
 
     const body = el('div', 'gallery-card-body');
     const topRow = el('div', 'gallery-card-top');
-    topRow.appendChild(el('span', 'gallery-kicker', item.staticItem ? 'Acervo oficial' : `${item.category} · ${item.mediaType}`));
-
-    if (admin && !item.staticItem) {
-      const delBtn = el('button', 'gallery-del-btn', 'Excluir');
-      delBtn.type = 'button';
-      delBtn.addEventListener('click', async () => {
-        try {
-          if (item.storagePath) {
-            try { await deleteObject(storageRef(storage, item.storagePath)); } catch {}
-          }
-          await deleteDoc(doc(db, 'gallery_items', item.id));
-          dynamicItems = dynamicItems.filter((x) => x.id !== item.id);
-          renderImages();
-        } catch (err) {
-          syncNote.textContent = err && err.message ? err.message : 'Erro ao remover item.';
-        }
-      });
-      topRow.appendChild(delBtn);
-    }
-
+    topRow.appendChild(el('span', 'gallery-tag', item.category));
+    if (item.cliCommand) topRow.appendChild(makeCopyBtn(item.cliCommand, 'CLI'));
     body.appendChild(topRow);
     body.appendChild(el('h3', '', item.title));
     if (item.description) body.appendChild(el('p', 'gallery-card-sub', item.description));
@@ -328,20 +284,6 @@ function renderImages() {
     card.append(mediaBtn, body);
     imageGrid.appendChild(card);
   }
-}
-
-async function fetchDynamicGallery() {
-  syncNote.textContent = 'Sincronizando uploads da galeria...';
-  try {
-    const q = query(collection(db, 'gallery_items'), orderBy('createdAt', 'desc'), limit(48));
-    const snap = await getDocs(q);
-    dynamicItems = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    syncNote.textContent = dynamicItems.length ? '' : 'Acervo oficial exibido abaixo. Novos envios do ADM aparecem aqui automaticamente.';
-  } catch {
-    dynamicItems = [];
-    syncNote.textContent = 'Exibindo acervo oficial local. Ative o Firestore no projeto termprism para sincronizar uploads dinâmicos.';
-  }
-  renderImages();
 }
 
 document.querySelectorAll('#gif-filter-bar .seg-btn').forEach((btn) => {
@@ -358,154 +300,16 @@ document.getElementById('gif-search-input').addEventListener('input', (e) => {
   renderGifCatalog();
 });
 
-document.getElementById('refresh-gallery-btn').addEventListener('click', () => {
-  void fetchDynamicGallery();
-});
-
-authBtn.addEventListener('click', async () => {
-  if (currentUser) {
-    await signOut(auth);
-  } else {
-    authModal.hidden = false;
-  }
-});
-
-document.querySelectorAll('[data-close-auth]').forEach((b) =>
-  b.addEventListener('click', () => { authModal.hidden = true; })
-);
 document.querySelectorAll('[data-close-lb]').forEach((b) =>
   b.addEventListener('click', () => { lbModal.hidden = true; })
 );
+lbModal.addEventListener('click', (e) => {
+  if (e.target === lbModal) lbModal.hidden = true;
+});
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    authModal.hidden = true;
-    lbModal.hidden = true;
-  }
-});
-
-document.getElementById('adm-login-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const errBox = document.getElementById('login-error');
-  errBox.hidden = true;
-  const email = document.getElementById('login-email').value.trim();
-  const pass = document.getElementById('login-pass').value;
-  try {
-    await signInWithEmailAndPassword(auth, email, pass);
-    document.getElementById('login-pass').value = '';
-    authModal.hidden = true;
-  } catch (err) {
-    errBox.hidden = false;
-    errBox.textContent = err && err.message ? err.message : 'Falha ao autenticar no Firebase.';
-  }
-});
-
-document.getElementById('send-verify-btn').addEventListener('click', async () => {
-  if (!currentUser) return;
-  try {
-    await sendEmailVerification(currentUser);
-    verifyMsg.textContent = 'E-mail de verificação enviado.';
-  } catch (err) {
-    verifyMsg.textContent = err && err.message ? err.message : 'Erro ao enviar verificação.';
-  }
-});
-
-document.getElementById('reload-session-btn').addEventListener('click', async () => {
-  if (!currentUser) return;
-  await currentUser.reload();
-  await currentUser.getIdToken(true);
-  verifyBanner.hidden = Boolean(currentUser.emailVerified);
-});
-
-document.getElementById('adm-upload-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  if (!isAdminUser(currentUser)) return;
-  const fb = document.getElementById('pub-feedback');
-  const progWrap = document.getElementById('pub-progress-wrap');
-  const progBar = document.getElementById('pub-progress-bar');
-  fb.hidden = true;
-
-  const title = document.getElementById('pub-title').value.trim();
-  const category = document.getElementById('pub-cat').value;
-  let mediaType = document.getElementById('pub-type').value;
-  const file = document.getElementById('pub-file').files[0];
-  const extUrl = document.getElementById('pub-url').value.trim();
-  const cliCommand = document.getElementById('pub-cli').value.trim();
-  const description = document.getElementById('pub-desc').value.trim();
-
-  if (title.length < 2) {
-    fb.hidden = false;
-    fb.textContent = 'Informe um título com pelo menos 2 caracteres.';
-    return;
-  }
-
-  const itemId = `item_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  let imageUrl = '';
-  let storagePath = '';
-
-  try {
-    if (file) {
-      if (file.size > 10 * 1024 * 1024) throw new Error('Arquivo excede 10 MB.');
-      if (file.type === 'image/gif') mediaType = 'gif';
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
-      storagePath = `gallery/${itemId}_${safeName}`;
-      const fref = storageRef(storage, storagePath);
-      progWrap.hidden = false;
-      imageUrl = await new Promise((resolve, reject) => {
-        const task = uploadBytesResumable(fref, file, { contentType: file.type });
-        task.on(
-          'state_changed',
-          (s) => {
-            const pct = s.totalBytes ? Math.round((s.bytesTransferred / s.totalBytes) * 100) : 0;
-            progBar.style.width = `${pct}%`;
-          },
-          reject,
-          () => getDownloadURL(task.snapshot.ref).then(resolve).catch(reject)
-        );
-      });
-    } else if (/^https:\/\/.+/.test(extUrl)) {
-      imageUrl = extUrl;
-      if (/\.gif(\?.*)?$/i.test(extUrl)) mediaType = 'gif';
-    } else {
-      throw new Error('Selecione um arquivo ou informe uma URL HTTPS válida.');
-    }
-
-    await setDoc(doc(db, 'gallery_items', itemId), {
-      title,
-      description,
-      category,
-      mediaType,
-      imageUrl,
-      storagePath,
-      cliCommand,
-      ownerId: currentUser.uid,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    });
-
-    e.target.reset();
-    progWrap.hidden = true;
-    fb.hidden = false;
-    fb.textContent = 'Mídia publicada na galeria oficial.';
-    await fetchDynamicGallery();
-  } catch (err) {
-    progWrap.hidden = true;
-    fb.hidden = false;
-    fb.textContent = err && err.message ? err.message : 'Erro ao publicar.';
-  }
-});
-
-onAuthStateChanged(auth, (u) => {
-  currentUser = u;
-  const admin = isAdminUser(u);
-  authBtn.textContent = u ? (admin ? 'Sair (ADM)' : 'Sair') : 'Login ADM';
-  admPanel.hidden = !admin;
-  if (admin && u) {
-    admEmailEl.textContent = u.email || '';
-    verifyBanner.hidden = Boolean(u.emailVerified);
-  }
-  renderImages();
+  if (e.key === 'Escape') lbModal.hidden = true;
 });
 
 renderShowcases();
 renderGifCatalog();
-void fetchDynamicGallery();
+renderImages();

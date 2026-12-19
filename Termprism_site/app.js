@@ -6,6 +6,54 @@
     gfontsLink.media = 'all';
   }
 
+  function initMobileNav() {
+    const navToggle = document.querySelector('[data-nav-toggle]');
+    const mobileNav = document.getElementById('mobile-nav');
+    if (!navToggle || !mobileNav || mobileNav.dataset.bound === '1') return;
+    mobileNav.dataset.bound = '1';
+    const setOpen = (isOpen) => {
+      mobileNav.setAttribute('data-open', isOpen ? 'true' : 'false');
+      navToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    };
+    navToggle.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      setOpen(mobileNav.getAttribute('data-open') !== 'true');
+    });
+    mobileNav.querySelectorAll('a').forEach((link) => {
+      link.addEventListener('click', () => setOpen(false));
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && mobileNav.getAttribute('data-open') === 'true') {
+        setOpen(false);
+      }
+    });
+  }
+
+  function initCopyButtons() {
+    document.querySelectorAll('[data-copy-target]').forEach((btn) => {
+      if (btn.dataset.copyBound === '1') return;
+      btn.dataset.copyBound = '1';
+      btn.addEventListener('click', () => {
+        const target = document.getElementById(btn.getAttribute('data-copy-target'));
+        if (!target) return;
+        const text = (target.textContent || '').trim();
+        if (!text || !navigator.clipboard) return;
+        navigator.clipboard.writeText(text).then(() => {
+          const prev = btn.textContent;
+          btn.textContent = 'Copiado';
+          btn.classList.add('copied');
+          window.setTimeout(() => {
+            btn.textContent = prev;
+            btn.classList.remove('copied');
+          }, 1600);
+        }).catch(() => {});
+      });
+    });
+  }
+
+  initMobileNav();
+  initCopyButtons();
+
   const E = window.TermprismWebEngine;
   if (!E) return;
 
@@ -218,25 +266,6 @@ sudo make install`
     }).catch(() => {});
   }
 
-  function initMobileNav() {
-    const navToggle = document.querySelector('[data-nav-toggle]');
-    const mobileNav = document.getElementById('mobile-nav');
-    if (!navToggle || !mobileNav) return;
-    navToggle.addEventListener('click', () => {
-      const open = mobileNav.getAttribute('data-open') === 'true';
-      mobileNav.setAttribute('data-open', open ? 'false' : 'true');
-      navToggle.setAttribute('aria-expanded', open ? 'false' : 'true');
-    });
-  }
-
-  function initCopyButtons() {
-    document.querySelectorAll('[data-copy-target]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const target = document.getElementById(btn.getAttribute('data-copy-target'));
-        if (target) copyWithFeedback(btn, target.textContent.trim());
-      });
-    });
-  }
 
   function initStoryTabs() {
     const storyButtons = document.querySelectorAll('[data-chapter]');
@@ -773,8 +802,6 @@ sudo make install`
     requestAnimationFrame(tick);
   }
 
-  initMobileNav();
-  initCopyButtons();
   initStoryTabs();
   initPreTabs('[data-code-tab]', 'data-code-tab', 'arch-code-pre', CODE_SNIPPETS, 'cli');
   initPreTabs('[data-os-tab]', 'data-os-tab', 'install-code-pre', INSTALL_SNIPPETS, 'linux');
