@@ -125,9 +125,8 @@ Termprism/
 ├── Makefile                          # Alvos native, release, test, sanitize, fuzz, calc, wasm, zig e android
 ├── README.md                         # Documentação principal voltada ao usuário final
 ├── build.sh                          # Script interativo e de CI (--test, --native, --wasm, --zig-all, --android, --all)
-├── firebase.json                     # Configuração do Firebase (Hosting, Firestore e Storage)
-├── firestore.rules                   # Regras de segurança do Firestore (leitura pública, escrita ADM)
-├── storage.rules                     # Regras do Storage (leitura pública, upload ADM até 10 MB)                     # Configuração do Firebase Hosting (Termprism_site, headers e cache)
+├── firebase.json                     # Configuração do Firebase Hosting (Termprism_site, headers e cache)
+├── firebase.assets.json              #
 ├── .firebaserc                       # Vinculação com o projeto Firebase "termprism"
 ├── .gitignore                        # Exclusões de builds, zips, wasm compilado e temporários
 ├── .github/
@@ -143,6 +142,12 @@ Termprism/
 ├── scripts/
 │   ├── resolve_version.sh            # Cálculo dinâmico SemVer (beta / STABLE) a partir do histórico Git
 │   └── update_readme_release.py      # Atualização automatizada de CHANGELOG.md, README.md e release notes
+│   ├── build_site.py                 # Compila Markdown para HTML facil
+│   ├── serve_site.py                 # Inicia o servidor local para testes
+├── MD_to_html/
+│   ├── pages/
+│   │   ├── guia.md                  # guia de como compilar o markdown para HTML
+│   ├── layout.html                   # layout base para o site compilado partir de markdown
 ├── src/
 │   ├── main.c                        # Entrypoint do CLI nativo, orquestração e lifecycle
 │   ├── main_wasm.c                   # Ponte Emscripten (HTML/ANSI/RGBA, cache de frame e RevealEngine)
@@ -175,15 +180,15 @@ Termprism/
 │       └── terminal.c                # Termios/VT Windows, nanosleep, SIGINT, ajuda/versão e detect_color_mode()
 ├── Termprism_site/                   # Site estático e laboratório WASM (publicado no Firebase Hosting)
 │   ├── index.html                    # Página inicial e visão geral do projeto
-│   ├── galeria.html                # Suíte de 64 GIFs + galeria ADM com Firebase
+│   ├── galeria.html                  # Suíte de 64 GIFs + galeria ADM com Firebase
 │   ├── simulador.html                # Laboratório interativo em tempo real (shaders, presets e reveal)
 │   ├── arquitetura.html              # Explicação visual da engine Q16.16 e pipeline
 │   ├── instalar.html                 # Guia interativo de instalação por plataforma
 │   ├── 404.html                      # Página de erro 404 customizada
 │   ├── styles.css                    # Folha de estilos principal do site
 │   ├── app.js                        # UI modularizada (navegação, cópia, abas, simulador e ponte WASM)
-│   ├── firebase-config.js          # Configuração pública Firebase do projeto termprism
-│   ├── gallery-app.js              # Módulo ESM da galeria e upload exclusivo ADM
+│   ├── firebase-config.js            # Configuração pública Firebase do projeto termprism
+│   ├── gallery-app.js                # Módulo ESM da galeria e upload exclusivo ADM
 │   ├── engine.js                     # Fallback puro JS Q16.16 quando termprism.wasm ainda não foi gerado
 │   ├── _headers                      # Cabeçalhos extras para hospedagem compatível
 │   ├── robots.txt                    # Diretivas de indexação para termprism.web.app
